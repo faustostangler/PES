@@ -70,7 +70,7 @@ class TestSeedPromptsCLI:
         mock_settings = MagicMock()
         with (
             patch(
-                "cresmo.presentation.commands.seed_prompts.resolve_shared_settings",
+                "cresmo.presentation.commands.seed_prompts.load_fresh_settings",
                 return_value=mock_settings,
             ) as mock_resolve_settings,
             patch(
@@ -95,7 +95,7 @@ class TestSeedPromptsCLI:
         provider = JsonPromptProvider()
         with (
             patch(
-                "cresmo.presentation.commands.seed_prompts.resolve_shared_settings",
+                "cresmo.presentation.commands.seed_prompts.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(

@@ -60,7 +60,7 @@ class TestWorkerCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.worker.resolve_shared_settings",
+                "cresmo.presentation.commands.worker.load_fresh_settings",
                 return_value=mock_settings,
             ) as mock_resolve_settings,
             patch(
@@ -78,7 +78,7 @@ class TestWorkerCommand:
             )
             assert code == EXIT_SUCCESS
             mock_resolve_settings.assert_called_once()
-            mock_build_uc.assert_called_once_with(settings=mock_settings)
+            mock_build_uc.assert_called_once_with(settings=mock_settings, enable_warmup=True)
 
             mock_use_case.execute.assert_called_once()
             call_query = mock_use_case.execute.call_args.kwargs["query"]
@@ -124,7 +124,7 @@ class TestWorkerCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.worker.resolve_shared_settings",
+                "cresmo.presentation.commands.worker.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
@@ -154,7 +154,7 @@ class TestWorkerCommand:
         """Verify unhandled exception during polling outputs error to stderr and returns EXIT_INTERNAL_ERROR (1)."""
         with (
             patch(
-                "cresmo.presentation.commands.worker.resolve_shared_settings",
+                "cresmo.presentation.commands.worker.load_fresh_settings",
                 side_effect=RuntimeError("Fatal database connection loss"),
             ),
             patch("tempfile.gettempdir", return_value=str(tmp_path)),
@@ -188,7 +188,7 @@ class TestWorkerCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.worker.resolve_shared_settings",
+                "cresmo.presentation.commands.worker.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(

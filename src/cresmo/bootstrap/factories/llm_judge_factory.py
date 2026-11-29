@@ -75,6 +75,8 @@ def _build_single_llm_judge_provider(
             timeout_seconds=ollama_prov.timeout_seconds,
             pass_threshold=judge_cfg.pass_threshold,
             prompt_provider=prompt_provider,
+            keep_alive=ollama_prov.keep_alive,
+            warmup_timeout_seconds=ollama_prov.warmup_timeout_seconds,
         )
     elif provider == PROVIDER_TYPESAFE:
         from cresmo.infrastructure.adapters.llm_judge.typesafe_judge import TypeSafeLlmJudgeAdapter

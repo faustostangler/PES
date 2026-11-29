@@ -13,14 +13,6 @@ from cresmo.domain.value_objects import (
 from cresmo.infrastructure.adapters.llm_synthesis.critique_adapter import LlmCritiqueAdapter
 
 
-def test_critique_synthesizer_warmup_forwards_only_when_configured() -> None:
-    """Verify warmup forwards to llm_synthesis_port when configured and is safe when None."""
-    LlmCritiqueAdapter(llm_synthesis_port=None).warmup()
-    mock_llm = MagicMock(spec=LlmSynthesisPort)
-    LlmCritiqueAdapter(llm_synthesis_port=mock_llm).warmup()
-    mock_llm.warmup.assert_called_once_with()
-
-
 def test_critique_synthesizer_passed_evaluation_returns_empty() -> None:
     """Verify that an evaluation that passed returns an empty critique string."""
     adapter = LlmCritiqueAdapter()

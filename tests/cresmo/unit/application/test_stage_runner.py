@@ -305,31 +305,6 @@ class TestStageRunnerHelperAndInit:
         )
         assert runner_custom.judge_max_attempts == 4
 
-    def test_warmup_with_and_without_critique_synthesizer(self) -> None:
-        mock_t = MagicMock(spec=TelemetryPort)
-        mock_m = MagicMock(spec=NoOpMetricsPort)
-        mock_llm = MagicMock()
-        mock_synth = MagicMock()
-
-        runner = _make_runner(
-            telemetry_port=mock_t,
-            metrics_port=mock_m,
-            llm_synthesis_port=mock_llm,
-            critique_synthesizer=mock_synth,
-        )
-        runner.warmup()
-        mock_llm.warmup.assert_called_once_with()
-        mock_synth.warmup.assert_called_once_with()
-
-        mock_llm_only = MagicMock()
-        runner_no_synth = _make_runner(
-            telemetry_port=mock_t,
-            metrics_port=mock_m,
-            llm_synthesis_port=mock_llm_only,
-        )
-        runner_no_synth.warmup()
-        mock_llm_only.warmup.assert_called_once_with()
-
 
 class TestStageRunnerResolution:
     """Verifies dependency resolution and critique synthesis."""

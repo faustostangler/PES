@@ -37,6 +37,13 @@ DEFAULT_SYNC_MAX_VIDEOS: Final[int] = 250
 _FALLBACK_SYNC_ERROR_PREFIX: Final[str] = "Unexpected sync error"
 
 
+def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
+    """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
+    from cresmo.bootstrap.composition import load_fresh_settings as _factory
+
+    return _factory(*args, **kwargs)
+
+
 def build_sync_batch_use_case(*args: Any, **kwargs: Any) -> Any:
     """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
     from cresmo.bootstrap.composition import build_sync_batch_use_case as _factory
@@ -163,7 +170,11 @@ def _render_sync_outcome(outcome: SyncBatchOutcome) -> int:
 def handle_sync(request: SyncBatchRequest) -> int:
     """Delegate channel/video synchronization batch to SyncBatchUseCase."""
     try:
-        use_case = build_sync_batch_use_case()
+        settings = load_fresh_settings()
+        use_case = build_sync_batch_use_case(
+            settings=settings,
+            enable_warmup=not request.dry_run,
+        )
         outcome = use_case.execute(request, on_event=_render_sync_event)
         return _render_sync_outcome(outcome)
     except Exception as exc:  # noqa: BLE001

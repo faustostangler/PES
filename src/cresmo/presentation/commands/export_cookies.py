@@ -27,9 +27,9 @@ DEFAULT_COOKIE_BROWSER: Final[str] = "firefox"
 _DEFAULT_COOKIES_FILENAME: Final[str] = "cookies.txt"
 
 
-def resolve_shared_settings(*args: Any, **kwargs: Any) -> Any:
+def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
     """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
-    from cresmo.bootstrap.composition import resolve_shared_settings as _factory
+    from cresmo.bootstrap.composition import load_fresh_settings as _factory
 
     return _factory(*args, **kwargs)
 
@@ -108,7 +108,7 @@ def handle_export_cookies(
         Process exit code integer.
     """
     try:
-        settings = resolve_shared_settings()
+        settings = load_fresh_settings()
         resolved_output = (
             output
             or settings.ingestion.cookies_file

@@ -144,10 +144,10 @@ def test_metrics_llm_synthesis_decorator_observes_success_and_error() -> None:
     assert fail_args[1]["labels"] == {"provider": "ollama", "status": "error"}
 
 
-def test_metrics_llm_synthesis_decorator_forwards_args_warmup_and_duration(
+def test_metrics_llm_synthesis_decorator_forwards_args_and_duration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verify default provider label, argument forwarding, warmup delegation, and perf_counter delta."""
+    """Verify default provider label, argument forwarding, and perf_counter delta."""
     import time
 
     clock = iter([10.0, 10.35])
@@ -157,9 +157,6 @@ def test_metrics_llm_synthesis_decorator_forwards_args_warmup_and_duration(
     inner = MagicMock(spec=LlmSynthesisPort)
     inner.synthesize.return_value = "delegated"
     decorator = MetricsLlmSynthesisDecorator(inner=inner, metrics_port=mock_metrics)
-
-    decorator.warmup()
-    inner.warmup.assert_called_once_with()
 
     prompt = ChatPrompt.single_turn(user_prompt="Hello")
     result = decorator.synthesize(

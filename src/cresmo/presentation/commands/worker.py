@@ -38,9 +38,9 @@ _UTF8_ENCODING: Final[str] = "utf-8"
 _TIME_LOG_FORMAT: Final[str] = "%H:%M:%S"
 
 
-def resolve_shared_settings(*args: Any, **kwargs: Any) -> Any:
+def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
     """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
-    from cresmo.bootstrap.composition import resolve_shared_settings as _factory
+    from cresmo.bootstrap.composition import load_fresh_settings as _factory
 
     return _factory(*args, **kwargs)
 
@@ -124,8 +124,8 @@ def handle_worker(
         Process exit code integer.
     """
     try:
-        settings = resolve_shared_settings()
-        use_case = build_sync_channel_use_case(settings=settings)
+        settings = load_fresh_settings()
+        use_case = build_sync_channel_use_case(settings=settings, enable_warmup=True)
         query = ChannelFeedQuery(
             channel_url=channel,
             lookback_days=lookback,

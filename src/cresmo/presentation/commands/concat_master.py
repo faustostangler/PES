@@ -24,9 +24,9 @@ from cresmo.presentation.exit_codes import (
 _MIN_MAX_WORDS: Final[int] = 1
 
 
-def resolve_shared_settings(*args: Any, **kwargs: Any) -> Any:
+def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
     """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
-    from cresmo.bootstrap.composition import resolve_shared_settings as _factory
+    from cresmo.bootstrap.composition import load_fresh_settings as _factory
 
     return _factory(*args, **kwargs)
 
@@ -77,7 +77,7 @@ def handle_concat_master(
         Process exit code integer.
     """
     try:
-        settings = resolve_shared_settings()
+        settings = load_fresh_settings()
         use_case = build_concat_master_use_case(settings=settings)
 
         if channel:

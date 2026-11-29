@@ -66,18 +66,28 @@ class TestRunHumbleCommand:
             llm_judge_providers=("typesafe", "ollama"),
             crawl=True,
         )
-        with patch(
-            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
-            return_value=mock_uc,
-        ) as mock_builder:
+        mock_settings = MagicMock()
+        with (
+            patch(
+                "cresmo.presentation.commands.run.load_fresh_settings",
+                return_value=mock_settings,
+            ) as mock_settings_loader,
+            patch(
+                "cresmo.presentation.commands.run.build_run_synthesis_use_case",
+                return_value=mock_uc,
+            ) as mock_builder,
+        ):
             code = handle_run(req)
 
         assert code == EXIT_SUCCESS
+        mock_settings_loader.assert_called_once_with()
         mock_builder.assert_called_once_with(
+            settings=mock_settings,
             lookback_override=14,
             llm_synthesis_providers=("ollama", "gemini_api"),
             llm_judge_providers=("typesafe", "ollama"),
             check_ffmpeg=True,
+            enable_warmup=True,
         )
         mock_uc.execute.assert_called_once()
         assert mock_uc.execute.call_args.args[0] == req
@@ -104,9 +114,15 @@ class TestRunHumbleCommand:
     def test_handle_run_maps_exceptions_via_error_handler(
         self, exc: BaseException, expected_code: int
     ) -> None:
-        with patch(
-            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
-            side_effect=exc,
+        with (
+            patch(
+                "cresmo.presentation.commands.run.load_fresh_settings",
+                return_value=MagicMock(),
+            ),
+            patch(
+                "cresmo.presentation.commands.run.build_run_synthesis_use_case",
+                side_effect=exc,
+            ),
         ):
             assert handle_run(RunSynthesisRequest()) == expected_code
 

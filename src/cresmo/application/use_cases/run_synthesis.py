@@ -176,7 +176,7 @@ class RunSynthesisUseCase:
         request: RunSynthesisRequest,
         on_event: Callable[[BatchItemEvent], None] | None = None,
     ) -> RunSynthesisOutcome:
-        """Execute preflight validation, warmup, and unified batch synthesis.
+        """Execute preflight validation and unified batch synthesis.
 
         Args:
             request: Immutable synthesis execution request parameters.
@@ -189,8 +189,6 @@ class RunSynthesisUseCase:
         preflight_result.assert_healthy()
 
         pipeline = self._pipeline_factory()
-        if not request.dry_run:
-            pipeline.warmup()
 
         if request.url:
             sources: Iterable[BatchSource] = [

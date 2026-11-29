@@ -43,7 +43,7 @@ class TestExportCookiesCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+                "cresmo.presentation.commands.export_cookies.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
@@ -85,7 +85,7 @@ class TestExportCookiesCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+                "cresmo.presentation.commands.export_cookies.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
@@ -131,7 +131,7 @@ class TestExportCookiesCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+                "cresmo.presentation.commands.export_cookies.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
@@ -175,7 +175,7 @@ class TestExportCookiesCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+                "cresmo.presentation.commands.export_cookies.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
@@ -212,7 +212,7 @@ class TestExportCookiesCommand:
     ) -> None:
         """Verify unexpected runtime exceptions write to stderr and return EXIT_CONFIG_OR_USAGE_ERROR (2)."""
         with patch(
-            "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+            "cresmo.presentation.commands.export_cookies.load_fresh_settings",
             side_effect=RuntimeError("Corrupted config store"),
         ):
             code = handle_export_cookies(
@@ -238,7 +238,7 @@ class TestExportCookiesCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+                "cresmo.presentation.commands.export_cookies.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
@@ -268,7 +268,7 @@ class TestExportCookiesCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+                "cresmo.presentation.commands.export_cookies.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
@@ -299,7 +299,7 @@ class TestExportCookiesCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.export_cookies.resolve_shared_settings",
+                "cresmo.presentation.commands.export_cookies.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(

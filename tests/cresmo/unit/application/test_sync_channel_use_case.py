@@ -92,7 +92,6 @@ class TestSyncChannelUseCase:
         assert summary.skipped_count == 0
         assert summary.failed_count == 0
         assert summary.status == PipelineStatus.COMPLETED
-        mock_pipeline.warmup.assert_called_once_with()
         mock_pipeline.run_for_video.assert_called_once_with(
             video_url=recent_item.media_url,
             user=UserIdentity.worker(),
@@ -247,7 +246,6 @@ class TestSyncChannelUseCase:
 
         assert summary.processed_count == 1
         assert summary.skipped_count == 0
-        mock_pipeline.warmup.assert_not_called()
         mock_pipeline.run_for_video.assert_not_called()
         mock_ledger_port.save_entry.assert_not_called()
 
@@ -470,7 +468,6 @@ class TestSyncChannelUseCase:
             summary = use_case.execute(query)
 
             mock_ingestion_port.discover_channel_feed.assert_called_once_with(query)
-            mock_pipeline.warmup.assert_not_called()
             assert summary.duration_seconds == 1.123
 
     def test_sync_channel_multiple_skips_and_is_processed_argument(

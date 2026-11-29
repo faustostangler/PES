@@ -29,10 +29,6 @@ class FallbackLlmSynthesisAdapter(LlmSynthesisPort):
         """Return ordered provider adapters configured for failover."""
         return self._providers
 
-    def warmup(self) -> None:
-        """Warm up only the primary provider to avoid eagerly loading unused fallbacks."""
-        self._providers[0].warmup()
-
     def synthesize(
         self,
         prompt: ChatPrompt,

@@ -25,9 +25,9 @@ _KEY_VAULT_DIR: Final[str] = "vault_dir"
 _FALLBACK_DEDUPE_ERROR_PREFIX: Final[str] = "Deduplication error"
 
 
-def resolve_shared_settings(*args: Any, **kwargs: Any) -> Any:
+def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
     """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
-    from cresmo.bootstrap.composition import resolve_shared_settings as _factory
+    from cresmo.bootstrap.composition import load_fresh_settings as _factory
 
     return _factory(*args, **kwargs)
 
@@ -75,7 +75,7 @@ def handle_dedupe(
         Process exit code integer.
     """
     try:
-        settings = resolve_shared_settings()
+        settings = load_fresh_settings()
         if vault is not None:
             settings = settings.model_copy(
                 update={_KEY_STORAGE: settings.storage.model_copy(update={_KEY_VAULT_DIR: vault})}

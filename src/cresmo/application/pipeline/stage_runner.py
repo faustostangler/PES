@@ -78,12 +78,6 @@ class PipelineStageRunner:
         self.critique_synthesizer = dependencies.critique_synthesizer
         self.ledger_port = dependencies.ledger_port
 
-    def warmup(self) -> None:
-        """Asynchronously trigger warmup for synthesis and critique LLM ports."""
-        self.llm_synthesis_port.warmup()
-        if self.critique_synthesizer is not None:
-            self.critique_synthesizer.warmup()
-
     def execute_stage[TSource, TOutput](
         self,
         stage: str | StageConfig[TSource, TOutput],

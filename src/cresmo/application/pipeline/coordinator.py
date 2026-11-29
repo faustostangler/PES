@@ -136,19 +136,11 @@ class CresmoPipeline:
         self.taxonomy_port: ChannelTaxonomyPort = taxonomy_port or NoOpChannelTaxonomyPort()
         self.telemetry_port: TelemetryPort = telemetry_port or stage_runner.telemetry_port
         self.metrics_port: MetricsPort = metrics_port or stage_runner.metrics_port
-        self._warmup_dispatched: bool = False
 
         self.ingest_raw_transcript = IngestRawTranscriptUseCase(
             ingestion_port=self.media_ingestion_port,
             vault_port=self.vault_port,
         )
-
-    def warmup(self) -> None:
-        """Idempotently trigger background warmup across pipeline LLM ports once per instance."""
-        if self._warmup_dispatched:
-            return
-        self._warmup_dispatched = True
-        self.stage_runner.warmup()
 
     def execute(
         self,

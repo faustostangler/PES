@@ -97,9 +97,6 @@ class SyncChannelUseCase:
         failed_count = 0
         batch_id = BatchId.generate()
 
-        if not dry_run and in_window_items:
-            self.pipeline.warmup()
-
         # Step 4: Process items with idempotency skip check
         for item in in_window_items:
             # Idempotency check against ledger avoids downloading already processed media

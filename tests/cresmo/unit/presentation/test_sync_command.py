@@ -59,14 +59,22 @@ class TestSyncCommand:
         )
         req = SyncBatchRequest(channels=("@alpha",), lookback=14, max_videos=20)
 
-        with patch(
-            "cresmo.presentation.commands.sync.build_sync_batch_use_case",
-            return_value=mock_uc,
-        ) as mock_builder:
+        mock_settings = MagicMock()
+        with (
+            patch(
+                "cresmo.presentation.commands.sync.load_fresh_settings",
+                return_value=mock_settings,
+            ) as mock_settings_loader,
+            patch(
+                "cresmo.presentation.commands.sync.build_sync_batch_use_case",
+                return_value=mock_uc,
+            ) as mock_builder,
+        ):
             code = handle_sync(req)
 
         assert code == EXIT_SUCCESS
-        mock_builder.assert_called_once_with()
+        mock_settings_loader.assert_called_once_with()
+        mock_builder.assert_called_once_with(settings=mock_settings, enable_warmup=True)
         mock_uc.execute.assert_called_once()
         assert mock_uc.execute.call_args.args[0] == req
         out = capsys.readouterr().out
@@ -152,9 +160,15 @@ class TestSyncCommand:
         expected_code: int,
         expected_prefix: str,
     ) -> None:
-        with patch(
-            "cresmo.presentation.commands.sync.build_sync_batch_use_case",
-            side_effect=exc,
+        with (
+            patch(
+                "cresmo.presentation.commands.sync.load_fresh_settings",
+                return_value=MagicMock(),
+            ),
+            patch(
+                "cresmo.presentation.commands.sync.build_sync_batch_use_case",
+                side_effect=exc,
+            ),
         ):
             code = handle_sync(SyncBatchRequest(channels=("https://youtube.com/@test",)))
         assert code == expected_code

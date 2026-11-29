@@ -34,11 +34,6 @@ class LlmCritiqueAdapter(LlmCritiqueSynthesisPort):
         self.temperature = temperature
         self._prompt_provider = prompt_provider or JsonPromptProvider()
 
-    def warmup(self) -> None:
-        """Forward warmup to the wrapped LLM synthesis adapter when configured."""
-        if self.llm_synthesis_port is not None:
-            self.llm_synthesis_port.warmup()
-
     def synthesize(
         self,
         evaluation: JudgeEvaluation,

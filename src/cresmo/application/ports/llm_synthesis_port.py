@@ -48,11 +48,3 @@ class LlmSynthesisPort(ABC):
             RateLimitExceededError: If rate quotas are exhausted.
         """
         raise NotImplementedError("Implement LLM synthesis contract.")
-
-    def warmup(self) -> None:
-        """Asynchronously preload model weights in background if supported by provider.
-
-        Default implementation is a no-op for providers not requiring local weight loading
-        (e.g. cloud APIs or test doubles).
-        """
-        return None

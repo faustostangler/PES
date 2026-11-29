@@ -61,6 +61,7 @@ from cresmo.bootstrap.factories.use_case_factory import (
     build_index_raw_use_case,
     build_unify_duplicates_use_case,
 )
+from cresmo.infrastructure.adapters.llm_providers.warmup import warmup_primary_adapter
 from cresmo.infrastructure.adapters.scrapers.cookie_extractor import (
     export_cookies_from_browser,
     has_valid_auth_cookies,
@@ -89,14 +90,19 @@ _JUDGE_CHAIN_ADAPTER: TypeAdapter[tuple[LlmJudgeProviderName, ...]] = TypeAdapte
 )
 
 
-def _apply_provider_overrides(
+def _apply_run_overrides(
     settings: CresmoSettings,
     *,
-    llm_synthesis_providers: Sequence[str] | None,
-    llm_judge_providers: Sequence[str] | None,
+    lookback_override: int | None = None,
+    llm_synthesis_providers: Sequence[str] | None = None,
+    llm_judge_providers: Sequence[str] | None = None,
 ) -> CresmoSettings:
-    """Validate and apply optional CLI/use-case provider chain overrides onto CresmoSettings."""
+    """Validate and apply optional CLI/use-case overrides onto CresmoSettings."""
     updates: dict[str, object] = {}
+    if lookback_override is not None:
+        updates[_SETTINGS_KEY_INGESTION] = settings.ingestion.model_copy(
+            update={_SETTINGS_KEY_DAYS_LOOKBACK: lookback_override}
+        )
     if llm_synthesis_providers is not None:
         parsed_synth = parse_provider_chain(list(llm_synthesis_providers))
         validated_synth = _SYNTHESIS_CHAIN_ADAPTER.validate_python(parsed_synth)
@@ -122,6 +128,7 @@ def build_pipeline(
     *,
     llm_synthesis_providers: Sequence[LlmSynthesisProviderName] | None = None,
     llm_judge_providers: Sequence[LlmJudgeProviderName] | None = None,
+    enable_warmup: bool = False,
 ) -> CresmoPipeline:
     """Instantiate and wire production infrastructure adapters into CresmoPipeline."""
     resolved = resolve_shared_settings(settings)
@@ -185,6 +192,9 @@ def build_pipeline(
         llm_synthesis_port=llm_synthesis_port,
         prompt_provider=prompt_provider,
     )
+    if enable_warmup:
+        warmup_primary_adapter(llm_synthesis_port)
+        warmup_primary_adapter(llm_judge_port)
 
     # 5. Pipeline Stage Runner & Closed-Loop Verifier (ADR-030, ADR-031, ADR-074)
     stage_policy = resolved.to_stage_execution_policy()
@@ -220,10 +230,12 @@ def build_pipeline(
 def build_sync_channel_use_case(
     settings: CresmoSettings | None = None,
     check_ffmpeg: bool = True,
+    *,
+    enable_warmup: bool = False,
 ) -> SyncChannelUseCase:
     """Construct SyncChannelUseCase with all ports and dependencies wired."""
     resolved = resolve_shared_settings(settings)
-    pipeline = build_pipeline(resolved)
+    pipeline = build_pipeline(resolved, enable_warmup=enable_warmup)
     preflight_checker = build_preflight_checker(resolved, check_ffmpeg=check_ffmpeg)
 
     if pipeline.ledger_port is None:
@@ -244,19 +256,13 @@ def build_run_synthesis_use_case(
     llm_synthesis_providers: Sequence[str] | None = None,
     llm_judge_providers: Sequence[str] | None = None,
     check_ffmpeg: bool = True,
+    enable_warmup: bool = False,
 ) -> RunSynthesisUseCase:
     """Construct RunSynthesisUseCase with fail-fast preflight and lazy pipeline factories."""
-    resolved = load_fresh_settings() if settings is None else settings
-    if lookback_override is not None:
-        resolved = resolved.model_copy(
-            update={
-                _SETTINGS_KEY_INGESTION: resolved.ingestion.model_copy(
-                    update={_SETTINGS_KEY_DAYS_LOOKBACK: lookback_override}
-                )
-            }
-        )
-    resolved = _apply_provider_overrides(
+    resolved = resolve_shared_settings(settings)
+    resolved = _apply_run_overrides(
         resolved,
+        lookback_override=lookback_override,
         llm_synthesis_providers=llm_synthesis_providers,
         llm_judge_providers=llm_judge_providers,
     )
@@ -281,7 +287,7 @@ def build_run_synthesis_use_case(
     return RunSynthesisUseCase(
         discovery_policy=resolved.to_discovery_policy(),
         preflight_checker=preflight_checker,
-        pipeline_factory=lambda: build_pipeline(settings=resolved),
+        pipeline_factory=lambda: build_pipeline(settings=resolved, enable_warmup=enable_warmup),
         discover_sources_factory=_discover_factory,
         concat_master_factory=_concat_factory,
         runtime_port=build_process_runtime_adapter(),
@@ -293,6 +299,7 @@ def build_sync_batch_use_case(
     settings: CresmoSettings | None = None,
     *,
     check_ffmpeg: bool = True,
+    enable_warmup: bool = False,
 ) -> SyncBatchUseCase:
     """Construct SyncBatchUseCase with ensured runtime directories, channel sync, and taxonomy."""
     resolved = resolve_shared_settings(settings)
@@ -300,6 +307,7 @@ def build_sync_batch_use_case(
     sync_channel_use_case = build_sync_channel_use_case(
         settings=resolved,
         check_ffmpeg=check_ffmpeg,
+        enable_warmup=enable_warmup,
     )
     taxonomy_port = build_taxonomy_adapter(resolved.storage)
     return SyncBatchUseCase(

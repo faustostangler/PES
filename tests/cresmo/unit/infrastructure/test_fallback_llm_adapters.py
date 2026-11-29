@@ -238,17 +238,6 @@ class TestFallbackLlmSynthesisAdapter:
         with pytest.raises(RuntimeError, match="p2 crashed"):
             adapter.synthesize(prompt)
 
-    def test_warmup_warms_only_primary_provider(self) -> None:
-        """Warmup delegates strictly to providers[0] to avoid loading unused fallback weights."""
-        primary = MagicMock(spec=LlmSynthesisPort)
-        secondary = MagicMock(spec=LlmSynthesisPort)
-
-        adapter = FallbackLlmSynthesisAdapter([primary, secondary])
-        adapter.warmup()
-
-        primary.warmup.assert_called_once_with()
-        secondary.warmup.assert_not_called()
-
 
 class TestFallbackLlmJudgeAdapter:
     """Tests for ordered N-provider failover in FallbackLlmJudgeAdapter."""

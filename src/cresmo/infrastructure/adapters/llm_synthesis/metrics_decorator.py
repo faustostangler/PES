@@ -33,10 +33,6 @@ class MetricsLlmSynthesisDecorator(LlmSynthesisPort):
         self._metrics_port: MetricsPort = metrics_port or NoOpMetricsPort()
         self._provider = provider
 
-    def warmup(self) -> None:
-        """Delegate model preload to the wrapped LLM adapter."""
-        self._inner.warmup()
-
     def synthesize(
         self,
         prompt: ChatPrompt,

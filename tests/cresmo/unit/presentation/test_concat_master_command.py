@@ -52,7 +52,7 @@ class TestConcatMasterCommand:
 
         with (
             patch(
-                "cresmo.presentation.commands.concat_master.resolve_shared_settings",
+                "cresmo.presentation.commands.concat_master.load_fresh_settings",
                 return_value=mock_settings,
             ) as mock_resolve_settings,
             patch(
@@ -174,7 +174,7 @@ class TestConcatMasterCommand:
     def test_handle_concat_master_error_handling(self, capsys: pytest.CaptureFixture[str]) -> None:
         """Verify catastrophic failure writes formatted message to stderr and returns EXIT_INTERNAL_ERROR (1)."""
         with patch(
-            "cresmo.presentation.commands.concat_master.resolve_shared_settings",
+            "cresmo.presentation.commands.concat_master.load_fresh_settings",
             side_effect=OSError("Permission denied writing to /data/master"),
         ):
             code = handle_concat_master(channel=None, max_words=None)

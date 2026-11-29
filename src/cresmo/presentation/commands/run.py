@@ -75,6 +75,13 @@ def _parse_provider_option(raw_values: list[str] | None) -> tuple[str, ...] | No
     return tuple(parts) if parts else None
 
 
+def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
+    """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
+    from cresmo.bootstrap.composition import load_fresh_settings as _factory
+
+    return _factory(*args, **kwargs)
+
+
 def build_run_synthesis_use_case(*args: Any, **kwargs: Any) -> Any:
     """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
     from cresmo.bootstrap.composition import build_run_synthesis_use_case as _factory
@@ -250,11 +257,14 @@ def _render_outcome(outcome: RunSynthesisOutcome) -> int:
 def handle_run(request: RunSynthesisRequest) -> int:
     """Delegate knowledge synthesis execution to RunSynthesisUseCase."""
     try:
+        settings = load_fresh_settings()
         use_case = build_run_synthesis_use_case(
+            settings=settings,
             lookback_override=request.lookback,
             llm_synthesis_providers=request.llm_synthesis_providers,
             llm_judge_providers=request.llm_judge_providers,
             check_ffmpeg=True,
+            enable_warmup=not request.dry_run,
         )
         outcome = use_case.execute(request, on_event=_render_event)
         return _render_outcome(outcome)

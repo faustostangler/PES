@@ -107,8 +107,6 @@ def test_gemini_web_adapter_lazy_session_factory_reuse_and_close() -> None:
 
     adapter = GeminiWebLlmSynthesisAdapter(session_factory=_factory)
     assert created == []
-    adapter.warmup()
-    assert created == []
 
     prompt = ChatPrompt.single_turn(user_prompt="First")
     assert adapter.synthesize(prompt) == "ok"

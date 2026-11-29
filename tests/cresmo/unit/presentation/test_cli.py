@@ -769,7 +769,7 @@ class TestCresmoCLI:
         mock_settings = MagicMock()
         with (
             patch(
-                "cresmo.presentation.commands.dedupe.resolve_shared_settings",
+                "cresmo.presentation.commands.dedupe.load_fresh_settings",
                 return_value=mock_settings,
             ) as mock_resolve_settings,
             patch(
@@ -812,7 +812,7 @@ class TestCresmoCLI:
 
         with (
             patch(
-                "cresmo.presentation.commands.dedupe.resolve_shared_settings",
+                "cresmo.presentation.commands.dedupe.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(

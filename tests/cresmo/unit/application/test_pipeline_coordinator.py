@@ -157,28 +157,6 @@ class TestCresmoPipelineInitializationAndProperties:
         assert pipeline.ledger_port is mock_ledger
 
 
-class TestCresmoPipelineWarmup:
-    """Verifies idempotent warmup propagation to stage runner."""
-
-    def test_warmup_delegates_to_stage_runner_once(self) -> None:
-        mock_ingestion = MagicMock(spec=MediaIngestionPort)
-        mock_vault = MagicMock(spec=VaultRepositoryPort)
-        mock_runner = MagicMock(spec=PipelineStageRunner)
-        mock_runner.telemetry_port = NoOpTelemetryPort()
-        mock_runner.metrics_port = NoOpMetricsPort()
-
-        pipeline = CresmoPipeline(
-            media_ingestion_port=mock_ingestion,
-            vault_port=mock_vault,
-            stage_runner=mock_runner,
-        )
-
-        pipeline.warmup()
-        pipeline.warmup()
-
-        mock_runner.warmup.assert_called_once_with()
-
-
 class TestCresmoPipelineExecutionAndIdempotency:
     """Verifies pipeline execution lifecycle, root telemetry metadata, and idempotency checks."""
 
@@ -1033,7 +1011,6 @@ class TestCresmoPipelineRunForSources:
                 return_value=mock_raw,
             ),
             patch("cresmo.application.pipeline.coordinator.ensure_transcript_saved"),
-            patch.object(pipeline, "warmup"),
             patch.object(pipeline, "execute", return_value=MagicMock(success=True)) as mock_exec,
         ):
             pipeline.run_for_text_file(file_path=file_path)
