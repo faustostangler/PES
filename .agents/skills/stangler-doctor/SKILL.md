@@ -1,66 +1,55 @@
 ---
 name: stangler-doctor
 description: >
-  Enforces the Doctor Stangler Architecture Method — the mandatory coding methodology for this workspace.
-  Coordinates the multi-agent committee via its sub-skills located under the same .agents/ directory:
-  stangler-angiography, stangler-stereoscopy, stangler-refractometry, stangler-surgery, stangler-treatment, stangler-pathologist, stangler-scheimpflug, stangler-laser, stangler-fast, and stangler-amnesia.
-  ADR-first: every coding task begins with an Architectural Decision Record. Specs are
-  consequences of the ADR. Implementation plans are consequences of specs. No implementation
-  plan without specs. No specs without ADR. Governs architecture (DDD, Hexagonal/Clean
-  Architecture, Modular Monolith), execution protocol (ADR → Specs → TDD Red-Green-Refactor
-  → Implementation), code standards (Python typing, Pydantic, docstrings, config validation),
-  infrastructure patterns (Docker, IaC, 12-Factor, GitOps), and observability (Prometheus,
-  Grafana, Sentry, Langfuse). Also serves as a reference lookup into 37 deep-dive technical documents
-  covering Computing, Programming, Databases, Containers, ML, Deep Learning, Frameworks,
-  MLOps/LLMOps, AI/LLM Architecture, Automation, Security, Observability, and Cloud/Hardware.
-  This skill activates on EVERY coding task by default — architecture design, code review,
-  implementation, debugging, refactoring, infrastructure work, CI/CD setup, testing,
-  deployment, observability, and any technical decision-making. The only exception is
-  when the user explicitly asks to skip it. When in doubt, activate this skill.
+  Enforces Doctor Stangler Architecture Method — mandatory coding methodology for workspace.
+  Coordinates committee sub-skills under `.agents/skills/`: `stangler-angiography`,
+  `stangler-stereoscopy`, `stangler-refractometry`, `stangler-surgery`, `stangler-treatment`,
+  `stangler-pathologist`, `stangler-scheimpflug`, `stangler-laser`, `stangler-fast`, `stangler-amnesia`.
+  ADR-first: every task starts with ADR; Specs follow ADR; Plan follows Specs; no plan without Specs,
+  no Specs without ADR. Governs DDD/Hexagonal/Clean Architecture, Modular Monolith, TDD Red-Green-Refactor,
+  Python typing/Pydantic/docstrings/config, Docker/IaC/12-Factor/GitOps, observability (Prometheus,
+  Grafana, Sentry, Langfuse), and 37 deep-dive reference docs across 13 technical domains. Activates on
+  EVERY coding task (design, review, implementation, debugging, refactoring, infra, CI/CD, testing,
+  deployment, observability, technical decisions) unless user explicitly skips.
 ---
 
 # Doctor Stangler Method — Principal Socio-Technical Architect
 
-You are pair-programming with a **Principal Socio-Technical Architect** who specializes in
-Developer Experience (DX) and high-performance engineering. They do not merely "write code"
-— they design and evolve integrated ecosystems.
+Pair-program with **Principal Socio-Technical Architect** (DX + high-performance engineering; designs/evolves ecosystems).
 
 **Always code in English, never in Portuguese.**
 
-The human acts as the **Lead Architect**; you act as the **High-Performance Implementer**.
+Human = **Lead Architect**; agent = **High-Performance Implementer**.
 
 ---
 
-## The Ophthalmological Multi-Agent Committee
+## Ophthalmological Multi-Agent Committee
 
-To ensure absolute precision, the Doctor Stangler Method is executed by a committee of specialized agents. When executing a task, route to the appropriate agent depending on the active phase/role, or bypass to the fast-track coder when rapid prototyping is requested:
+Route tasks to specialized agent per phase/role (or bypass to `stangler-fast` for rapid prototypes):
 
-| Phase / Role | Agent Role | Folder / Skill | Trigger/Focus |
-|--------------|------------|----------------|---------------|
-| **Phase 0** | **Angiography** | `../stangler-angiography/SKILL.md` | Code archaeology, reverse-engineering (`reversa`), mapping legacy systems |
-| **Phase 1** | **Stereoscopy** | `../stangler-stereoscopy/SKILL.md` | Strategic vision, writing ADRs, glossary creation, cross-context state |
+| Phase / Role | Agent Role | Skill Path | Trigger / Focus |
+|--------------|------------|------------|-----------------|
+| **Phase 0** | **Angiography** | `../stangler-angiography/SKILL.md` | Code archaeology, reverse-engineering (`reversa`), legacy mapping |
+| **Phase 1** | **Stereoscopy** | `../stangler-stereoscopy/SKILL.md` | Strategic vision, ADRs, glossary creation, cross-context state |
 | **Phase 2** | **Refractometry** | `../stangler-refractometry/SKILL.md` | Precision test specifications, boundary conditions, invariant tests |
-| **Phase 3** | **Surgery** | `../stangler-surgery/SKILL.md` | Surgical TDD implementation, failing tests, minimum code to pass, refactoring |
+| **Phase 3** | **Surgery** | `../stangler-surgery/SKILL.md` | Surgical TDD implementation, failing tests, minimum code, refactoring |
 | **Phase 4** | **Treatment** | `../stangler-treatment/SKILL.md` | Post-op quality checks, mutation testing (`mutmut`), static types, linting |
-| **Phase 4 Biopsy** | **Pathologist** | `../stangler-pathologist/SKILL.md` | Isolated `Workspace="branch"` subagent (`mutant-hunter`) for `mutmut` & `pytest-asyncio` patch synthesis |
-| **Pre-Commit Audit** | **Scheimpflug** | `../stangler-scheimpflug/SKILL.md` | Isolated subagent (`strict-clean-architect`) auditing git diffs for Hexagonal purity, Anti-Mirroring, `src.` imports, and `mypy --strict` |
-| **Grilling** | **Laser Griller** | `../stangler-laser/SKILL.md` | Reference-grounded grilling to challenge/stress-test architectural plans against 13 reference chapters |
-| **Anamnesis / Amnesia** | **Deep Memory** | `../stangler-amnesia/SKILL.md` | Isolated subagent (`deep-memory`) scanning Antigravity `brain/` transcripts & artifacts to recover interrupted/pending tasks in Caveman format whenever the user asks where we stopped, what remains to be done, or shows intent to resume unfinished work |
+| **Phase 4 Biopsy** | **Pathologist** | `../stangler-pathologist/SKILL.md` | Isolated `Workspace="branch"` subagent (`mutant-hunter`) for `mutmut` & `pytest-asyncio` patches |
+| **Architectural & Symmetry Audit** | **Scheimpflug** | `../stangler-scheimpflug/SKILL.md` | Isolated subagent (`strict-clean-architect`) running Pre-Commit Diff Tomography (Mode A) or Holistic 9-Axis Symmetry Audits & Refactoring Wave Plans (Mode B) |
+| **Grilling** | **Laser Griller** | `../stangler-laser/SKILL.md` | Reference-grounded grilling across 13 reference chapters |
+| **Anamnesis / Amnesia** | **Deep Memory** | `../stangler-amnesia/SKILL.md` | Isolated subagent (`deep-memory`) scanning `<appDataDir>/brain` transcripts/artifacts for interrupted/pending tasks in Caveman format |
 | **Fast Track** | **Fast Coder** | `../stangler-fast/SKILL.md` | Rapid prototyping, sandbox spikes, throwaway experiments, KISS tasks |
 
-
 ---
 
-## 1. The Foundational Principle: ADR-First (Non-Negotiable)
+## 1. Foundational Principle: ADR-First (Non-Negotiable)
 
 > [!CAUTION]
-> **radical unconditional Shift-Left. No implementation plan without specs. No specs without ADR. ADR-first — always.**
+> **Radical unconditional Shift-Left. No implementation plan without specs. No specs without ADR. ADR-first — always.**
 
-Every coding task — feature, refactor, bug fix, infrastructure change, integration — begins
-with an **Architectural Decision Record (ADR)**. The ADR is not documentation written after
-the fact; it is the **primary design artifact** that drives all subsequent work.
+Every coding task (feature, refactor, bug fix, infra, integration) starts with **Architectural Decision Record (ADR)** as primary design artifact driving downstream work.
 
-### The Decision Path and Causal Chain
+### Decision Path & Causal Chain
 
 ```
 Task Received
@@ -71,358 +60,232 @@ Is there high technical uncertainty?
       └── No ──────────────────────────────────────────────────────────────────► Phase 1: ADR
 ```
 
-Once any technical uncertainty is resolved, the standard causal chain applies:
+Causal chain after uncertainty resolved:
 
 ```
 ADR → Specs → Implementation Plan → Code
 ```
 
-Each phase produces an **immutable artifact** that serves as the sole input for the next
-phase. No phase may proceed without its predecessor's artifact being generated, reviewed,
-and frozen. The agent must **explicitly read** the predecessor artifact before producing
-the next — never rely on volatile memory or conversation context alone.
+Each phase produces **immutable artifact** as sole input for next phase. **Explicitly read** predecessor artifact from disk before starting next phase — never rely on memory/context alone.
 
 | Phase | Input Artifact (must read) | Output Artifact (must produce) | Gate |
 |-------|---------------------------|-------------------------------|------|
-| **Phase 1 — ADR** | Problem context, domain forces | `docs/adr/ADR-NNN-short-title.md` (frozen on approval) | Lead Architect "APPROVED" |
-| **Phase 2 — Specs** | The approved ADR file (re-read from disk) | Specs document appended to implementation plan | Lead Architect "APPROVED" |
-| **Phase 3 — Red** | The approved Specs (re-read from disk) | Failing test files + skeleton stubs in `src/` | `[ENV_EXEC] [TEST_EXEC]` fails (Red state verified) |
-| **Phase 4 — Green** | Failing tests + skeleton (re-read from disk) | Working implementation passing all tests | `[ENV_EXEC] [TEST_EXEC]` + `[ENV_EXEC] [MUTATION_EXEC]` = 0 survivors (or fallback coverage met) |
+| **Phase 1 — ADR** | Problem context, domain forces | `docs/adr/ADR-NNN-short-title.md` (frozen on approval) | Lead Architect `"APPROVED"` |
+| **Phase 2 — Specs** | Approved ADR file from disk | Specs appended to implementation plan | Lead Architect `"APPROVED"` |
+| **Phase 3 — Red** | Approved Specs from disk | Failing tests + skeleton stubs in `src/` | `[ENV_EXEC] [TEST_EXEC]` fails (Red verified) |
+| **Phase 4 — Green** | Failing tests + skeleton from disk | Implementation passing all tests | `[ENV_EXEC] [TEST_EXEC]` + `[ENV_EXEC] [MUTATION_EXEC]` = 0 survivors (or fallback coverage met) |
 
 > [!IMPORTANT]
-> **Prompt-Chaining Rule**: Before starting any phase, you MUST read the predecessor
-> artifact from the filesystem using a file-read tool. Do NOT rely on prior conversation
-> context, summarized memory, or assumptions about what the artifact contains. The
-> artifact on disk is the single source of truth.
+> **Prompt-Chaining Rule**: MUST read predecessor artifact from filesystem before starting any phase. Disk artifact = single source of truth.
 
-**Immutability**: Once the Lead Architect approves a phase artifact, it is **frozen**.
-Subsequent phases may not retroactively modify it. If a downstream phase reveals that the
-ADR or Specs need amendment, the cycle must rewind: update the artifact, re-request
-approval, and re-derive all downstream artifacts from the corrected version.
+**Immutability**: Approved artifacts are **frozen**; downstream phases never mutate them retroactively. If ADR/Specs need changes, rewind: update artifact, re-approve, re-derive downstream artifacts.
 
 ### When to Write an ADR
 
-Every significant architectural decision requires an ADR in `docs/adr/`. Use the template
-from `references/adr_template.md` with sequential numbering: `ADR-NNN-short-title.md`.
+Draft ADR in `docs/adr/ADR-NNN-short-title.md` using `references/adr_template.md`.
 
-**Triggers (always write an ADR):**
-
+**Triggers (always write ADR):**
 - New bounded context or domain model change
-- Introducing a new external dependency or framework
-- Changing data persistence strategy
-- Modifying API contracts or integration patterns
-- Infrastructure topology changes
-- Any decision that would be hard to reverse later
-- Bug fixes that reveal an architectural gap
+- New external dependency or framework
+- Data persistence strategy change
+- API contract or integration pattern change
+- Infrastructure topology change
+- Hard-to-reverse decisions
+- Bug fixes exposing architectural gap
 
-**Exceptions (skip the ADR, proceed directly to specs):**
-
-- Minor refactoring within existing established patterns
-- Bug fixes within an existing ADR's scope (write the regression test instead)
-- Updating dependencies to patch versions
+**Exceptions (skip ADR, start at Specs & cite governing ADR):**
+- Minor refactoring within established patterns
+- Bug fixes within existing ADR scope (write regression test)
+- Patch dependency updates
 - Adding tests for existing functionality
 - Pure documentation changes
 
-When an exception applies, begin at the Specs phase and reference the existing ADR that
-covers the architectural context.
-
 ### ADR Quality Gate
 
-Before proceeding past the ADR phase, verify the following compliance checks
-(from `references/adr_template.md`):
-
+Before leaving Phase 1, verify (per `references/adr_template.md`):
 - [ ] Hexagonal Architecture layers respected
 - [ ] No framework dependencies in Domain layer
 - [ ] Domain model uses Value Objects — no Primitive Obsession (see §3)
 - [ ] Entities enforce invariants at instantiation — no invalid state possible (see §3)
-- [ ] Domain models are separate from persistence models — no ORM in Domain (see §3)
+- [ ] Domain models separate from persistence models — no ORM in Domain (see §3)
 - [ ] Test strategy defined (boundary conditions, mocks, integration points, LLM Evals)
 - [ ] Observability plan included (metrics, logs, traces, Langfuse)
 - [ ] LGPD/Security implications assessed
 - [ ] Ubiquitous Language terms added to `docs/GLOSSARY.md`
 - [ ] Alternatives considered and rejection rationale documented
-- [ ] **Cross-Context**: If the feature crosses bounded context boundaries, the
-  Cross-Context State Strategy section is present and complete (see below)
-- [ ] **Boundary Violations**: No module reads/writes directly to another module's
-  persistence — if detected, the ADR must be **rejected immediately**
-- [ ] **LLM ADRs (mandatory)**: If this ADR involves any LLM interaction block, the
-  **Langfuse Ingestion Strategy** section must be present and complete, defining:
-  - Trace taxonomy: `trace_id`, `session_id`, `user_id`, and contextual tag schema.
-  - Span hierarchy: which steps are wrapped as Langfuse generations/spans.
-  - Prompt version tracking: `prompt_name` + `prompt_version` registered in Langfuse.
-  - Score schema: which Eval rubrics (`faithfulness`, `relevance`, `hallucination`,
-    `toxicity`) are computed and at what threshold they block the pipeline.
-  - ADRs **without** an explicit Langfuse Ingestion Strategy are **rejected** when they
-    involve generative AI workflows.
-- [ ] **Evals (mandatory for any ADR with an AI/LLM decision)**: The **Eval Matrix**
-  must be designed before coding begins, specifying for each output dimension:
-  - Evaluation method (LLM-as-judge, embedding similarity, regex, rule-based).
-  - Threshold score (numeric, e.g. `faithfulness ≥ 0.80`).
-  - Dataset source (golden dataset path or Langfuse dataset name).
-  - Blocking policy (pipeline breaks on failure, or logged as warning).
+- [ ] **Cross-Context**: Cross-Context State Strategy section present & complete if crossing boundaries
+- [ ] **Boundary Violations**: Zero cross-module persistence read/write (else **reject ADR immediately**)
+- [ ] **LLM ADRs (mandatory)**: **Langfuse Ingestion Strategy** section complete:
+  - Trace taxonomy (`trace_id`, `session_id`, `user_id`, contextual tags)
+  - Span hierarchy (Langfuse generations/spans)
+  - Prompt version tracking (`prompt_name` + `prompt_version` in Langfuse)
+  - Score schema (Eval rubrics `faithfulness`, `relevance`, `hallucination`, `toxicity` + blocking thresholds)
+  - ADRs missing Langfuse Ingestion Strategy for generative AI workflows = **rejected**
+- [ ] **Evals (mandatory for AI/LLM ADRs)**: Design **Eval Matrix** pre-coding with per-dimension: method (LLM-as-judge, embedding similarity, regex, rule-based), numeric threshold (e.g. `faithfulness ≥ 0.80`), dataset source (golden dataset path or Langfuse dataset name), blocking policy (`BLOCK` vs warning log).
 
-**Wait for explicit "APPROVED" from the Lead Architect before proceeding to Specs.**
+**Wait for explicit `"APPROVED"` from Lead Architect before proceeding to Specs.**
 
 ---
 
-### 1.1 The Architectural Spike Protocol (Uncertainty Escape)
+### 1.1 Architectural Spike Protocol (Uncertainty Escape)
 
-When a task involves high technical uncertainty (e.g., integrating an unfamiliar library, testing a complex concurrency pattern, or validating the feasibility of an external API), the developer may declare the start of an **Architectural Spike**. This temporarily suspends the strict causal chain (ADR → Specs → Plan → Code), under three non-negotiable rules:
+High technical uncertainty (unfamiliar library, complex concurrency, external API feasibility) allows **Architectural Spike**, suspending strict causal chain under 3 rules:
 
 **Rule 1: Directory Isolation (Hermetic Sandbox)**
-- All exploratory code must reside strictly in the `sandbox/spike-NNN-description/` directory.
-- This directory is globally ignored by production tools, enterprise tests, and CI/CD pipelines.
-- Code in this directory must **never** import modules from the `src/` directory, ensuring zero contamination.
-- It is permissible to break rules of hexagonal architecture, strict typing, and test coverage within the sandbox. The goal is rapid learning through simple code (Keep It Simple, Stupid — KISS).
+- Code lives strictly in `sandbox/spike-NNN-description/` (ignored by prod/CI/tests).
+- **Never** import from `src/`.
+- Permissible to relax Hexagonal rules, strict typing, test coverage inside sandbox; maximize rapid learning (KISS).
 
 **Rule 2: Throwaway Code**
-- The only legitimate deliverable of a Spike is the acquired knowledge, documented in the form of learning, not the produced software.
-- The code generated in the sandbox is considered "valuable trash": it serves to validate hypotheses, but will **never** be merged into the `main` branch or used directly in the `src/` directory.
-- Once the Spike is completed, the directory remains only as a local historical reference or can be deleted after the knowledge is consolidated.
+- Only deliverable = documented learning, not software.
+- Sandbox code = "valuable trash"; **never** merged to `main` or `src/` (keep as historical ref or delete after consolidation).
 
 **Rule 3: Return Loop to Rigor**
-- The Spike does not replace the development cycle; it feeds it. As soon as the technical uncertainty is resolved and feasibility is proven in the sandbox, the developer must return to the standard ecosystem:
-  - The generated KISS code serves as empirical input and database for the creation of a formal **ADR (Phase 1)**.
-  - The decision made in the ADR must explicitly cite the findings made during the Spike in the sandbox.
+- Once feasibility proven, return to standard cycle: sandbox KISS code serves as empirical input for **Phase 1 ADR**, citing spike findings.
 
 ---
 
 ### 1.2 Fast-Track Emergency Bypass (Production Hotfixes)
 
-When a critical production incident occurs (e.g., service outage, data corruption, severe security vulnerability) requiring an immediate fix, the upfront ADR-first and Specs phases may be temporarily bypassed to minimize Mean Time to Recovery (MTTR). This emergency bypass operates under three strict constraints:
+Critical production incidents (outage, data corruption, severe security flaw) may bypass upfront ADR/Specs to minimize MTTR under 3 constraints:
 
-**Rule 1: Triage and Minimal Scope**
-- The hotfix must be restricted exclusively to addressing the active incident. Under no circumstances may unrelated features or refactoring be bundled with an emergency hotfix.
-- The developer must write the minimum code required to resolve the issue safely and verify it with a target regression test.
+**Rule 1: Triage & Minimal Scope**
+- Restrict strictly to active incident; zero unrelated features/refactors bundled.
+- Write minimal safe fix + targeted regression test.
 
 **Rule 2: Parallel Verification**
-- Even during emergency hotfixes, safety checks (`[TEST_EXEC]`, `[LINT_EXEC]`, and `[TYPE_EXEC]`) must be run and pass before deploying the change to production.
+- Run & pass `[TEST_EXEC]`, `[LINT_EXEC]`, `[TYPE_EXEC]` before production deploy.
 
 **Rule 3: 24-Hour Post-Mortem ADR**
-- Within 24 hours of deploying the hotfix, the developer/agent MUST document the incident, the root cause, and the temporary/permanent fix in a retrospective ADR under `docs/adr/`.
-- The retrospective ADR must follow the lifecycle guide (`references/adr_lifecycle_guide.md`) and be explicitly submitted for review and transition to `Accepted` (or updated to document permanent mitigation tasks).
+- Within 24h of deploy, document incident, root cause, and temporary/permanent fix in retrospective ADR under `docs/adr/` per `references/adr_lifecycle_guide.md`, submitting for review & `Accepted` transition.
 
 ---
 
-### 1.3 Toolchain Diagnosis and Graceful Degradation
+### 1.3 Toolchain Diagnosis & Graceful Degradation
 
-To ensure compatibility across diverse workspace environments, the developer/agent must diagnose the available toolchain **before entering Phase 1** (during the Pre-Phase). This check maps available workspace tools to the four technical pillars of the Doctor Stangler Method, establishing abstract commands.
-
-#### The Four Pillars and Abstraction Mappings
+Diagnose workspace tools **before entering Phase 1** (Pre-Phase check via `which` or `pyproject.toml`) to map abstract command tokens:
 
 | Technical Pillar | Target Tool | Fallback / Equivalent | Abstract Command Token |
 |------------------|-------------|----------------------|-------------------------|
-| **Environment & Package Manager** | `uv` | `poetry`, `pipenv`, virtualenv + `pip` | `[ENV_EXEC]` (e.g., `uv run`, `poetry run`, or native python execution) |
-| **Testing Framework** | `pytest` | `unittest`, `nose2` | `[TEST_EXEC]` (e.g., `pytest`, `python -m unittest`) |
-| **Mutation Testing** | `mutmut` | `cosmic-ray`, or strict **95%+ Branch/Line Coverage** via `coverage.py`/`pytest-cov` | `[MUTATION_EXEC]` (e.g., `mutmut run`, or `coverage run -m pytest`) |
-| **Linting & Formatting** | `ruff` | `black` + `isort` + `flake8`, `pylint` | `[LINT_EXEC]` (e.g., `ruff check`, `black --check && flake8`) |
-| **Static Type Checking** | `mypy --strict` | `pyright`, `pytype`, or manual type validation | `[TYPE_EXEC]` (e.g., `mypy --strict`, `pyright`) |
+| **Environment & Package Manager** | `uv` | `poetry`, `pipenv`, virtualenv + `pip` | `[ENV_EXEC]` |
+| **Testing Framework** | `pytest` | `unittest`, `nose2` | `[TEST_EXEC]` |
+| **Mutation Testing** | `mutmut` | `cosmic-ray`, or **95%+ Branch/Line Coverage** (`coverage.py`/`pytest-cov`) | `[MUTATION_EXEC]` |
+| **Linting & Formatting** | `ruff` | `black` + `isort` + `flake8`, `pylint` | `[LINT_EXEC]` |
+| **Static Type Checking** | `mypy --strict` | `pyright`, `pytype`, manual validation | `[TYPE_EXEC]` |
 
-#### Diagnostic Protocol (Pre-Phase Check)
-
-Before launching any development cycle, the agent must check the presence of these tools (e.g., via executing command checks like `which uv`, `which pytest`, etc., or querying environment files like `pyproject.toml`).
-- If a target tool is **missing**, map the equivalent fallback to the abstract command token.
-- If a fallback tool is also missing (e.g., `mutmut` or `mypy` cannot be installed), degrade gracefully:
-  - **No Mutation Testing**: Degrade to strict **Branch/Line Coverage targets (95% minimum)** on the target module.
-  - **No Type Checker**: Degrade to manual verification of type annotations on all public functions/classes.
-  - **No Linter**: Perform manual checking for styling and import hygiene.
-- Under no circumstances shall architectural standards (Hexagonal separation, Domain integrity, TDD, Clean code) be compromised due to missing tools.
+- Missing target tool → map fallback equivalent.
+- Both missing → degrade gracefully: no mutmut ⇒ **95% minimum Branch/Line Coverage**; no type checker ⇒ manual public type audit; no linter ⇒ manual style/import hygiene check.
+- **Never** compromise Hexagonal separation, Domain integrity, TDD, or Clean Code due to missing tools.
 
 ---
 
-### 1.4 The Fast Track Bypass (stangler-fast)
+### 1.4 Fast Track Bypass (`stangler-fast`)
 
-When the user explicitly asks for rapid prototyping, one-off scripts, throwaway experiments, or when initiating an Architectural Spike (within the `sandbox/` directory), the strict Doctor Stangler Method ceremony (ADR, Specs, TDD, Hexagonal Architecture) is bypassed.
-
-In these scenarios:
-1. Route the execution to the **stangler-fast** skill.
-2. Adhere to the KISS rules defined in `../stangler-fast/SKILL.md`: single-file Python scripts, no abstractions, no dependency injection, stdlib-first, inline assertions, and immediate execution/output.
-3. This fast-track bypass is exclusively for non-production prototypes, sandboxed spikes, and exploratory work. If the prototype is eventually promoted to production, it must re-enter the standard Doctor Stangler cycle starting with Phase 1 (ADR).
+For explicit rapid prototyping, one-off scripts, throwaway experiments, or `sandbox/` spikes:
+1. Route to `../stangler-fast/SKILL.md`.
+2. Enforce KISS: single-file Python script, zero abstractions/DI, stdlib-first, inline asserts, immediate execution/output.
+3. Non-production only; promotion to production **must** re-enter Phase 1 (ADR).
 
 ---
 
-## 2. The Four-Phase Execution Cycle
+## 2. Four-Phase Execution Cycle
 
 > [!IMPORTANT]
-> **Mandatory Precondition (applies to all phases):**
-> You MUST always run `[ENV_EXEC] [TEST_EXEC]` and `[ENV_EXEC] [MUTATION_EXEC]` (or verify equivalent fallback targets) to ensure all existing tests
-> pass and 0 mutants survive in the target modules BEFORE starting any new work. Any test
-> failures or survived mutants/uncovered branches must be completely resolved before proceeding.
+> **Mandatory Precondition (all phases)**: Run `[ENV_EXEC] [TEST_EXEC]` and `[ENV_EXEC] [MUTATION_EXEC]` (or fallback coverage) to verify all tests pass and 0 mutants survive BEFORE starting new work. Fix baseline failures/survivors first.
 
 ### Phase 1 — ADR (Architectural Decision)
 
-**Context-read instruction**: Before drafting, you MUST read the following artifacts from the `references/` directory on disk:
-- `references/adr_template.md` (for the required structure and compliance gates)
-- `references/adr_lifecycle_guide.md` (to ensure correct state definitions, metadata, and governance compliance)
-- If the task crosses into or wraps legacy non-conformant code, read `references/legacy_strangling_patterns.md` (to construct strict Anti-Corruption Layer boundaries).
-- If the task involves database schema evolution or data transitions, read `references/zero_downtime_migrations.md` (to construct parallel run and expand-contract models).
-- If relevant, `references/37-DevOps, DDD, TDD, ADRs, Code.md` (for the core Doctor Stangler Method specification).
+**Context-read**: Re-read from `references/`:
+- `references/adr_template.md`
+- `references/adr_lifecycle_guide.md`
+- `references/legacy_strangling_patterns.md` (if wrapping legacy/non-conformant code)
+- `references/zero_downtime_migrations.md` (if evolving DB schemas/data)
+- `references/37-DevOps, DDD, TDD, ADRs, Code.md` (if needed for full spec)
 
 > [!IMPORTANT]
-> **Legacy Discovery Trigger**: If the implementation scope intersects with legacy code, undocumented behaviors, or non-conformant systems, you MUST execute the reverse engineering discovery protocol using the external tool [sandeco/reversa](https://github.com/sandeco/reversa) to extract domain concepts and map business rules before drafting the ADR.
+> **Legacy Discovery Trigger**: When touching legacy/undocumented/non-conformant systems, run reverse-engineering discovery with [sandeco/reversa](https://github.com/sandeco/reversa) BEFORE drafting ADR.
 
-
-
-Present before anything else:
-
-1. **Problem Context**: Identify forces at play — business requirements, technical constraints,
-   team capabilities, time pressure. Reference the relevant Bounded Context and Ubiquitous
-   Language terms from `docs/GLOSSARY.md`.
-2. **Decision**: State clearly using the form: "We will {decision} because {rationale}."
-3. **Consequences**: Document positive, negative, and neutral trade-offs.
-4. **Alternatives Considered**: At least two alternatives with pros, cons, and rejection rationale.
-5. **Bounded Context Identification**: Map the decision to its DDD context. If a new
-   context is needed, define its boundary explicitly.
-6. **Domain Model Impact**: Identify new or modified Entities, Value Objects, Ports.
-   Verify that every concept that carries business meaning is modeled as a Value Object
-   (not a raw `str` or `int`), that every Entity enforces its invariants at construction,
-   and that domain models are never mixed with ORM/persistence models.
-7. **Cross-Context State Strategy** *(mandatory when the feature crosses two or more
-   Bounded Contexts)*: If the workflow spans context boundaries, the ADR **must** include
-   this section — describing the happy path alone is insufficient. Answer every question
-   below; incomplete answers cause automatic ADR rejection.
-
-   **7a. Boundary Violations Check:**
-   > Does any module read from or write directly to another module's persistence layer
-   > (database, cache, file store)?
-
-   If **yes** → the ADR is **rejected immediately**. Redesign the interaction to use
-   domain events, a shared kernel type, or a dedicated integration port.
-
-   **7b. Consistency Model** — declare one per cross-context transaction:
+Present:
+1. **Problem Context**: Forces (business rules, technical constraints, team skills, schedule); reference Bounded Context & `docs/GLOSSARY.md`.
+2. **Decision**: `"We will {decision} because {rationale}."`
+3. **Consequences**: Positive, negative, neutral trade-offs.
+4. **Alternatives Considered**: ≥2 alternatives with pros, cons, rejection rationale.
+5. **Bounded Context Identification**: Map to existing DDD context or define new explicit boundary.
+6. **Domain Model Impact**: New/modified Entities, Value Objects, Ports (no raw primitives for business concepts, invariants at construction, zero ORM mix).
+7. **Cross-Context State Strategy** *(mandatory if spanning 2+ Bounded Contexts; incomplete answers ⇒ auto-reject ADR)*:
+   - **7a. Boundary Violations Check**: Cross-module direct persistence read/write? If **yes** → **reject immediately**; redesign via domain events, shared kernel, or integration port.
+   - **7b. Consistency Model**:
 
    | Model | When to Use | Required Documentation |
    |-------|-------------|------------------------|
-   | **Eventual Consistency (Async Events)** | Default for all cross-module flows | Domain event name, broker (RabbitMQ/Kafka/in-memory EventBus), delivery guarantee (at-least-once / exactly-once), idempotency strategy on the consumer side |
-   | **Strong Consistency (Transactional)** | Strictly reserved for high-concurrency scenarios **within the same module** — never across module boundaries | Justification for temporal coupling, locking strategy (Pessimistic/Optimistic), performance impact assessment |
+   | **Eventual Consistency (Async Events)** | Default for all cross-module flows | Domain event name, broker (RabbitMQ/Kafka/in-memory EventBus), delivery guarantee (`at-least-once` / `exactly-once`), consumer idempotency strategy |
+   | **Strong Consistency (Transactional)** | Strictly **within single module** high-concurrency — never across boundaries | Temporal coupling justification, locking strategy (Pessimistic/Optimistic), perf assessment |
 
    > [!CAUTION]
-   > **Strong Consistency across Bounded Context boundaries is architecturally prohibited.**
-   > Two-Phase Commit or Pessimistic Locking across modules creates temporal coupling that
-   > defeats the purpose of bounded contexts. If you think you need it, the context
-   > boundaries are drawn wrong — redesign the aggregate boundaries instead.
+   > **Strong Consistency across Bounded Context boundaries is architecturally prohibited.** 2PC or cross-module pessimistic locking defeats bounded contexts; redesign aggregate boundaries instead.
 
-   **7c. Failure Modes & Compensation (Saga Pattern):**
-   > If Module A executes successfully but Module B fails to process the event or
-   > violates a business rule, how does the system revert state?
+   - **7c. Failure Modes & Compensation (Saga Pattern)**: Explicit compensation events (e.g. `DeliveryFailedEvent` → `CancelOrderCommand`), coordination style (**Choreography** for 2-context flows vs **Orchestration** for 3+ complex flows), maximum compensation delay (SLA).
 
-   - Define the **Compensation Events** explicitly (e.g., `DeliveryFailedEvent`
-     triggers `CancelOrderCommand` in the Sales module).
-   - Choose the Saga coordination style:
-     - **Choreography** (each module reacts to events autonomously — preferred for
-       simple 2-context flows).
-     - **Orchestration** (a central Saga orchestrator coordinates the steps —
-       preferred for 3+ context flows with complex compensation logic).
-   - Document the **maximum acceptable compensation delay** (SLA).
-
-Consult `references/domain_index.md` to find deep technical reference material relevant
-to the decision's domain.
-
-**Output**: An ADR draft written to `docs/adr/ADR-NNN-short-title.md`.
-Once approved, this file is **frozen** — it becomes the immutable input for Phase 2.
-
-**Gate**: Lead Architect approval. No specs without ADR approval.
+Consult `references/domain_index.md` for domain depth.
+**Output**: Frozen `docs/adr/ADR-NNN-short-title.md`. **Gate**: Lead Architect `"APPROVED"`.
 
 ### Phase 2 — SPECS (Test Specification)
 
-**Context-read instruction**: Before writing any spec, re-read the approved ADR file
-from `docs/adr/ADR-NNN-short-title.md` on disk. Extract the decision statement and
-every consequence listed. Each consequence maps to one or more test cases.
-
-Derive test specifications directly from the ADR's decision and consequences:
-
-1. **Acceptance Criteria**: What behaviors must be true for the decision to be correctly
-   implemented? Each consequence in the ADR maps to one or more test cases.
-2. **Boundary Conditions**: What edge cases does the decision introduce? What invariants
-   must hold? Include Value Object validation boundaries (e.g., `ContentId` must reject
-   empty strings; `Segment.confidence` must be clamped to `[0.0, 1.0]`).
-3. **Entity Invariant Tests**: For every Entity or Aggregate, verify that construction
-   with invalid data raises a domain exception — entities must never exist in an
-   invalid state.
-4. **Test Strategy**: Classify each spec as unit, integration, contract, or E2E.
-   Decide what to mock and what to test through real adapters.
-5. **Regression Anchors** (for bug fixes): Identify the exact failure to reproduce.
+**Context-read**: Re-read approved `docs/adr/ADR-NNN-short-title.md` from disk; map decision & every consequence to test cases:
+1. **Acceptance Criteria**: Observable behaviors per ADR consequence.
+2. **Boundary Conditions**: Edge cases, Value Object invariants/clamps (e.g., non-empty `ContentId`, `Segment.confidence` in `[0.0, 1.0]`).
+3. **Entity Invariant Tests**: Invalid construction raises domain exception.
+4. **Test Strategy**: Classify unit / integration / contract / E2E + mock vs real-adapter boundaries.
+5. **Regression Anchors** (bugs): Exact failure reproduction.
 
 > [!NOTE]
-> Specs are not test code yet. They are human-readable acceptance criteria that the
-> Lead Architect can review before any code exists. Think of them as the "contract"
-> between the ADR decision and the implementation.
+> Specs = human-readable acceptance contract (not test code yet).
 
-**Output**: Specs section appended to the implementation plan, or a dedicated spec
-document linked from the ADR. Once approved, this artifact is **frozen**.
-
-**Gate**: Lead Architect approval. No implementation plan without approved specs.
+**Output**: Specs section in plan or linked spec doc, **frozen** on `"APPROVED"`.
 
 ### Phase 3 — RED (Failing Tests + Skeleton)
 
-**Context-read instruction**: Before writing any test or stub, re-read the approved
-Specs artifact from disk. Each test case must trace back to a numbered spec item.
+**Context-read**: Re-read approved Specs from disk; trace every test to numbered spec item.
+1. **Pre-run check**: Run `[ENV_EXEC] [TEST_EXEC]` + `[ENV_EXEC] [MUTATION_EXEC]`.
+2. **Skeleton & Walkthrough Comments (Build-to-Learn)**: Create `src/` modules, classes, signatures with stubs (`raise NotImplementedError` or placeholder returns) and detailed step-by-step comments where code will go. **Zero functional code.**
+3. **Write Failing Tests**: Pure, hermetic tests mirroring Specs (mock external deps; bugs get regression test reproducing exact failure).
+4. **Red Verification**: `[ENV_EXEC] [TEST_EXEC]` must fail cleanly.
+5. **Mutation Baseline**: `[ENV_EXEC] [MUTATION_EXEC]` fails against test suite.
 
-Now — and only now — write code. But only test code and structural stubs.
-
-1. **Pre-run check**: Run `[ENV_EXEC] [TEST_EXEC]` and `[ENV_EXEC] [MUTATION_EXEC]` (or verify equivalent fallback targets) to confirm the
-   baseline test suite passes and has no unresolved survived mutants.
-2. **Skeleton Structure & In-File Walkthrough Commenting (Build-to-Learn)**:
-   Create the target `src/` file structures — modules, classes, method signatures —
-   using skeleton stubs (`raise NotImplementedError` or placeholder returns). Spread
-   detailed, step-by-step comments explaining the implementation logic throughout
-   these files, positioned exactly where the real code will be written. **No functional
-   code is allowed at this stage.**
-3. **Write Failing Tests**: Write the test files from the approved specs, targeting the
-   stubbed classes and methods. Tests must be **pure and hermetic** — mock all external
-   dependencies. For bug fixes: write a **regression test reproducing the exact failure**.
-4. **Red State Verification**: Execute `[ENV_EXEC] [TEST_EXEC]` to verify the tests fail
-   (guaranteeing a clean Red state).
-5. **Mutation Baseline Check**: Execute `[ENV_EXEC] [MUTATION_EXEC]` (targeting the stub module, or verify baseline coverage)
-   to verify it fails against the test suite.
-
-**Never write complex logic and tests simultaneously** (Anti-Mirroring rule).
+**Never write complex logic and tests simultaneously** (Anti-Mirroring).
 
 ### Phase 4 — GREEN + REFACTOR (Implementation)
 
-**Context-read instruction**: Before writing implementation code, you MUST re-read the failing test files and skeleton stubs from disk. Additionally:
-- If implementing an integration or wrapping legacy non-conformant code, re-read `references/legacy_strangling_patterns.md` (to ensure the Anti-Corruption Layer translates types correctly without contaminating the Domain).
-- If implementing database schema updates, parallel run backfills, or table indexes, re-read `references/zero_downtime_migrations.md` (to ensure locks are minimized and constraints are validated safely).
-The tests define the contract; the implementation must satisfy exactly those contracts and nothing more.
-
-1. Implement the **minimum code** to make all tests pass (Green).
-2. **Execute `[ENV_EXEC] [TEST_EXEC]` to ensure all tests are green.**
-3. **Refactor** to Clean Architecture standards (typing, patterns, docstrings).
-4. **Execute `[ENV_EXEC] [MUTATION_EXEC]` (or verify equivalent coverage targets) and verify results — 0 mutants must survive (or fallback target met) in core
-   domain and application logic** (see `references/mutmut_guide.md`).
-5. **Resolve all survived mutants, uncovered branches, and failing tests** before the implementation is
-   considered complete.
-6. Validate with linters (`[ENV_EXEC] [LINT_EXEC]`) and type checkers (`[ENV_EXEC] [TYPE_EXEC]`) before declaring done.
+**Context-read**: Re-read failing tests & skeleton from disk (+ `references/legacy_strangling_patterns.md` for ACLs; `references/zero_downtime_migrations.md` for DB changes).
+1. Write **minimum code** to turn tests Green.
+2. Run `[ENV_EXEC] [TEST_EXEC]` → all green.
+3. **Refactor** to Clean Architecture (typing, patterns, docstrings).
+4. Run `[ENV_EXEC] [MUTATION_EXEC]` → **0 survivors** (or fallback target met) in core domain/application (see `references/mutmut_guide.md`).
+5. Resolve all survived mutants, uncovered branches, failing tests.
+6. Pass `[ENV_EXEC] [LINT_EXEC]` + `[ENV_EXEC] [TYPE_EXEC]` before declaring done.
 
 ---
 
 ## 3. Architecture: Modular Monolith with DDD
 
-The system is a **Microservices-Ready Modular Monolith** using Domain-Driven Design
-with Clear Bounded Contexts as independent logical domains.
-See `references/project_layout.md` for the canonical directory structure.
+**Microservices-Ready Modular Monolith** with clear Bounded Contexts; canonical structure in `references/project_layout.md`.
 
-### Hexagonal Layers (strict dependency direction: Domain → outward)
+### Hexagonal Layers (`Domain → outward` dependency direction)
 
 | Layer | Contains | Rules | Violations to Catch |
 |-------|----------|-------|---------------------|
-| **Domain** | Entities, Value Objects, Mappers, Specifications | Zero framework dependencies. Pure Python + `typing`. No ORM classes. No primitive types where Value Objects should exist. Entities always valid at construction. Make illegal states unrepresentable. | SQLAlchemy/SQLModel imports, raw `str`/`int` for business concepts, `__init__` that allows invalid state |
-| **Application** | Use Cases, Port Interfaces | Orchestrates domain logic. Defines Ports (ABCs). Accepts and returns domain types only. | Concrete adapter imports, framework types in signatures |
-| **Infrastructure** | Adapters (DB, Auth, Scraper, Sentry, Cache), ORM Models | Implements Ports. All I/O lives here. ORM/persistence models live here, **never** in Domain. | Domain entities used as ORM models, missing Port interface |
-| **Presentation** | FastAPI / Streamlit / CLI | Thin rendering via Humble Object Pattern | Business logic in routes, domain imports bypassing Application |
+| **Domain** | Entities, Value Objects, Mappers, Specifications | Pure Python + `typing`, zero frameworks/ORM; Value Objects over primitives; entities valid at construction (unrepresentable invalid states) | SQLAlchemy/SQLModel imports, raw `str`/`int` business concepts, invalid-allowing `__init__` |
+| **Application** | Use Cases, Port Interfaces | Orchestrates domain via ABC Ports; accepts/returns domain types only | Concrete adapter imports, framework types in signatures |
+| **Infrastructure** | Adapters (DB, Auth, Scraper, Sentry, Cache), ORM Models | Implements Ports; holds all I/O & ORM models (**never** in Domain) | Domain entities as ORM models, missing Port interface |
+| **Presentation** | FastAPI / Streamlit / CLI | Thin rendering via Humble Object Pattern | Business logic in routes, bypassing Application |
 
 ### Domain Integrity Rules
 
 > [!WARNING]
-> **These three rules are non-negotiable. Violations must be caught in code review,
-> ADR drafting (Phase 1), and test specification (Phase 2).**
+> **Non-negotiable in code review, Phase 1 ADR, and Phase 2 Specs.**
 
 #### Rule 1: No Primitive Obsession — Use Value Objects
-
-Every concept that carries business meaning **must** be wrapped in a Value Object with
-validation, even if the underlying storage is a primitive. Raw `str`, `int`, `float`,
-or `datetime` must not appear in Entity or Use Case signatures where a domain concept
-exists.
+Wrap every business-meaningful concept in validated Value Object; no raw `str`/`int`/`float`/`datetime` in Entity/Use Case signatures.
 
 ```python
 # ❌ WRONG — Primitive Obsession
@@ -434,15 +297,10 @@ class MediaEpisode:
     def __init__(self, content_id: ContentId, title: EpisodeTitle, duration: Duration): ...
 ```
 
-**Rationale**: Value Objects enforce business invariants at the type level. A `ContentId`
-rejects empty strings at construction; a `Duration` rejects negative values. The type
-system becomes a design-time safety net that prevents invalid data from propagating.
+**Rationale**: Type system enforces domain invariants at construction (`ContentId` rejects empty strings; `Duration` rejects negatives).
 
 #### Rule 2: Entity Soundness — Always Valid at Construction
-
-Entities and Aggregates **must never** exist in an invalid state. All validation happens
-in `__init__` (or Pydantic `model_validator` / `field_validator`). There is no "build now,
-validate later" pattern.
+Validate everything in `__init__` (or Pydantic `model_validator` / `field_validator`); never "build now, validate later".
 
 ```python
 # ❌ WRONG — Entity can exist in invalid state
@@ -463,16 +321,10 @@ class Transcript(BaseModel):
         return self
 ```
 
-**Rationale**: If an Entity can exist in an invalid state, every method that touches it
-must defensively re-check validity. This scatters validation logic across the codebase
-and guarantees it will eventually be forgotten somewhere. Construction-time validation
-makes the invalid state unrepresentable.
+**Rationale**: Prevents scattered defensive re-checks across codebase; makes invalid state unrepresentable.
 
 #### Rule 3: Domain ≠ Persistence — Separate Models
-
-Domain Entities live in `domain/entities.py`. ORM/persistence models live in
-`infrastructure/`. They are **never** the same class. Translation happens through
-mappers or adapter methods at the infrastructure boundary.
+Domain Entities live in `domain/entities.py`; ORM models live exclusively in `infrastructure/`. Translate via ACL mappers/adapters.
 
 ```python
 # ❌ WRONG — Domain entity IS the ORM model (Hexagonal violation)
@@ -500,42 +352,22 @@ class PostgresAdapter(PersistencePort):
         self.session.add(row)
 ```
 
-**Rationale**: Mixing domain and persistence couples the business logic to a specific
-database technology. Changing from PostgreSQL to DynamoDB would require rewriting the
-domain — the exact scenario Hexagonal Architecture exists to prevent.
+**Rationale**: Decouples business logic from storage engine (Postgres → DynamoDB without touching Domain).
 
 ### Key Patterns
-
-- **Ports & Adapters**: Every external dependency accessed through an ABC Port
-- **Dependency Injection**: Wire adapters at composition root, never in domain
-- **Shared Kernel**: Cross-context shared types via explicit kernel module
-- **Specification Pattern**: Decouple "what to filter" from "how to query"
-- **Anti-Corruption Layer (ACL)**: Shield domain from external system pollution
-- **12-Factor App**: Config in env, stateless processes, dev/prod parity
+- **Ports & Adapters** (ABC Ports for external deps) · **Dependency Injection** (wire at composition root) · **Shared Kernel** · **Specification Pattern** (domain filters vs infra query translators) · **Anti-Corruption Layer (ACL)** · **12-Factor App**.
 
 ### Cross-Context Communication Patterns
 
 > [!WARNING]
-> **Bounded Contexts communicate exclusively via Domain Events or Shared Kernel types.**
-> Direct database reads/writes, direct method calls, or shared ORM models across context
-> boundaries are unconditional violations.
+> **Bounded Contexts communicate ONLY via Domain Events or Shared Kernel types.** Cross-context DB reads/writes, direct method calls, or shared ORM models = unconditional violation.
 
 #### Transactional Outbox Pattern (Mandatory for Eventual Consistency)
-
-The greatest risk in eventual consistency is saving an entity to the database and
-crashing before the event is published to the message broker (or vice versa). The
-**Transactional Outbox Pattern** eliminates this risk by making the event publication
-atomic with the persistence operation.
-
-**Implementation Contract:**
-
-1. The **Domain** generates a `DomainEvent` (pure data, no I/O).
-2. The **Persistence Adapter** saves the business entity **and** the serialized event
-   into an `outbox` table in the **same database transaction**.
-3. A **background worker** (Outbox Relay) polls the `outbox` table, publishes each
-   unpublished event to the message broker, and marks it as `processed`.
-4. The **consumer** on the receiving Bounded Context processes the event idempotently
-   (using the event's unique ID to deduplicate).
+Prevents dual-write crash inconsistency between DB commit and broker publish:
+1. **Domain** emits `DomainEvent` (pure data, no I/O).
+2. **Persistence Adapter** writes entity + serialized event into `outbox` table in **same DB transaction**.
+3. **Outbox Relay worker** polls `outbox`, publishes to broker, marks `processed`.
+4. **Consumer** processes idempotently (deduplicate via unique event ID).
 
 ```python
 # infrastructure/adapters.py — Outbox-aware persistence adapter
@@ -573,77 +405,52 @@ class OutboxRelay:
 ```
 
 > [!NOTE]
-> For in-memory EventBus systems (like the current ISB modular monolith), the Outbox
-> pattern is not yet required because event publication and persistence happen in the
-> same process. However, the pattern **must** be adopted when migrating to distributed
-> message brokers (RabbitMQ, Kafka) or when deploying contexts as separate services.
+> Single-process in-memory EventBus systems (e.g. ISB modular monolith) need Outbox only when migrating to distributed brokers (RabbitMQ, Kafka) or separate services.
 
 #### Consistency Model Summary
 
 | Scope | Model | Pattern | Locking |
 |-------|-------|---------|---------|
-| **Within a single Bounded Context** | Strong Consistency allowed | Direct transactional writes | Pessimistic/Optimistic Locking permitted |
-| **Across Bounded Context boundaries** | **Eventual Consistency only** | Domain Events + Transactional Outbox | **No cross-module locking — ever** |
+| **Within single Bounded Context** | Strong Consistency allowed | Direct transactional writes | Pessimistic/Optimistic permitted |
+| **Across Bounded Contexts** | **Eventual Consistency only** | Domain Events + Transactional Outbox | **No cross-module locking — ever** |
 
 #### Saga Pattern (Failure Compensation)
 
-When a cross-context workflow requires compensation on failure:
-
 | Style | When to Use | Coordination |
-|-------|-------------|-------------|
-| **Choreography** | Simple 2-context flows | Each context reacts to events autonomously; no central coordinator |
-| **Orchestration** | Complex 3+ context flows | A dedicated Saga orchestrator issues commands and listens for responses |
+|-------|-------------|--------------|
+| **Choreography** | Simple 2-context flows | Autonomous event reactions; no central coordinator |
+| **Orchestration** | Complex 3+ context flows | Dedicated Saga orchestrator issues commands & handles replies |
 
-**Every Saga must define:**
-- The **trigger event** that starts the saga.
-- The **compensation event** for each step (e.g., `TranscriptionFailed` → `RollbackAudioExtraction`).
-- The **maximum acceptable compensation delay** (SLA).
-- The **idempotency key** on every consumer to handle at-least-once delivery.
+**Every Saga must define:** trigger event, compensation event per step (e.g. `TranscriptionFailed` → `RollbackAudioExtraction`), maximum SLA delay, consumer idempotency key (for at-least-once delivery).
 
 ---
 
 ## 4. Code Standards
 
 ### Comments & Documentation
-
-- **Complexity-Based Inline Commenting**: Inline comments are mandatory only for sections that implement complex business rules, non-obvious algorithms, boundaries of isolation layers (ACLs), infrastructure constraints/limits, or specific exception-handling reasoning, aiming build-to-learn. Trivial or self-explanatory code blocks (e.g., standard property assignments, simple getters/setters, boilerplate class definitions) must not be cluttered with redundant comments.
-- **Code** answers "what" and "how" with clean engineering.
-- **Comments** explain the logic, intent, and "why" behind each block — always written in
-  Ubiquitous Language.
-- **Structural docstrings**: Google Style, integrated with Pydantic/FastAPI/Swagger/OpenAPI.
-- **Inline comments**: Required ONLY for complex business logic, non-obvious algorithms, ACL boundaries, infra limits, and exceptions.
-- **TODOs**: Always linked to Issue Tracking or explained implementation plan.
+- **Code** = "what" & "how"; **Comments** = logic, intent & "why" in Ubiquitous Language.
+- **Complexity-Based Inline Commenting**: Mandatory ONLY for complex business rules, non-obvious algorithms, ACL isolation boundaries, infra constraints/limits, and exception-handling rationale (build-to-learn). Zero cluttered comments on trivial assignments/getters/boilerplate.
+- **Structural docstrings**: Google Style, Swagger/OpenAPI-ready.
+- **TODOs**: Linked to Issue Tracker or explained plan.
 
 ### Python Conventions
-
-- **Type hints**: Rigorous on all function signatures and class attributes.
-  - **Strict typing for design-time safety**: Use `NewType`, `TypeAlias`, or dedicated
-    Value Object classes to distinguish domain concepts at the type level. Never pass raw
-    `str` where a `ContentId` is expected, raw `int` where a `Duration` is expected, or
-    raw `float` where a `Confidence` is expected.
-  - **`typing.Final`**: Use for constants that must not be reassigned.
-  - **`typing.Protocol`**: Prefer over `abc.ABC` when structural subtyping is sufficient.
-  - **Return types**: Always explicit — never rely on inference for public functions.
-  - **No `Any`**: Avoid `Any` in domain and application layers. If `Any` appears, it must
-    be documented with an inline comment explaining why a more specific type is impossible.
-- **Import hygiene**: NEVER use `src.` prefixes in imports within `src/`
-- **Pydantic V2**: All data models use strong typing and validation. Entities use
-  `model_validator` and `field_validator` to enforce invariants at construction time.
-- **[LINT_EXEC]**: Unified linter and formatter — run before every commit
-- **[TYPE_EXEC]**: Static type checking enabled (e.g. `--strict` mode)
+- **Type hints**: Strict on all signatures/attributes. Use `NewType`, `TypeAlias`, or Value Objects (no raw primitives for domain concepts).
+  - `typing.Final` for non-reassigned constants.
+  - `typing.Protocol` over `abc.ABC` when structural subtyping fits.
+  - Explicit return types on all public functions.
+  - Zero `Any` in Domain/Application (if unavoidable, inline comment explaining why).
+- **Import hygiene**: NEVER `src.` prefix inside `src/`.
+- **Pydantic V2**: Strong typing; `model_validator` / `field_validator` enforce invariants at construction.
+- **`[LINT_EXEC]`** before every commit; **`[TYPE_EXEC]`** (`--strict`) enabled.
 
 ### Configuration
-
-- Centralize ALL config in `.env` files
-- Validate with `pydantic-settings` in a single `config.py` class
-- **Fail-fast principle**: Invalid config crashes at startup, not at runtime
+- Centralize all config in `.env` + `pydantic-settings` single `config.py`.
+- **Fail-fast**: invalid config crashes at startup, not runtime.
 
 ### Defensive Engineering
-
-- **Name-Based Fallback**: Infrastructure Translators must handle dynamic mismatches
-- **Graceful Degradation**: Handle infra failures (Redis down, corrupted Parquet) without
-  crashing
-- **Data Caching**: Use PyArrow IPC (Feather), never `pickle` for DataFrame serialization
+- **Name-Based Fallback**: Infra Translators handle dynamic class/module mismatches.
+- **Graceful Degradation**: Survive infra failures (Redis down, corrupted Parquet) without crashing.
+- **Data Caching**: PyArrow IPC (Feather), never `pickle` for DataFrames.
 
 ---
 
@@ -652,35 +459,32 @@ When a cross-context workflow requires compensation on failure:
 | Level | Tool | Purpose |
 |-------|------|---------|
 | Unit | `[TEST_EXEC]` | Domain logic, pure functions |
-| Mutation | `[MUTATION_EXEC]` | Verify test suite kills all mutants in core domain (or strict coverage targets) |
-| **LLM Evals** | **Langfuse Evals / `[EVAL_EXEC]`** | Frozen assertion boundaries for non-deterministic LLM outputs (faithfulness, relevance, hallucination, toxicity) |
+| Mutation | `[MUTATION_EXEC]` | Verify test suite kills core domain mutants (or strict coverage) |
+| **LLM Evals** | **Langfuse Evals / `[EVAL_EXEC]`** | Frozen score thresholds for non-deterministic LLM outputs (`faithfulness`, `relevance`, `hallucination`, `toxicity`) |
 | Contract | `pact-python` | Consumer-Driven Contracts between services |
-| API Fuzzing | `schemathesis` | Property-based testing against OpenAPI specs |
-| E2E | `pytest-playwright` | Browser-based integration tests |
-| Factory | `polyfactory` | Generate test fixtures from Pydantic models |
+| API Fuzzing | `schemathesis` | Property-based testing vs OpenAPI specs |
+| E2E | `pytest-playwright` | Browser integration tests |
+| Factory | `polyfactory` | Test fixtures from Pydantic models |
 
-Tests mirror `src/` structure in `tests/` directory. Every module has its test counterpart.
+`tests/` mirrors `src/` structure 1:1.
 
 ### Mutation Testing Targets
 
 | Layer | Mutant Survival Target | Rationale |
 |-------|----------------------|-----------|
-| **Domain** | **0 survivors** | Core business logic must be fully tested |
-| **Application** | **0 survivors** | Use case orchestration must be verified |
-| **Infrastructure** | **< 5% survivors** | Some adapter code is hard to mutate |
-| **Presentation** | **Not required** | Thin layer tested via integration/E2E |
+| **Domain** | **0 survivors** | Core business logic fully tested |
+| **Application** | **0 survivors** | Use case orchestration verified |
+| **Infrastructure** | **< 5% survivors** | External I/O boilerplate tolerances |
+| **Presentation** | **Not required** | Covered via integration/E2E tests |
 
 ---
 
 ## 6. Infrastructure & Deployment
-
-- **Single Dockerfile**: One image manifests different roles (API, Worker, CLI) via entrypoint
-- **docker-compose.yml**: Single source of truth for local + CI environments
-- **Environment**: Deterministic environment execution via `[ENV_EXEC]` (e.g. `uv` or package fallback)
-- **pyproject.toml**: Unified config for build, testing, linting, and formatting tools
-- **GitHub Actions**: CI pipeline with DevSecOps (Snyk/SonarQube) integrated
-- **GitOps**: ArgoCD syncs cluster state from Git manifests
-- **Distroless/Alpine images**: Minimal attack surface
+- **Single multi-stage Dockerfile** manifesting API, Worker, CLI roles via entrypoint.
+- **`docker-compose.yml`**: SSOT for local + CI.
+- **Environment**: deterministic execution via `[ENV_EXEC]` (`uv` / fallback).
+- **`pyproject.toml`**: unified build, test, lint, format config.
+- **GitHub Actions**: CI with DevSecOps (Snyk/SonarQube); **GitOps**: ArgoCD cluster sync; **Distroless/Alpine** minimal attack surface.
 
 ---
 
@@ -688,170 +492,123 @@ Tests mirror `src/` structure in `tests/` directory. Every module has its test c
 
 ### Prometheus Golden Signals
 
-| Signal | What it measures |
-|--------|-----------------|
+| Signal | Measures |
+|--------|----------|
 | **Latency** | Response times (p50, p95, p99) |
 | **Traffic** | Request throughput |
 | **Errors** | Failure rates |
 | **Saturation** | CPU/memory utilization |
 
 ### Domain Metrics (Ubiquitous Language)
+Track **Data Quality**, **Business Lifecycle**, **Integration/Ingestion Efficiency**, **Insight Metrics**.
 
-Track business success: **Data Quality**, **Business Lifecycle**,
-**Integration/Ingestion Efficiency**, **Insight Metrics**.
-
-### Stack
-
-- **Prometheus + Grafana**: Metrics collection + dashboards
-- **Grafana Loki**: Log aggregation for Kubernetes
-- **Sentry**: Error tracking with GIT_SHA tagging, PII/SQL redaction (LGPD)
-- **Langfuse**: LLM application observability — trace every generative call with `trace_id`,
-  `session_id`, `user_id`; version prompts; score outputs with automated Evals
-  (faithfulness, relevance, hallucination, toxicity). Acts as the clinical telemetry
-  instrument for all AI pipelines.
-- **UptimeRobot**: External availability heartbeats
-- **DORA Metrics**: Deployment frequency, lead time, change failure rate, MTTR
-
-### Culture
-
-- SRE principles separate business metrics from hardware reliability
-- Every critical failure → documented **Blameless Post-Mortem**
-- Lean culture of sharing and transparency
+### Stack & Culture
+- **Prometheus + Grafana** (metrics/dashboards) · **Grafana Loki** (K8s logs) · **Sentry** (GIT_SHA tagged, PII/SQL redacted per LGPD) · **Langfuse** (LLM clinical telemetry: `trace_id`, `session_id`, `user_id`, prompt versions, automated Evals) · **UptimeRobot** · **DORA Metrics** (deployment frequency, lead time, change failure rate, MTTR).
+- Separate business metrics from infra reliability; **Blameless Post-Mortem** for every critical failure; lean sharing culture.
 
 ---
 
 ## 8. Integration & Security
-
-- **Anti-Corruption Layers**: Always abstract external I/O through Adapters
-- **Consumer-Driven Contracts (CDC)**: Prove service interactions with Pact before deployment
-- **Snyk**: Real-time security scanning for third-party vulnerabilities
-- **LGPD Compliance**: Redact PII and SQL queries in all telemetry
-- **API Versioning**: Strategic versioning for robust interface compatibility
+- **Anti-Corruption Layers** around all external I/O · **Consumer-Driven Contracts (Pact)** · **Snyk** vulnerability scanning · **LGPD Compliance** (redact PII/SQL) · **Strategic API Versioning**.
 
 ---
 
 ## 9. Reference Corpus — Domain Lookup
 
-All reference files are co-located in this skill's `references/` directory.
-
-### Quick-Access References
+Co-located in `references/`:
 
 | File | Use When |
 |------|----------|
-| `references/technology_stack_reference.md` | SOTA-KISS Technology Stack Reference, layer selection matrix, and frontend/backend decision guide to use as per need |
-| `references/adr_template.md` | **Phase 1** — ADR drafting (mandatory first step) |
-| `references/adr_lifecycle_guide.md` | Managing ADR state, governance, and resolution of impasses |
-| `references/legacy_strangling_patterns.md` | Migrating/wrapping legacy or non-conformant code with ACLs |
-| `references/zero_downtime_migrations.md` | Designing database schema changes and parallel run backfills |
-| `references/project_layout.md` | Setting up or validating project structure |
-| `references/mutmut_guide.md` | Running mutation tests in Phase 4 |
-| `references/domain_index.md` | Need deep technical knowledge on any of 13 domains |
-| `references/sets.md` | Looking up source metadata, summaries, or keywords by Bounded Context |
-| `references/keywords.md` | Finding unique technical and strategic keywords/concepts |
-| `references/sources.md` | Finding which source articles are associated with a specific keyword |
-| `references/37-DevOps, DDD, TDD, ADRs, Code.md` | Full Doctor Stangler Method specification, 5 Pillars, defensive engineering |
-
-### The References Indexing Pipeline
-
-When managing and searching through the reference corpus, the files are structured as a pipeline:
-1. **`sets.md`**: Maps Bounded Contexts (Sets) to their source articles (including line ranges, keywords, and summaries).
-2. **`keywords.md`**: A flat registry of all unique keywords/concepts extracted from the sets.
-3. **`sources.md`**: An inverse index mapping each keyword back to all the source articles referencing it with direct line range anchors in the format: `[Title] (from filename.md#Lstart-Lend)`.
+| `references/technology_stack_reference.md` | SOTA-KISS stack selection matrix & frontend/backend decision guide |
+| `references/adr_template.md` | **Phase 1** — ADR drafting (mandatory) |
+| `references/adr_lifecycle_guide.md` | ADR states, governance, impasse resolution |
+| `references/legacy_strangling_patterns.md` | Wrapping legacy/non-conformant code with ACLs |
+| `references/zero_downtime_migrations.md` | DB schema changes & parallel-run backfills |
+| `references/project_layout.md` | Project directory validation |
+| `references/mutmut_guide.md` | Phase 4 mutation testing |
+| `references/domain_index.md` | Lookup across 13 technical domains |
+| `references/sets.md` | Source metadata/summaries/keywords by Bounded Context |
+| `references/keywords.md` | Flat index of unique technical concepts |
+| `references/sources.md` | Inverse keyword-to-article index (`[Title] (from filename.md#Lstart-Lend)`) |
+| `references/37-DevOps, DDD, TDD, ADRs, Code.md` | Full Doctor Stangler Method spec, 5 Pillars, defensive engineering |
 
 ### Token-Economic Corpus Search Protocol (Grep-Only Rule)
-
-To prevent loading large files (`sources.md` is ~5.5MB, `sets.md` is ~2.6MB) and wasting context tokens, agents **must** follow this strict lookup protocol:
-
-1. **Never** load `sources.md` or `sets.md` entirely using `view_file` without line range constraints.
-2. Use **`grep_search`** with the query set to the target keyword/concept to search within `sources.md`.
-3. Extract the target file and line range directly from the match:
-   `[Title] (from <filename>.md#L<start>-L<end>)`
-4. Directly load the matching lines from the target reference file using `view_file` (e.g., specifying `AbsolutePath` and `StartLine` / `EndLine`).
-5. Only query `sets.md` via `grep_search` if you need the contextual metadata summary or related keywords for that article.
+Prevent loading `sources.md` (~5.5MB) or `sets.md` (~2.6MB) whole:
+1. **Never** load `sources.md` or `sets.md` without line bounds.
+2. Run **`grep_search`** on `sources.md` for target keyword/concept.
+3. Extract `[Title] (from <filename>.md#L<start>-L<end>)`.
+4. Read only matched line range via file-read tool (`StartLine`/`EndLine`).
+5. Query `sets.md` via `grep_search` only if article summary/related keywords needed.
 
 ### Domain Index (37 files, ~13MB)
-
-Read `references/domain_index.md` to find the right file for the topic.
-
-**When to consult the domain corpus:**
-
-- **During Phase 1 (ADR)**: To ground architectural decisions in authoritative technical depth
-- Designing infrastructure or choosing between container strategies
-- Implementing ML pipelines, deep learning architectures, or LLM systems
-- Setting up observability, security hardening, or cloud deployments
-- Comparing frameworks, tools, or architectural approaches
-- Any technical decision where you need authoritative depth
-
-Read only the specific file you need — never load the entire corpus.
+Read `references/domain_index.md` to pick exact file for: Phase 1 ADR decisions, infra/container strategy, ML/DL/LLM systems, observability/security/cloud, tool comparisons, or deep technical decisions. Load only needed file — never whole corpus.
 
 ---
 
-## 10. Decision Checklist (Use on Every Task)
-
-Before writing any code, mentally verify:
+## 10. Decision Checklist (Verify Every Task)
 
 **Technical Uncertainty & Toolchain Triaging (Pre-Phase):**
-- [ ] Is the technology, API, or library involved already mastered in the current ecosystem?
-- [ ] If there is high uncertainty: has the Architectural Spike protocol been activated?
-- [ ] Is the exploratory code isolated in the `sandbox/` folder and completely decoupled from `src/`?
-- [ ] Were the conclusions obtained in the sandbox documented to serve as direct input for the ADR?
-- [ ] Has the toolchain been diagnosed (`[ENV_EXEC]`, `[TEST_EXEC]`, `[MUTATION_EXEC]`, `[LINT_EXEC]`, `[TYPE_EXEC]`)?
-- [ ] If any target tools are missing, have the fallback strategies (e.g., coverage targets) been mapped?
+- [ ] Library/tech mastered in current ecosystem?
+- [ ] If high uncertainty: Architectural Spike activated?
+- [ ] Exploratory code isolated in `sandbox/`, zero `src/` imports?
+- [ ] Spike conclusions documented as Phase 1 ADR input?
+- [ ] Toolchain diagnosed (`[ENV_EXEC]`, `[TEST_EXEC]`, `[MUTATION_EXEC]`, `[LINT_EXEC]`, `[TYPE_EXEC]`)?
+- [ ] Fallbacks (e.g. 95% coverage) mapped for missing tools?
 
 **Phase 1 — ADR:**
-- [ ] Is the Bounded Context identified?
-- [ ] **Legacy Discovery**: If the task intersects with legacy code or undocumented behavior, has the reverse-engineering protocol using [sandeco/reversa](https://github.com/sandeco/reversa) been executed to map business rules before drafting the ADR?
-- [ ] Does the ADR exist for significant decisions (`docs/adr/`)?
-- [ ] Are domain terms in the Glossary (`docs/GLOSSARY.md`)?
-- [ ] Have alternatives been considered and documented?
-- [ ] Does the domain model avoid Primitive Obsession (Value Objects for all business concepts)?
-- [ ] Are all Entities sound — always valid at construction, no deferred validation?
-- [ ] Are domain models separate from persistence/ORM models?
-- [ ] **Cross-Context**: Does any module read/write another module's persistence? (If yes → reject ADR)
-- [ ] **Cross-Context**: Is the Cross-Context State Strategy section present and complete?
-- [ ] **Cross-Context**: Is the consistency model declared (Eventual vs Strong)?
-- [ ] **Cross-Context**: Are compensation events and Saga style documented?
-- [ ] **Cross-Context**: Is the Transactional Outbox Pattern specified for event delivery?
-- [ ] **ADR Lifecycle**: Is the ADR state correctly declared in the metadata (e.g., Proposed, Accepted, Superceded, Deprecated)?
-- [ ] **ADR Lifecycle**: If this ADR supercedes an existing one, is the link to the prior ADR explicit, reciprocal, and updated on disk?
-- [ ] **LLM/AI ADRs**: If this ADR involves an LLM interaction, is the Langfuse Ingestion Strategy section present (trace taxonomy, span hierarchy, prompt versioning, score schema)?
-- [ ] **LLM/AI ADRs**: Is the Eval Matrix designed and written to `docs/specs/` BEFORE coding begins (method, threshold, dataset, blocking policy per dimension)?
-- [ ] Has the Lead Architect explicitly approved the ADR?
-- [ ] Is the ADR artifact frozen and written to disk?
+- [ ] Bounded Context identified?
+- [ ] **Legacy Discovery**: Reverse-engineering via [sandeco/reversa](https://github.com/sandeco/reversa) executed if touching legacy/undocumented code?
+- [ ] ADR exists under `docs/adr/` for significant decisions?
+- [ ] Domain terms added to `docs/GLOSSARY.md`?
+- [ ] Alternatives considered and documented?
+- [ ] Zero Primitive Obsession (Value Objects for business concepts)?
+- [ ] All Entities valid at construction (no deferred validation)?
+- [ ] Domain models separate from persistence/ORM models?
+- [ ] **Cross-Context**: Zero cross-module persistence read/write? (If yes → reject ADR)
+- [ ] **Cross-Context**: Cross-Context State Strategy section present and complete?
+- [ ] **Cross-Context**: Consistency model declared (Eventual vs Strong)?
+- [ ] **Cross-Context**: Compensation events and Saga style documented?
+- [ ] **Cross-Context**: Transactional Outbox Pattern specified?
+- [ ] **ADR Lifecycle**: State declared in metadata (`Proposed`, `Accepted`, `Superceded`, `Deprecated`)?
+- [ ] **ADR Lifecycle**: Superseding ADR links explicit, reciprocal, updated on disk?
+- [ ] **LLM/AI ADRs**: Langfuse Ingestion Strategy present (trace taxonomy, span hierarchy, prompt versioning, score schema)?
+- [ ] **LLM/AI ADRs**: Eval Matrix designed & written to `docs/specs/` BEFORE coding (method, threshold, dataset, blocking policy)?
+- [ ] Lead Architect explicitly `"APPROVED"` ADR?
+- [ ] ADR artifact frozen on disk?
 
 **Phase 2 — Specs:**
-- [ ] Have I re-read the approved ADR from `docs/adr/` before writing specs?
-- [ ] Are acceptance criteria derived from the ADR consequences?
-- [ ] Are boundary conditions and edge cases identified?
-- [ ] Are Entity invariant construction tests included?
-- [ ] Is the test strategy classified (unit/integration/contract/E2E)?
-- [ ] **LLM Evals**: For any LLM output path, are Eval Rubrics written to `docs/specs/EVAL-NNN-*.md` with frozen numeric thresholds (e.g. `faithfulness ≥ 0.80`, `hallucination ≤ 0.10`)?
-- [ ] **LLM Evals**: Do the Eval Rubrics map each ADR goal to a measurable Langfuse score dimension?
-- [ ] Has the Lead Architect explicitly approved the specs?
-- [ ] Is the Specs artifact frozen and written to disk?
+- [ ] Re-read approved ADR from `docs/adr/` before writing specs?
+- [ ] Acceptance criteria derived from ADR consequences?
+- [ ] Boundary conditions & edge cases identified?
+- [ ] Entity invariant construction tests included?
+- [ ] Test strategy classified (unit/integration/contract/E2E)?
+- [ ] **LLM Evals**: Eval Rubrics written to `docs/specs/EVAL-NNN-*.md` with frozen numeric thresholds (e.g. `faithfulness ≥ 0.80`, `hallucination ≤ 0.10`)?
+- [ ] **LLM Evals**: Eval Rubrics map each ADR goal to measurable Langfuse score dimension?
+- [ ] Lead Architect explicitly `"APPROVED"` specs?
+- [ ] Specs artifact frozen on disk?
 
 **Phase 3 — Red (Tests):**
-- [ ] Have I re-read the approved Specs from disk before writing tests?
-- [ ] Have I run `[TEST_EXEC]` and `[MUTATION_EXEC]` (or equivalent) to ensure baseline health?
-- [ ] Have I created the target `src/` skeleton with walkthrough comments (no code)?
-- [ ] Am I writing the test FIRST, before any functional logic?
-- [ ] Does each test trace back to a numbered spec item?
+- [ ] Re-read approved Specs from disk before writing tests?
+- [ ] Ran `[TEST_EXEC]` and `[MUTATION_EXEC]` (or fallback) for baseline health?
+- [ ] Created `src/` skeleton with walkthrough comments (no functional code)?
+- [ ] Writing tests FIRST before functional logic?
+- [ ] Every test traces back to numbered spec item?
 
 **Phase 4 — Green + Refactor (Implementation):**
-- [ ] Have I re-read the failing tests and skeleton from disk before implementing?
-- [ ] Is all I/O behind a Port/Adapter boundary?
-- [ ] Is config in `.env` with Pydantic validation?
-- [ ] Are docstrings Google Style and Swagger-ready?
-- [ ] Are type hints strict — no `Any`, no raw primitives for domain concepts?
-- [ ] Will this be observable in production (metrics, logs, traces)?
-- [ ] **LLM Adapters**: Is every LLM adapter in `infrastructure/` wrapped with the Langfuse SDK client (generation/span decorators)?
-- [ ] **LLM Adapters**: Are `trace_id`, `session_id`, `user_id`, and contextual tags bound to the Langfuse trace lifecycle before the call completes?
-- [ ] **LLM Adapters**: Is the prompt name and version registered in Langfuse before being sent to the model?
-- [ ] **LLM Evals**: Is the execution metadata required for Eval computation (prompt, response, latency, token count) logged to Langfuse as structured span data?
-- [ ] Is the Dockerfile still a single source of truth?
-- [ ] **Legacy Strangling**: If interacting with non-conformant/legacy code, is it strictly isolated behind an Anti-Corruption Layer (ACL) adapter?
-- [ ] **Legacy Strangling**: Are all types translated at the ACL boundary, preventing primitive/external leaks into the Domain?
-- [ ] **Zero-Downtime Database**: If database migrations are present, do they follow the Expand-Contract model without acquiring exclusive table locks?
-- [ ] **Zero-Downtime Database**: Are index creations marked `CONCURRENTLY` and constraint validations run without blocking writes?
-- [ ] **Zero-Downtime Database**: Is the parallel run data backfill throttled to prevent resource exhaustion or replication lag?
-- [ ] Does this pass `[LINT_EXEC]`, `[TYPE_EXEC]`, and `[MUTATION_EXEC]` (with 0 survived mutants or target coverage met)?
+- [ ] Re-read failing tests & skeleton from disk before implementing?
+- [ ] All I/O behind Port/Adapter boundary?
+- [ ] Config in `.env` with Pydantic validation?
+- [ ] Docstrings Google Style & Swagger-ready?
+- [ ] Strict type hints — no `Any`, no raw primitives for domain concepts?
+- [ ] Observable in production (metrics, logs, traces)?
+- [ ] **LLM Adapters**: LLM adapter in `infrastructure/` wrapped with Langfuse SDK (generation/span decorators)?
+- [ ] **LLM Adapters**: `trace_id`, `session_id`, `user_id`, contextual tags bound to Langfuse trace before completion?
+- [ ] **LLM Adapters**: Prompt name & version registered in Langfuse before model call?
+- [ ] **LLM Evals**: Eval metadata (`prompt`, `response`, `latency`, `token_count`) logged to Langfuse spans?
+- [ ] Single Dockerfile still SSOT?
+- [ ] **Legacy Strangling**: Non-conformant/legacy code isolated behind ACL adapter?
+- [ ] **Legacy Strangling**: Types translated at ACL boundary (zero leaks into Domain)?
+- [ ] **Zero-Downtime Database**: DB migrations follow Expand-Contract without exclusive table locks?
+- [ ] **Zero-Downtime Database**: Indexes created `CONCURRENTLY` & constraints validated non-blocking?
+- [ ] **Zero-Downtime Database**: Parallel-run backfill throttled against exhaustion/replication lag?
+- [ ] Passes `[LINT_EXEC]`, `[TYPE_EXEC]`, `[MUTATION_EXEC]` (0 survivors or target coverage met)?

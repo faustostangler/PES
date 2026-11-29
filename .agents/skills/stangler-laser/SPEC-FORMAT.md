@@ -1,10 +1,6 @@
 # Spec Format
 
-Test specifications (Specs) are the frozen, human-readable contract between an approved ADR and the implementation. They live in `docs/specs/` and use sequential numbering: `SPEC-NNN-slug.md` (e.g., `SPEC-001-slug.md`, `SPEC-002-slug.md`, etc.), matching the corresponding `ADR-NNN-slug.md`.
-
-Create the `docs/specs/` directory lazily — only when the first specification is drafted.
-
----
+Specs = frozen human-readable contract between approved ADR and implementation, saved as `docs/specs/SPEC-NNN-slug.md` (create `docs/specs/` lazily on first spec), matching `ADR-NNN-slug.md`.
 
 ## Template
 
@@ -87,9 +83,9 @@ Map specific inputs to the precise exceptions they must raise:
 
 ---
 
-## LLM Eval Rubric Template (EVAL-NNN)
+## LLM Eval Rubric Template (`EVAL-NNN`)
 
-If the ADR consequences involve generative AI (LLM pipelines, embeddings, etc.), create a matching evaluation rubric in `docs/specs/EVAL-NNN-slug.md`.
+When ADR involves generative AI, create `docs/specs/EVAL-NNN-slug.md`:
 
 ```markdown
 # EVAL-{NNN}: {LLM Pipeline Name} Rubric

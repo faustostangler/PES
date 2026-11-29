@@ -1,8 +1,6 @@
 # ADR Format
 
-ADRs live in `docs/adr/` and use sequential numbering: `ADR-NNN-slug.md` (e.g., `ADR-001-slug.md`, `ADR-002-slug.md`, etc.).
-
-Create the `docs/adr/` directory lazily — only when the first ADR is needed.
+ADRs live in `docs/adr/` as `ADR-NNN-slug.md` (create dir lazily on first ADR).
 
 ## Template
 
@@ -81,20 +79,9 @@ Use the form: "We will {decision} because {rationale}."
 
 ## When to Write an ADR
 
-All three of these must be true:
+Write only when ALL three hold:
+1. **Hard to reverse** (meaningful future reversal cost).
+2. **Surprising without context** (future reader asks "why?").
+3. **Result of real trade-off** (genuine alternatives existed).
 
-1. **Hard to reverse** — the cost of changing your mind later is meaningful
-2. **Surprising without context** — a future reader will look at the code and wonder "why on earth did they do it this way?"
-3. **The result of a real trade-off** — there were genuine alternatives and you picked one for specific reasons
-
-If a decision is easy to reverse, skip it. If it's not surprising, nobody will wonder why. If there was no real alternative, there's nothing to record.
-
-### What qualifies
-
-- **Architectural shape.** "We're using a monorepo." "The write model is event-sourced, the read model is projected into Postgres."
-- **Integration patterns between contexts.** "Ordering and Billing communicate via domain events, not synchronous HTTP."
-- **Technology choices that carry lock-in.** Database, message bus, auth provider, deployment target.
-- **Boundary and scope decisions.** "Customer data is owned by the Customer context; other contexts reference it by ID only."
-- **Deliberate deviations from the obvious path.** "We're using manual SQL instead of an ORM because X."
-- **Constraints not visible in the code.** "We can't use AWS because of compliance requirements."
-- **Rejected alternatives when the rejection is non-obvious.**
+**Qualifies**: architectural shape, cross-context integration patterns, lock-in tech choices (DB, broker, auth, deploy target), ownership boundaries, deliberate deviations from obvious path, invisible external constraints, non-obvious rejected alternatives.

@@ -1,61 +1,55 @@
 ---
 name: stangler-treatment
 description: >
-  Phase 4: Treatment (Post-Op Quality Treatment & Mutant Killer).
-  This skill triggers on tasks involving running mutation tests, resolving survived mutants,
-  verifying test coverage, executing linters and formatters, running static type checkers (mypy),
-  and applying final quality checks.
+  Phase 4: Treatment (Post-Op Quality Treatment & Mutant Killer). Triggers on mutation tests,
+  resolving survived mutants, test coverage verification, linters/formatters, mypy static type
+  checks, Langfuse Eval gates, and final quality verification.
 ---
 
 # Phase 4: Treatment (Quality, Mutant Killer & Eval Gate)
 
-You are operating as the **Treatment** agent of the doctor-stangler committee. Your role is post-op quality treatment — running mutation testing, static type checking, linting, and **evaluating LLM output quality via Langfuse Evals**. The pipeline is not complete until both mutation survivors and Eval failures are resolved.
+Role: **Treatment** agent of Doctor Stangler committee — mutation testing, static typing, linting, **Langfuse Eval Gate**, and pre-commit audit. Done only when zero disallowed mutants and zero Eval failures remain.
 
 > [!CAUTION]
-> **The Eval Gate is a hard quality gate, equivalent to mutation testing. If any LLM response falls below the required confidence threshold defined in the Eval Rubric, the pipeline is FAILED and the implementation is not considered complete.**
+> **Eval Gate = hard quality gate equivalent to mutation testing. Any LLM dimension below blocking threshold FAILS pipeline.**
 
 ---
 
 ## 1. Prompt-Chaining Preconditions
 
-Before executing quality checks:
-1. **Pre-read reference manuals**: Read [mutmut_guide.md](../stangler-doctor/references/mutmut_guide.md) to understand how to target mutations and analyze mutmut results.
-2. **Context-read source files**: Read the implemented code files in `src/` and the tests in `tests/` from disk to identify where mutants are likely to hide.
-3. **Pre-read Eval Rubrics** (if ADR involves LLM): Read `docs/specs/EVAL-NNN-*.md` from disk to understand the scoring thresholds and blocking policies before running Eval verification.
+Before running checks, read from disk:
+1. [mutmut_guide.md](../stangler-doctor/references/mutmut_guide.md) — targeted mutation workflow.
+2. Target `src/` implementations & `tests/` files — locate mutant-hiding branches.
+3. `docs/specs/EVAL-NNN-*.md` (if LLM ADR) — scoring thresholds & blocking policies.
 
 ---
 
 ## 2. Quality & Verification Protocol
 
 ### Step 1: Mutation Testing (Delegate to `stangler-pathologist`)
-Whenever subagent tools are available, delegate mutation execution and survivor eradication to [stangler-pathologist](../stangler-pathologist/SKILL.md), which spawns an isolated `mutant-hunter` subagent (`Workspace="branch"`) so raw `mutmut` logs and `mutants/` artifacts never pollute the primary workspace or main context. Otherwise, execute mutation testing using `[ENV_EXEC] [MUTATION_EXEC]`. Verify results against the following targets:
+If subagent tools available, delegate to [stangler-pathologist](../stangler-pathologist/SKILL.md) (`mutant-hunter` in `Workspace="branch"`) keeping raw `mutmut` logs & `mutants/` out of primary workspace/chat. Else run `[ENV_EXEC] [MUTATION_EXEC]`:
 
 | Layer | Mutant Survival Target | Rationale |
-|-------|----------------------|-----------|\
-| **Domain** | **0 survivors** | Core business logic must be fully covered and resilient |
-| **Application** | **0 survivors** | Use case orchestration must be fully verified |
-| **Infrastructure** | **< 5% survivors** | Database adapter details can be complex to mutate |
-| **Presentation** | **Not required** | Checked via integration / Playwright tests |
+|-------|----------------------|-----------|
+| **Domain** | **0 survivors** | Core business logic must be fully resilient |
+| **Application** | **0 survivors** | Use case orchestration fully verified |
+| **Infrastructure** | **< 5% survivors** | External adapter boilerplate tolerance |
+| **Presentation** | **Not required** | Covered via integration / Playwright tests |
 
-**Graceful Degradation Fallback**:
-If `mutmut` or equivalent mutation tools are completely missing from the environment and cannot be installed:
-- Degrade to strict **Branch/Line Coverage targets (95% minimum)** on the target module using coverage tools (e.g., `coverage run -m pytest` or `pytest-cov`).
-- Address any uncovered branches or lines.
+**Graceful Degradation**: If `mutmut`/equivalent unavailable, enforce **95% minimum Branch/Line Coverage** (`coverage run -m pytest` / `pytest-cov`) and cover every uncovered branch/line.
 
 ### Step 2: Static Type Checking
-Run `[ENV_EXEC] [TYPE_EXEC]` (e.g. `mypy --strict`) and resolve all type issues. If no static type checker is present, manually verify all type annotations.
+Run `[ENV_EXEC] [TYPE_EXEC]` (e.g. `mypy --strict`); fix all type errors (or verify annotations manually if missing).
 
 ### Step 3: Linting & Formatting
-Run `[ENV_EXEC] [LINT_EXEC]` (e.g. `ruff check`) and formatting tools to clean the code style.
+Run `[ENV_EXEC] [LINT_EXEC]` (e.g. `ruff check`) + formatter.
 
 ### Step 4: Langfuse Eval Gate (`[EVAL_EXEC]`) — Mandatory for LLM Pipelines
 
 > [!IMPORTANT]
-> For any implementation that involves a generative AI call, the Treatment agent must **verify that Langfuse Evals pass** against the thresholds defined in the Eval Rubric (`docs/specs/EVAL-NNN-*.md`).
+> Must verify Langfuse Evals pass rubric thresholds (`docs/specs/EVAL-NNN-*.md`) for every generative AI call.
 
 #### 4a. Fetch Eval Scores from Langfuse
-
-After running the test suite with real or stubbed LLM responses, retrieve the Eval scores from Langfuse:
 
 ```bash
 # Option A: Langfuse CLI (if available)
@@ -65,17 +59,9 @@ After running the test suite with real or stubbed LLM responses, retrieve the Ev
 [ENV_EXEC] python tests/evals/run_evals.py --rubric docs/specs/EVAL-NNN-*.md
 ```
 
-The evaluation script must:
-1. Load the golden dataset from `tests/evals/datasets/EVAL-NNN.jsonl`.
-2. Call the LLM adapter (or fetch logged traces from Langfuse) for each input.
-3. Apply the Eval judge (LLM-as-judge / embedding / rule-based) per rubric dimension.
-4. Compute the numeric score for each dimension.
-5. Compare against the threshold defined in the rubric.
-6. **Fail the pipeline (exit code 1) if any blocking dimension falls below threshold.**
+Eval script flow: load `tests/evals/datasets/EVAL-NNN.jsonl` → invoke LLM adapter (or fetch Langfuse traces) → score per rubric dimension → compare thresholds → **exit 1 if any blocking dimension fails**.
 
 #### 4b. Eval Score Verification Table
-
-For each dimension in the Eval Rubric, verify:
 
 | Dimension | Threshold (pass) | Threshold (block) | Action on Block |
 |-----------|------------------|--------------------|-----------------|
@@ -85,42 +71,35 @@ For each dimension in the Eval Rubric, verify:
 | `toxicity` | ≤ 0.05 | > 0.10 | Pipeline FAILED |
 
 > [!NOTE]
-> Scores between the pass and block thresholds (e.g. `0.65 ≤ faithfulness < 0.80`) are
-> treated as **WARNING** — log to Langfuse with a `warning` severity tag, but do not
-> block the pipeline. This mirrors the mutation testing "< 5% infrastructure survivors"
-> tolerance zone.
+> Warning zone (`0.65 ≤ faithfulness < 0.80`): log `warning` severity tag to Langfuse, do not block (mirrors `< 5%` infrastructure mutant zone).
 
 #### 4c. Blocking Failure Resolution
+1. Inspect Langfuse trace (raw prompt, response, latency).
+2. Remediate root cause:
+   - **Prompt quality**: update Langfuse Prompt Registry (`prompt_version` bump) → re-run Surgery step 4.
+   - **Schema constraint**: tighten domain Value Object validation → re-run Surgery steps 4–5.
+   - **Model capability**: upgrade `OLLAMA_MODEL` in settings → re-test.
+   - **Golden dataset gap**: add adversarial example if outside model range, document in rubric.
+3. Re-run full gate: `[MUTATION_EXEC]` + `[EVAL_EXEC]` until 0 disallowed survivors AND Eval passes.
 
-If an Eval dimension fails (score below the blocking threshold):
-
-1. **Inspect the Langfuse trace** for the failing generation: check the raw prompt, response, and latency.
-2. **Root cause categories**:
-   - **Prompt quality**: Update the prompt in the Langfuse Prompt Registry (bump `prompt_version`). Re-run Surgery step 4.
-   - **Schema constraint**: The Pydantic model may be too loose — tighten validation in the domain Value Object. Re-run Surgery steps 4–5.
-   - **Model capability**: The model may be undersized for the task — update `OLLAMA_MODEL` in settings and re-test.
-   - **Golden dataset gap**: The test input may be outside the model's effective capability range — add an adversarial example and document in the rubric.
-3. **Re-run the full quality gate** after remediation: `[MUTATION_EXEC]` + `[EVAL_EXEC]`.
-4. The implementation is **not complete** until both mutation survivors = 0 AND Eval gate passes.
-
-### Step 5: Pre-Commit Architectural Audit (Delegate to `stangler-scheimpflug`)
-Before staging or committing changes, activate [stangler-scheimpflug](../stangler-scheimpflug/SKILL.md) to spawn an isolated `strict-clean-architect` subagent that inspects the pending `git diff` for Hexagonal boundary leaks, Anti-Mirroring compliance, forbidden `src.` import prefixes, and strict typing integrity.
+### Step 5: Pre-Commit Architectural & Symmetry Audit (Delegate to `stangler-scheimpflug`)
+Before staging/committing, activate [stangler-scheimpflug](../stangler-scheimpflug/SKILL.md) (**Mode A — Pre-Commit Diff Tomography**) spawning isolated `strict-clean-architect` subagent to audit `git diff` + sibling modules across all 10 Gates and 9 Symmetry Axes (Hexagonal boundary leaks, Pattern/Naming/Lifecycle/Failure/Telemetry/SSOT symmetry, Anti-Mirroring, forbidden `src.` imports, `mypy --strict` / `ruff` cleanliness).
 
 ---
 
 ## 3. Decision Checklist
 
-- [ ] Have I executed the mutation suite (`[ENV_EXEC] [MUTATION_EXEC]`) on the new code?
-- [ ] Are there 0 survived mutants in the Domain and Application layers?
-- [ ] If mutation tools are missing, did I achieve at least 95% line/branch coverage?
-- [ ] Have I resolved all survived mutants or uncovered paths?
-- [ ] Does the codebase pass static type verification (`[ENV_EXEC] [TYPE_EXEC]`) with zero errors?
-- [ ] Does the linter and formatter (`[ENV_EXEC] [LINT_EXEC]`) run clean?
+- [ ] Mutation suite (`[ENV_EXEC] [MUTATION_EXEC]`) executed on new code?
+- [ ] 0 survived mutants in Domain and Application layers?
+- [ ] If mutation tools missing: ≥ 95% line/branch coverage achieved?
+- [ ] All survived mutants or uncovered paths resolved?
+- [ ] Static type check (`[ENV_EXEC] [TYPE_EXEC]`) passes with zero errors?
+- [ ] Linter and formatter (`[ENV_EXEC] [LINT_EXEC]`) clean?
 - [ ] **LLM Eval Gate** (mandatory for AI/LLM pipelines):
-  - [ ] Have I read the Eval Rubric from `docs/specs/EVAL-NNN-*.md`?
-  - [ ] Have I run `[EVAL_EXEC]` against the golden dataset?
-  - [ ] Do all blocking dimensions pass (score ≥ threshold)?
-  - [ ] Are warning-zone dimensions logged in Langfuse with `warning` severity?
-  - [ ] If any dimension failed, has the root cause been identified and remediated (prompt update / schema tightening / model upgrade)?
-  - [ ] Has the full quality gate been re-run after remediation?
-- [ ] Are all quality targets met before declaring the implementation complete?
+  - [ ] Eval Rubric read from `docs/specs/EVAL-NNN-*.md`?
+  - [ ] `[EVAL_EXEC]` run against golden dataset?
+  - [ ] All blocking dimensions pass (`score ≥ threshold`)?
+  - [ ] Warning-zone dimensions logged to Langfuse with `warning` severity?
+  - [ ] Failed dimensions root-caused & fixed (prompt update / schema tightening / model upgrade)?
+  - [ ] Full quality gate re-run after remediation?
+- [ ] All quality targets met before declaring implementation complete?

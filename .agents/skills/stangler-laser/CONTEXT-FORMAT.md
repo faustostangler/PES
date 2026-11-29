@@ -23,20 +23,17 @@ _Avoid_: Client, buyer, account
 ```
 
 ## Rules
+- **Opinionated**: pick canonical term; list aliases under `_Avoid_`.
+- **Flag conflicts explicitly**: resolve ambiguous terms under "Flagged ambiguities".
+- **Tight definitions**: 1–2 sentences max; define what it IS, not what it does.
+- **Show relationships**: bold term names; state obvious cardinality.
+- **Domain-specific only**: exclude generic programming concepts (timeouts, errors, utils).
+- **Cluster naturally**: subheadings when needed; flat list if cohesive.
+- **Example dialogue**: brief dev ↔ domain-expert dialogue illustrating term boundaries.
 
-- **Be opinionated.** When multiple words exist for the same concept, pick the best one and list the others as aliases to avoid.
-- **Flag conflicts explicitly.** If a term is used ambiguously, call it out in "Flagged ambiguities" with a clear resolution.
-- **Keep definitions tight.** One or two sentences max. Define what it IS, not what it does.
-- **Show relationships.** Use bold term names and express cardinality where obvious.
-- **Only include terms specific to this project's context.** General programming concepts (timeouts, error types, utility patterns) don't belong even if the project uses them extensively. Before adding a term, ask: is this a concept unique to this context, or a general programming concept? Only the former belongs.
-- **Group terms under subheadings** when natural clusters emerge. If all terms belong to a single cohesive area, a flat list is fine.
-- **Write an example dialogue.** A conversation between a dev and a domain expert that demonstrates how the terms interact naturally and clarifies boundaries between related concepts.
-
-## Single vs multi-context repos
-
-**Single context (most repos):** One `CONTEXT.md` at the repo root.
-
-**Multiple contexts:** A `CONTEXT-MAP.md` at the repo root lists the contexts, where they live, and how they relate to each other:
+## Single vs Multi-Context Repos
+- **Single context**: one root `CONTEXT.md`.
+- **Multiple contexts**: root `CONTEXT-MAP.md` indexing each context + relationships:
 
 ```md
 # Context Map
@@ -54,10 +51,4 @@ _Avoid_: Client, buyer, account
 - **Ordering ↔ Billing**: Shared types for `CustomerId` and `Money`
 ```
 
-The skill infers which structure applies:
-
-- If `CONTEXT-MAP.md` exists, read it to find contexts
-- If only a root `CONTEXT.md` exists, single context
-- If neither exists, create a root `CONTEXT.md` lazily when the first term is resolved
-
-When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
+Resolution order: check `CONTEXT-MAP.md` → else root `CONTEXT.md` → else create `CONTEXT.md` lazily on first resolved term. When unclear which context applies, ask.
