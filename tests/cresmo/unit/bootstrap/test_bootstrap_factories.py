@@ -99,15 +99,15 @@ from cresmo.infrastructure.adapters.telemetry.opentelemetry_adapter import (
 from cresmo.infrastructure.config import (
     CresmoSettings,
     EmbeddingSettings,
-    GeminiProviderSettings,
+    GeminiApiProviderSettings,
     GeminiWebProviderSettings,
     LangfuseSettings,
-    LlmJudgeGeminiSettings,
+    LlmJudgeGeminiApiSettings,
     LlmJudgeOllamaSettings,
     LlmJudgeSettings,
     LlmJudgeTypeSafeSettings,
     LlmProvidersSettings,
-    LlmSynthesisGeminiSettings,
+    LlmSynthesisGeminiApiSettings,
     LlmSynthesisOllamaSettings,
     LlmSynthesisSettings,
     ObservabilitySettings,
@@ -128,7 +128,7 @@ def mock_settings(tmp_path: Path) -> CresmoSettings:
     return CresmoSettings(
         _env_file=None,
         llm_providers=LlmProvidersSettings(
-            gemini=GeminiProviderSettings(api_keys=(SecretStr("test-key-1"),)),
+            gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("test-key-1"),)),
             typesafe=TypeSafeProviderSettings(api_key=SecretStr("test-typesafe-key")),
         ),
         observability=ObservabilitySettings(
@@ -295,7 +295,7 @@ class TestAdapterAndRoleFactories:
             data_dir=tmp_path / "data",
             vault_dir=tmp_path / "vault",
         )
-        gemini_prov = GeminiProviderSettings(api_keys=(SecretStr("isp-key-1"),))
+        gemini_prov = GeminiApiProviderSettings(api_keys=(SecretStr("isp-key-1"),))
         obs = ObservabilitySettings(
             runtime=RuntimeTelemetrySettings(anonymization_enabled=False),
             prometheus=PrometheusSettings(enabled=False),
@@ -321,12 +321,12 @@ class TestAdapterAndRoleFactories:
         ollama_synth = build_llm_synthesis_adapter(mock_settings, providers=("ollama",))
         assert isinstance(ollama_synth, OllamaLlmSynthesisAdapter)
 
-        web_synth = build_llm_synthesis_adapter(mock_settings, providers=("geminiweb",))
+        web_synth = build_llm_synthesis_adapter(mock_settings, providers=("gemini_web",))
         assert isinstance(web_synth, GeminiWebLlmSynthesisAdapter)
 
         chain = build_llm_synthesis_adapter(
             mock_settings,
-            providers=("gemini", "geminiweb", "ollama"),
+            providers=("gemini_api", "gemini_web", "ollama"),
             metrics_port=NoOpMetricsPort(),
         )
         assert isinstance(chain, FallbackLlmSynthesisAdapter)
@@ -362,7 +362,7 @@ class TestAdapterAndRoleFactories:
 
         web_only = CresmoSettings(
             _env_file=None,
-            llm_synthesis=LlmSynthesisSettings(providers=("geminiweb",)),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_web",)),
             llm_judge=LlmJudgeSettings(providers=("ollama",)),
             storage=StorageSettings(vault_dir=tmp_path / "vault2", data_dir=tmp_path / "data2"),
         )
@@ -371,7 +371,7 @@ class TestAdapterAndRoleFactories:
         gemini_judge_only = CresmoSettings(
             _env_file=None,
             llm_synthesis=LlmSynthesisSettings(providers=("ollama",)),
-            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
+            llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama")),
             storage=StorageSettings(vault_dir=tmp_path / "vault3", data_dir=tmp_path / "data3"),
         )
         res = build_preflight_checker(gemini_judge_only, check_ffmpeg=False).check_all()
@@ -380,16 +380,16 @@ class TestAdapterAndRoleFactories:
 
     def test_build_gemini_credential_pool_uses_settings_and_handles_empty_keys(self) -> None:
         """Verify build_gemini_credential_pool uses configured keys/timeout or returns None."""
-        gemini = GeminiProviderSettings(
+        gemini_api = GeminiApiProviderSettings(
             api_keys=(SecretStr("KEY_A"), SecretStr("KEY_B")),
             timeout_seconds=240.0,
         )
-        pool = build_gemini_credential_pool(gemini)
+        pool = build_gemini_credential_pool(gemini_api)
         assert isinstance(pool, GeminiCredentialPool)
         assert pool.key_count == 2
         assert pool.timeout == 240.0
 
-        empty_gemini = GeminiProviderSettings(api_keys=())
+        empty_gemini = GeminiApiProviderSettings(api_keys=())
         assert build_gemini_credential_pool(empty_gemini) is None
 
     def test_factories_reuse_injected_credential_pool(self, tmp_path: Path) -> None:
@@ -397,10 +397,10 @@ class TestAdapterAndRoleFactories:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(api_keys="KEY_1,KEY_2"),  # type: ignore[arg-type]
+                gemini_api=GeminiApiProviderSettings(api_keys="KEY_1,KEY_2"),  # type: ignore[arg-type]
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault"),
-            llm_judge=LlmJudgeSettings(providers=("gemini",)),
+            llm_judge=LlmJudgeSettings(providers=("gemini_api",)),
         )
         shared_pool = GeminiCredentialPool(keys=["KEY_1", "KEY_2"], timeout=120.0)
 
@@ -421,18 +421,18 @@ class TestAdapterAndRoleFactories:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(
+                gemini_api=GeminiApiProviderSettings(
                     api_keys=(SecretStr("KEY_THINKING_1"),),
                     max_output_tokens=16_384,
                 ),
             ),
             llm_synthesis=LlmSynthesisSettings(
-                gemini=LlmSynthesisGeminiSettings(thinking_level="minimal"),
+                gemini_api=LlmSynthesisGeminiApiSettings(thinking_level="minimal"),
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault"),
             llm_judge=LlmJudgeSettings(
-                providers=("gemini",),
-                gemini=LlmJudgeGeminiSettings(thinking_level="medium"),
+                providers=("gemini_api",),
+                gemini_api=LlmJudgeGeminiApiSettings(thinking_level="medium"),
             ),
         )
 
@@ -442,7 +442,7 @@ class TestAdapterAndRoleFactories:
         assert synth.max_output_tokens == 16_384
 
         overridden = build_llm_synthesis_adapter(
-            settings, providers=("gemini",), model_override="gemini-3.6-flash"
+            settings, providers=("gemini_api",), model_override="gemini-3.6-flash"
         )
         assert isinstance(overridden, GeminiLlmSynthesisAdapter)
         assert overridden.model_name == "gemini-3.6-flash"
@@ -464,7 +464,9 @@ class TestLlmJudgeFactory:
     def test_build_llm_judge_adapter_gemini(self, mock_settings: CresmoSettings) -> None:
         cfg = mock_settings.model_copy(
             update={
-                "llm_judge": mock_settings.llm_judge.model_copy(update={"providers": ("gemini",)})
+                "llm_judge": mock_settings.llm_judge.model_copy(
+                    update={"providers": ("gemini_api",)}
+                )
             }
         )
         judge = build_llm_judge_adapter(cfg, enable_fallback=False)
@@ -500,7 +502,7 @@ class TestLlmJudgeFactory:
         metrics_port = NoOpMetricsPort()
         judge = build_llm_judge_adapter(
             mock_settings,
-            providers=("typesafe", "gemini", "ollama"),
+            providers=("typesafe", "gemini_api", "ollama"),
             metrics_port=metrics_port,
             enable_fallback=True,
         )
@@ -510,9 +512,9 @@ class TestLlmJudgeFactory:
         assert isinstance(fallback_chain, FallbackLlmJudgeAdapter)
         assert len(fallback_chain.providers) == 3
         assert all(isinstance(p, MetricsLlmJudgeDecorator) for p in fallback_chain.providers)
-        assert isinstance(fallback_chain.providers[0]._inner, TypeSafeLlmJudgeAdapter)
-        assert isinstance(fallback_chain.providers[1]._inner, GeminiLlmJudgeAdapter)
-        assert isinstance(fallback_chain.providers[2]._inner, OllamaLlmJudgeAdapter)
+        assert isinstance(fallback_chain.providers[0]._inner_judge, TypeSafeLlmJudgeAdapter)
+        assert isinstance(fallback_chain.providers[1]._inner_judge, GeminiLlmJudgeAdapter)
+        assert isinstance(fallback_chain.providers[2]._inner_judge, OllamaLlmJudgeAdapter)
 
         with pytest.raises(ValueError, match="At least one judge provider"):
             build_llm_judge_adapter(mock_settings, providers=())
@@ -538,12 +540,14 @@ class TestUseCaseFactory:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(api_keys="KEY_IDX_1,KEY_IDX_2"),  # type: ignore[arg-type]
+                gemini_api=GeminiApiProviderSettings(api_keys="KEY_IDX_1,KEY_IDX_2"),  # type: ignore[arg-type]
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault"),
-            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
+            llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama")),
         )
-        use_case = build_index_raw_use_case(settings=settings, llm_synthesis_providers=("gemini",))
+        use_case = build_index_raw_use_case(
+            settings=settings, llm_synthesis_providers=("gemini_api",)
+        )
 
         assert isinstance(use_case.llm_synthesis_port, GeminiLlmSynthesisAdapter)
         assert isinstance(use_case.llm_judge_port, TelemetryLlmJudgeDecorator)
@@ -570,9 +574,9 @@ class TestUseCaseFactory:
         gemini_settings = CresmoSettings(
             _env_file=None,
             storage=StorageSettings(vault_dir=tmp_path / "vault"),
-            embeddings=EmbeddingSettings(provider="gemini"),
+            embeddings=EmbeddingSettings(provider="gemini_api"),
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(
+                gemini_api=GeminiApiProviderSettings(
                     api_keys=(SecretStr("key-emb-1"),), timeout_seconds=45.0
                 ),
             ),
@@ -611,7 +615,7 @@ class TestFactoryMutationBlindage:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(
+                gemini_api=GeminiApiProviderSettings(
                     api_keys=(SecretStr("k-syn-1"), SecretStr("k-syn-2")),
                     fallback_model="gemini-fallback-custom",
                     max_output_tokens=12_345,
@@ -623,7 +627,7 @@ class TestFactoryMutationBlindage:
                     warmup_timeout_seconds=199.0,
                     keep_alive="30m",
                 ),
-                geminiweb=GeminiWebProviderSettings(
+                gemini_web=GeminiWebProviderSettings(
                     url="https://gemini.google.com/app",
                     user_data_dir=custom_dir,
                     headless=True,
@@ -633,7 +637,7 @@ class TestFactoryMutationBlindage:
                 ),
             ),
             llm_synthesis=LlmSynthesisSettings(
-                gemini=LlmSynthesisGeminiSettings(
+                gemini_api=LlmSynthesisGeminiApiSettings(
                     model="gemini-synth-custom",
                     thinking_level="high",
                 ),
@@ -657,14 +661,14 @@ class TestFactoryMutationBlindage:
 
         gem_wrapped = build_llm_synthesis_adapter(
             settings,
-            providers=("gemini",),
+            providers=("gemini_api",),
             telemetry_port=telemetry,
             credential_pool=pool,
             metrics_port=metrics,
         )
         assert isinstance(gem_wrapped, MetricsLlmSynthesisDecorator)
         assert gem_wrapped._metrics_port is metrics
-        assert gem_wrapped._provider == "gemini"
+        assert gem_wrapped._provider == "gemini_api"
         gem = gem_wrapped._inner
         assert isinstance(gem, GeminiLlmSynthesisAdapter)
         assert gem.model_name == "gemini-synth-custom"
@@ -681,7 +685,7 @@ class TestFactoryMutationBlindage:
             mock_syn_cls.return_value = MagicMock()
             build_llm_synthesis_adapter(
                 settings,
-                providers=("gemini",),
+                providers=("gemini_api",),
                 telemetry_port=telemetry,
                 credential_pool=None,
             )
@@ -723,7 +727,7 @@ class TestFactoryMutationBlindage:
 
         web = build_llm_synthesis_adapter(
             settings,
-            providers=("geminiweb",),
+            providers=("gemini_web",),
             telemetry_port=telemetry,
         )
         assert isinstance(web, GeminiWebLlmSynthesisAdapter)
@@ -750,7 +754,7 @@ class TestFactoryMutationBlindage:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(
+                gemini_api=GeminiApiProviderSettings(
                     api_keys=(SecretStr("k-jdg-1"),),
                     fallback_model="gemini-judge-fb",
                     max_output_tokens=8192,
@@ -766,9 +770,9 @@ class TestFactoryMutationBlindage:
                 ),
             ),
             llm_judge=LlmJudgeSettings(
-                providers=("ollama", "gemini"),
+                providers=("ollama", "gemini_api"),
                 pass_threshold=0.81,
-                gemini=LlmJudgeGeminiSettings(
+                gemini_api=LlmJudgeGeminiApiSettings(
                     model="gemini-judge-custom",
                     thinking_level="high",
                 ),
@@ -804,7 +808,7 @@ class TestFactoryMutationBlindage:
         assert isinstance(oll_metric, MetricsLlmJudgeDecorator)
         assert oll_metric._metrics_port is metrics
         assert oll_metric._provider == "ollama"
-        oll = oll_metric._inner
+        oll = oll_metric._inner_judge
         assert isinstance(oll, OllamaLlmJudgeAdapter)
         assert oll._base_url == "http://ollama-judge:11434"
         assert oll._model == "ollama-judge-custom"
@@ -814,7 +818,7 @@ class TestFactoryMutationBlindage:
 
         gem_wrapped = build_llm_judge_adapter(
             settings,
-            providers=("gemini",),
+            providers=("gemini_api",),
             prompt_provider=prompt_provider,
             credential_pool=pool,
             metrics_port=metrics,
@@ -824,8 +828,8 @@ class TestFactoryMutationBlindage:
         gem_metric = gem_wrapped._inner_judge._inner_judge
         assert isinstance(gem_metric, MetricsLlmJudgeDecorator)
         assert gem_metric._metrics_port is metrics
-        assert gem_metric._provider == "gemini"
-        gem = gem_metric._inner
+        assert gem_metric._provider == "gemini_api"
+        gem = gem_metric._inner_judge
         assert isinstance(gem, GeminiLlmJudgeAdapter)
         assert gem._model == "gemini-judge-custom"
         assert gem._fallback_model == "gemini-judge-fb"
@@ -846,7 +850,7 @@ class TestFactoryMutationBlindage:
         assert isinstance(ts_metric, MetricsLlmJudgeDecorator)
         assert ts_metric._metrics_port is metrics
         assert ts_metric._provider == "typesafe"
-        ts = ts_metric._inner
+        ts = ts_metric._inner_judge
         assert isinstance(ts, TypeSafeLlmJudgeAdapter)
         assert ts._api_key == "ts-judge-secret"
         assert ts._model == "jev-judge-custom"
@@ -860,7 +864,7 @@ class TestFactoryMutationBlindage:
             mock_gem_cls.return_value = MagicMock()
             build_llm_judge_adapter(
                 settings,
-                providers=("gemini",),
+                providers=("gemini_api",),
                 prompt_provider=prompt_provider,
                 enable_fallback=True,
                 credential_pool=None,

@@ -88,7 +88,7 @@ def test_gemini_web_adapter_executes_session_and_records_telemetry() -> None:
     assert len(telemetry.spans) == 1
     span = telemetry.spans[0]
     assert span.kind is SpanKind.GENERATION
-    assert span.attributes["gen_ai.system"] == "geminiweb"
+    assert span.attributes["gen_ai.system"] == "gemini_web"
     assert span.attributes["gen_ai.request.model"] == "gemini-web"
     assert span.attributes["langfuse.session.id"] == "sess-web-1"
     assert span.attributes["langfuse.user.id"] == "user-web-1"

@@ -17,8 +17,8 @@ from cresmo.application.pipeline.models import (
     PipelineResult,
 )
 from cresmo.application.ports import (
-    CritiqueSynthesizerPort,
     LedgerRepositoryPort,
+    LlmCritiqueSynthesisPort,
     LlmJudgePort,
     LlmSynthesisPort,
     MetricsPort,
@@ -60,7 +60,7 @@ class TestPipelineDependencies:
         mock_pp = MagicMock(spec=PromptProviderPort)
         mock_llm = MagicMock(spec=LlmSynthesisPort)
         mock_factory = MagicMock()
-        mock_synth = MagicMock(spec=CritiqueSynthesizerPort)
+        mock_synth = MagicMock(spec=LlmCritiqueSynthesisPort)
         mock_ledger = MagicMock(spec=LedgerRepositoryPort)
 
         deps = PipelineDependencies(

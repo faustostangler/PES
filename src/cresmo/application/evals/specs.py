@@ -36,10 +36,11 @@ STAGE_LABEL_LONG_EXPANDER: Final[str] = "Stage 3: Long Expander"
 STAGE_LABEL_WIDE_EXPANDER: Final[str] = "Stage 4: Wide Expander"
 GOLDEN_SET_FILE_SUFFIX: Final[str] = "_golden_set.json"
 SEED_FILE_SUFFIX: Final[str] = "_seed.json"
-PROVIDER_GEMINI: Final[str] = "gemini"
+PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 PROVIDER_OLLAMA: Final[str] = "ollama"
 PROVIDER_TYPESAFE: Final[str] = "typesafe"
 PROVIDER_MODEL_DELIMITER: Final[str] = ":"
+MODEL_PREFIX_GEMINI: Final[str] = "gemini"
 MODEL_PREFIX_GEMMA: Final[str] = "gemma"
 SPEC_LIST_DELIMITER: Final[str] = ","
 STAGE_SELECTOR_ALL: Final[str] = "all"
@@ -148,7 +149,7 @@ def classify_verdict(
     return CalibrationVerdict.REJECTED
 
 
-def resolve_model_spec(spec: str, default_provider: str = PROVIDER_GEMINI) -> tuple[str, str]:
+def resolve_model_spec(spec: str, default_provider: str = PROVIDER_GEMINI_API) -> tuple[str, str]:
     """Parse model specification string into canonical `(provider, model_name)` tuple.
 
     Args:
@@ -163,8 +164,8 @@ def resolve_model_spec(spec: str, default_provider: str = PROVIDER_GEMINI) -> tu
         provider, model_name = cleaned.split(PROVIDER_MODEL_DELIMITER, 1)
         return provider.strip().lower(), model_name.strip()
     lower = cleaned.lower()
-    if lower.startswith((PROVIDER_GEMINI, MODEL_PREFIX_GEMMA)):
-        return PROVIDER_GEMINI, cleaned
+    if lower.startswith((MODEL_PREFIX_GEMINI, MODEL_PREFIX_GEMMA)):
+        return PROVIDER_GEMINI_API, cleaned
     if lower.startswith(PROVIDER_OLLAMA):
         return PROVIDER_OLLAMA, cleaned
     if lower.startswith(PROVIDER_TYPESAFE):
@@ -222,7 +223,7 @@ def parse_stage_specs(
 def parse_model_specs(
     models: Sequence[str] | None,
     single_model: str | None,
-    default_provider: str = PROVIDER_GEMINI,
+    default_provider: str = PROVIDER_GEMINI_API,
     *,
     default_models: Sequence[str] = (),
 ) -> list[tuple[str, str]]:

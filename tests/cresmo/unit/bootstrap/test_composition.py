@@ -90,7 +90,7 @@ from cresmo.infrastructure.adapters.telemetry.opentelemetry_adapter import (
 )
 from cresmo.infrastructure.config import (
     CresmoSettings,
-    GeminiProviderSettings,
+    GeminiApiProviderSettings,
     LangfuseSettings,
     LlmJudgeSettings,
     LlmProvidersSettings,
@@ -113,7 +113,7 @@ class TestCompositionRoot:
         return CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(
+                gemini_api=GeminiApiProviderSettings(
                     api_keys=(SecretStr("TEST_FAKE_KEY_FOR_COMPOSITION"),)
                 ),
             ),
@@ -208,7 +208,7 @@ class TestCompositionRoot:
         settings_with_langfuse = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
+                gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
@@ -282,7 +282,7 @@ class TestCompositionRoot:
         settings_with_langfuse = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
+                gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
@@ -326,7 +326,7 @@ class TestCompositionRoot:
         settings_with_langfuse = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
+                gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
@@ -370,7 +370,7 @@ class TestCompositionRoot:
         s_custom = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST"),))
+                gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST"),))
             ),
             storage=StorageSettings(vault_dir=tmp_path / "v1", data_dir=tmp_path / "d1"),
             llm_judge=LlmJudgeSettings(blocking=True, max_attempts=5),
@@ -387,7 +387,7 @@ class TestCompositionRoot:
         s_default = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST"),))
+                gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST"),))
             ),
             storage=StorageSettings(vault_dir=tmp_path / "v2", data_dir=tmp_path / "d2"),
             observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
@@ -413,7 +413,7 @@ class TestCompositionRoot:
     ) -> None:
         pipeline = build_pipeline(
             settings=test_settings,
-            llm_synthesis_providers=("gemini", "ollama"),
+            llm_synthesis_providers=("gemini_api", "ollama"),
             llm_judge_providers=("ollama",),
         )
         assert isinstance(pipeline.stage_runner.llm_synthesis_port, FallbackLlmSynthesisAdapter)
@@ -628,10 +628,10 @@ class TestCompositionRoot:
         self, test_settings: CresmoSettings
     ) -> None:
         gemini_adapter = build_llm_synthesis_adapter(
-            test_settings, providers=("gemini",), telemetry_port=None
+            test_settings, providers=("gemini_api",), telemetry_port=None
         )
         assert isinstance(gemini_adapter, GeminiLlmSynthesisAdapter)
-        assert gemini_adapter.model_name == test_settings.llm_synthesis.gemini.model
+        assert gemini_adapter.model_name == test_settings.llm_synthesis.gemini_api.model
 
         ollama_adapter = build_llm_synthesis_adapter(test_settings, providers=("ollama",))
         assert isinstance(ollama_adapter, OllamaLlmSynthesisAdapter)
@@ -917,17 +917,17 @@ class TestCompositionRoot:
             )
             mock_ingest.assert_called_once_with(test_settings, metrics_port=ANY)
             mock_prompt.assert_called_once_with(test_settings, langfuse_client=mock_lf_client)
-            mock_pool_builder.assert_called_once_with(test_settings.llm_providers.gemini)
+            mock_pool_builder.assert_called_once_with(test_settings.llm_providers.gemini_api)
             mock_synth.assert_called_once_with(
                 test_settings,
-                providers=("gemini",),
+                providers=("gemini_api",),
                 telemetry_port=mock_tel_adapter,
                 credential_pool=mock_pool,
                 metrics_port=ANY,
             )
             mock_judge.assert_called_once_with(
                 test_settings,
-                providers=("gemini", "ollama"),
+                providers=("gemini_api", "ollama"),
                 telemetry_port=mock_tel_adapter,
                 prompt_provider=mock_prompt_prov,
                 metrics_port=ANY,
@@ -950,11 +950,11 @@ class TestCompositionRoot:
             mock_pfc.assert_called_once_with(test_settings, check_ffmpeg=True)
 
     def test_gemini_timeout_seconds_wired_into_synthesis_adapters(self, tmp_path: Path) -> None:
-        """Verify llm_providers.gemini.timeout_seconds propagates to synthesis adapters."""
+        """Verify llm_providers.gemini_api.timeout_seconds propagates to synthesis adapters."""
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(
+                gemini_api=GeminiApiProviderSettings(
                     api_keys=(SecretStr("TEST_FAKE_KEY_FOR_TIMEOUT"),),
                     timeout_seconds=180.0,
                 ),
@@ -975,12 +975,12 @@ class TestCompositionRoot:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(
+                gemini_api=GeminiApiProviderSettings(
                     api_keys=(SecretStr("KEY_PRIMARY_POOL"), SecretStr("KEY_SECONDARY_POOL")),
                 ),
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
-            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
+            llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama")),
             observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
         )
 
@@ -999,7 +999,7 @@ class TestCompositionRoot:
         assert isinstance(composite, FallbackLlmJudgeAdapter)
         primary_metric = composite.providers[0]
         assert isinstance(primary_metric, MetricsLlmJudgeDecorator)
-        primary_judge = primary_metric._inner
+        primary_judge = primary_metric._inner_judge
         assert isinstance(primary_judge, GeminiLlmJudgeAdapter)
 
         assert synthesis_adapter._pool is primary_judge._pool

@@ -32,7 +32,7 @@ from cresmo.application.use_cases.run_synthesis import RunSynthesisUseCase
 from cresmo.application.use_cases.sync_batch import SyncBatchUseCase
 from cresmo.application.use_cases.sync_channel import SyncChannelUseCase
 from cresmo.bootstrap.factories.adapter_factory import (
-    PROVIDER_GEMINI,
+    PROVIDER_GEMINI_API,
     build_embedding_adapter,
     build_gemini_credential_pool,
     build_local_prompt_provider,
@@ -159,12 +159,12 @@ def build_pipeline(
         else resolved.llm_judge.providers
     )
     uses_gemini = (
-        PROVIDER_GEMINI in resolved_synth_providers
-        or PROVIDER_GEMINI in resolved_judge_providers
-        or resolved.embeddings.provider == PROVIDER_GEMINI
+        PROVIDER_GEMINI_API in resolved_synth_providers
+        or PROVIDER_GEMINI_API in resolved_judge_providers
+        or resolved.embeddings.provider == PROVIDER_GEMINI_API
     )
     gemini_pool = (
-        build_gemini_credential_pool(resolved.llm_providers.gemini) if uses_gemini else None
+        build_gemini_credential_pool(resolved.llm_providers.gemini_api) if uses_gemini else None
     )
     llm_synthesis_port = build_llm_synthesis_adapter(
         resolved,

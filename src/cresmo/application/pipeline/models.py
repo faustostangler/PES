@@ -8,8 +8,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from cresmo.application.ports import (
-    CritiqueSynthesizerPort,
     LedgerRepositoryPort,
+    LlmCritiqueSynthesisPort,
     LlmJudgePort,
     LlmSynthesisPort,
     MetricsPort,
@@ -37,7 +37,7 @@ class PipelineDependencies:
     prompt_provider: PromptProviderPort | None = None
     llm_synthesis_port: LlmSynthesisPort | None = None
     stage_factory: StageFactory | None = None
-    critique_synthesizer: CritiqueSynthesizerPort | None = None
+    critique_synthesizer: LlmCritiqueSynthesisPort | None = None
     ledger_port: LedgerRepositoryPort | None = None
 
 

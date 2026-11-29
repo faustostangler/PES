@@ -23,9 +23,9 @@ class EmbeddingSettings(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    provider: Literal["gemini", "ollama", "tfidf"] = Field(
-        default="gemini",
-        description="Text embedding provider for hybrid semantic pass saturation ('gemini', 'ollama', 'tfidf').",
+    provider: Literal["gemini_api", "ollama", "tfidf"] = Field(
+        default="gemini_api",
+        description="Text embedding provider for hybrid semantic pass saturation ('gemini_api', 'ollama', 'tfidf').",
     )
     gemini_model: str = Field(
         default=DEFAULT_GEMINI_EMBEDDING_MODEL,

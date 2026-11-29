@@ -257,13 +257,13 @@ def build_generator_adapter(
 ) -> LlmSynthesisPort:
     """Instantiate candidate generator LLM adapter."""
     prov = provider.lower().strip()
-    if prov == "gemini":
-        gemini_prov = settings.llm_providers.gemini
-        gemini_synth = settings.llm_synthesis.gemini
+    if prov == "gemini_api":
+        gemini_prov = settings.llm_providers.gemini_api
+        gemini_synth = settings.llm_synthesis.gemini_api
         api_keys = [k.get_secret_value() for k in gemini_prov.api_keys]
         if not api_keys:
             raise ValueError(
-                "CRESMO_LLM_PROVIDERS__GEMINI__API_KEYS is required to test Gemini models. Set it in .env or environment."
+                "CRESMO_LLM_PROVIDERS__GEMINI_API__API_KEYS is required to test Gemini models. Set it in .env or environment."
             )
         return GeminiLlmSynthesisAdapter(
             api_keys=api_keys,
@@ -285,7 +285,7 @@ def build_generator_adapter(
         )
 
     raise ValueError(
-        f"Unsupported generator provider: '{provider}'. Supported: 'gemini', 'ollama'."
+        f"Unsupported generator provider: '{provider}'. Supported: 'gemini_api', 'ollama'."
     )
 
 
@@ -294,12 +294,12 @@ def resolve_model_spec(spec: str) -> tuple[str, str]:
     spec = spec.strip()
     if ":" in spec:
         prefix, remainder = spec.split(":", 1)
-        if prefix.lower() in {"gemini", "ollama"}:
+        if prefix.lower() in {"gemini_api", "ollama"}:
             return prefix.lower(), remainder
 
     # Auto-detection heuristic
     if spec.lower().startswith(("gemini", "gemma")):
-        return "gemini", spec
+        return "gemini_api", spec
 
     return "ollama", spec
 

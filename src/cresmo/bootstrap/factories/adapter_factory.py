@@ -38,7 +38,7 @@ from cresmo.infrastructure.adapters.system.process_runtime_adapter import (
 from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import JsonTaxonomyCatalogAdapter
 from cresmo.infrastructure.config import (
     CresmoSettings,
-    GeminiProviderSettings,
+    GeminiApiProviderSettings,
     StorageSettings,
     resolve_shared_settings,
 )
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-PROVIDER_GEMINI: Final[str] = "gemini"
+PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 PROVIDER_OLLAMA: Final[str] = "ollama"
 PROVIDER_TFIDF: Final[str] = "tfidf"
 
@@ -124,12 +124,12 @@ def build_preflight_checker(
             service_health_urls["prometheus"] = prometheus.ready_url
 
     require_gemini_api_key = (
-        PROVIDER_GEMINI in resolved.llm_synthesis.providers
-        or PROVIDER_GEMINI in resolved.llm_judge.providers
+        PROVIDER_GEMINI_API in resolved.llm_synthesis.providers
+        or PROVIDER_GEMINI_API in resolved.llm_judge.providers
     )
 
     return PreflightHealthChecker(
-        gemini_api_key=resolved.llm_providers.gemini.primary_api_key().get_secret_value(),
+        gemini_api_key=resolved.llm_providers.gemini_api.primary_api_key().get_secret_value(),
         vault_dir=resolved.storage.vault_dir,
         sqlite_ledger_path=resolved.storage.sqlite_ledger_path,
         probe_port=PreflightProbeAdapter(),
@@ -159,12 +159,16 @@ def build_prompt_provider(
 
 
 def build_gemini_credential_pool(
-    gemini: GeminiProviderSettings | None = None,
+    gemini_api: GeminiApiProviderSettings | None = None,
 ) -> GeminiCredentialPool | None:
     """Instantiate a shared GeminiCredentialPool from configured API keys and timeout."""
     from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
-    resolved = gemini if gemini is not None else resolve_shared_settings(None).llm_providers.gemini
+    resolved = (
+        gemini_api
+        if gemini_api is not None
+        else resolve_shared_settings(None).llm_providers.gemini_api
+    )
     api_keys = [
         k.get_secret_value().strip() for k in resolved.api_keys if k.get_secret_value().strip()
     ]
@@ -209,8 +213,8 @@ def build_embedding_adapter(
         )
         return ResilientEmbeddingAdapter(ollama_adapter, TfidfEmbeddingAdapter())
 
-    if provider == PROVIDER_GEMINI:
-        gemini_cfg = resolved.llm_providers.gemini
+    if provider == PROVIDER_GEMINI_API:
+        gemini_cfg = resolved.llm_providers.gemini_api
         api_keys = [
             k.get_secret_value().strip()
             for k in gemini_cfg.api_keys

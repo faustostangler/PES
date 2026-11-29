@@ -33,7 +33,7 @@ DEFAULT_GEMINI_WEB_USER_DATA_DIR: Final[Path] = Path("~/.cache/cresmo/gemini_web
 DEFAULT_GEMINI_WEB_TIMEOUT_SECONDS: Final[float] = 120.0
 DEFAULT_GEMINI_WEB_BROWSER_CHANNEL: Final[str] = "chrome"
 
-_GEMINI_WEB_SYSTEM_NAME: Final[str] = "geminiweb"
+_GEMINI_WEB_SYSTEM_NAME: Final[str] = "gemini_web"
 _GEMINI_WEB_MODEL_LABEL: Final[str] = "gemini-web"
 _MIN_EXTRACTED_CODE_LEN: Final[int] = 10
 _STABILITY_POLL_ITERATIONS_MIN: Final[int] = 1

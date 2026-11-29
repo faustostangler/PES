@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from cresmo.domain.value_objects.quality import JudgeEvaluation
 
 
-class CritiqueSynthesizerPort(ABC):
+class LlmCritiqueSynthesisPort(ABC):
     """Port defining contract for converting structured JudgeEvaluation into directed natural language critique."""
 
     @abstractmethod

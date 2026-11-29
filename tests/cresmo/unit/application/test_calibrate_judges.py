@@ -451,7 +451,7 @@ def test_cli_always_disables_fallback_and_runs_all_stages_by_default(tmp_path: P
 
     outcome = run_calibration_suite(
         selected_stages=parse_stage_specs(None, None),
-        selected_models=parse_model_specs(["gemini:gemini-4-hydrogen"], None, "gemini"),
+        selected_models=parse_model_specs(["gemini_api:gemini-4-hydrogen"], None, "gemini_api"),
         judge_factory=_fake_factory,
         stage_thresholds={
             "fluid_prose": 0.75,
@@ -486,8 +486,8 @@ def test_parse_helpers_handle_comma_and_repeated_flags() -> None:
     ]
     assert parse_stage_specs(["fluid_prose,gap_filler"], None) == ["fluid_prose", "gap_filler"]
     assert parse_stage_specs(None, "gap_filler") == ["gap_filler"]
-    assert parse_model_specs(["gemini:a,gemini:b", "ollama:c"], None, "gemini") == [
-        ("gemini", "a"),
-        ("gemini", "b"),
+    assert parse_model_specs(["gemini_api:a,gemini_api:b", "ollama:c"], None, "gemini_api") == [
+        ("gemini_api", "a"),
+        ("gemini_api", "b"),
         ("ollama", "c"),
     ]

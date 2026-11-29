@@ -39,8 +39,6 @@ ENV_PREFIX: Final[str] = "CRESMO_"
 ENV_NESTED_DELIMITER: Final[str] = "__"
 ENV_FILE_NAME: Final[str] = ".env"
 ENV_FILE_ENCODING: Final[str] = "utf-8"
-_VAULT_DIR_NAME: Final[str] = "vault"
-_DATA_DIR_NAME: Final[str] = "data"
 _ENV_FILE_KWARG_KEY: Final[str] = "_env_file"
 _SETTINGS_CACHE_MAXSIZE: Final[int] = 1
 
@@ -51,12 +49,7 @@ class CresmoSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix=ENV_PREFIX,
         env_nested_delimiter=ENV_NESTED_DELIMITER,
-        env_file=(
-            ENV_FILE_NAME,
-            str(_WORKSPACE_DIR / ENV_FILE_NAME),
-            str(_WORKSPACE_DIR / _VAULT_DIR_NAME / ENV_FILE_NAME),
-            str(_WORKSPACE_DIR / _DATA_DIR_NAME / ENV_FILE_NAME),
-        ),
+        env_file=str(_WORKSPACE_DIR / ENV_FILE_NAME),
         env_file_encoding=ENV_FILE_ENCODING,
         frozen=True,
         extra="ignore",

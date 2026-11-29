@@ -15,30 +15,30 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import NoDecode
 
 from cresmo.infrastructure.config.catalog import (
-    DEFAULT_GEMINI_MODEL,
     DEFAULT_GEMINI_THINKING_LEVEL,
-    DEFAULT_OLLAMA_MODEL,
+    DEFAULT_SYNTHESIS_GEMINI_MODEL,
+    DEFAULT_SYNTHESIS_OLLAMA_MODEL,
     GEMINI_FREE_TIER_MODELS,
     GeminiThinkingLevel,
     normalize_str_choice,
     parse_provider_chain,
 )
 
-LlmSynthesisProviderName = Literal["gemini", "ollama", "geminiweb"]
+LlmSynthesisProviderName = Literal["gemini_api", "ollama", "gemini_web"]
 
 DEFAULT_OLLAMA_NUM_PREDICT: Final[int] = 0
 DEFAULT_OLLAMA_INDEXING_TEMPERATURE: Final[float] = 0.2
 MAX_OLLAMA_TEMPERATURE: Final[float] = 2.0
-DEFAULT_LLM_SYNTHESIS_PROVIDERS: Final[tuple[LlmSynthesisProviderName, ...]] = ("gemini",)
+DEFAULT_LLM_SYNTHESIS_PROVIDERS: Final[tuple[LlmSynthesisProviderName, ...]] = ("gemini_api",)
 
 
-class LlmSynthesisGeminiSettings(BaseModel):
-    """Immutable Gemini model selection and thinking configuration for synthesis."""
+class LlmSynthesisGeminiApiSettings(BaseModel):
+    """Immutable Gemini API model selection and thinking configuration for synthesis."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     model: str = Field(
-        default=DEFAULT_GEMINI_MODEL,
+        default=DEFAULT_SYNTHESIS_GEMINI_MODEL,
         description=(
             "Default Gemini model variant for pipeline synthesis stages. "
             f"Free-tier catalog (GEMINI_FREE_TIER_MODELS): {', '.join(GEMINI_FREE_TIER_MODELS)}."
@@ -61,7 +61,7 @@ class LlmSynthesisOllamaSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     model: str = Field(
-        default=DEFAULT_OLLAMA_MODEL,
+        default=DEFAULT_SYNTHESIS_OLLAMA_MODEL,
         description="Local Ollama model variant for synthesis and conceptual indexing.",
     )
     num_predict: int = Field(
@@ -84,9 +84,9 @@ class LlmSynthesisSettings(BaseModel):
 
     providers: Annotated[tuple[LlmSynthesisProviderName, ...], NoDecode] = Field(
         default=DEFAULT_LLM_SYNTHESIS_PROVIDERS,
-        description="Ordered synthesis provider chain ('gemini', 'ollama', 'geminiweb').",
+        description="Ordered synthesis provider chain ('gemini_api', 'ollama', 'gemini_web').",
     )
-    gemini: LlmSynthesisGeminiSettings = Field(default_factory=LlmSynthesisGeminiSettings)
+    gemini_api: LlmSynthesisGeminiApiSettings = Field(default_factory=LlmSynthesisGeminiApiSettings)
     ollama: LlmSynthesisOllamaSettings = Field(default_factory=LlmSynthesisOllamaSettings)
 
     @field_validator("providers", mode="before")
@@ -96,7 +96,7 @@ class LlmSynthesisSettings(BaseModel):
 
 
 __all__ = [
-    "LlmSynthesisGeminiSettings",
+    "LlmSynthesisGeminiApiSettings",
     "LlmSynthesisOllamaSettings",
     "LlmSynthesisProviderName",
     "LlmSynthesisSettings",

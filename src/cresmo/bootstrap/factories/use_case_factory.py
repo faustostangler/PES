@@ -42,7 +42,7 @@ from cresmo.infrastructure.config import (
     resolve_shared_settings,
 )
 
-PROVIDER_GEMINI: Final[str] = "gemini"
+PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 
 
 def build_unify_duplicates_use_case(
@@ -125,10 +125,11 @@ def build_index_raw_use_case(
         else resolved.llm_judge.providers
     )
     uses_gemini = (
-        PROVIDER_GEMINI in resolved_synth_providers or PROVIDER_GEMINI in resolved_judge_providers
+        PROVIDER_GEMINI_API in resolved_synth_providers
+        or PROVIDER_GEMINI_API in resolved_judge_providers
     )
     gemini_pool = (
-        build_gemini_credential_pool(resolved.llm_providers.gemini) if uses_gemini else None
+        build_gemini_credential_pool(resolved.llm_providers.gemini_api) if uses_gemini else None
     )
     llm_synthesis_port = build_llm_synthesis_adapter(
         resolved,

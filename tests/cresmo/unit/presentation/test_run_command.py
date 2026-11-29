@@ -62,7 +62,7 @@ class TestRunHumbleCommand:
         req = RunSynthesisRequest(
             passes=4,
             lookback=14,
-            llm_synthesis_providers=("ollama", "gemini"),
+            llm_synthesis_providers=("ollama", "gemini_api"),
             llm_judge_providers=("typesafe", "ollama"),
             crawl=True,
         )
@@ -75,7 +75,7 @@ class TestRunHumbleCommand:
         assert code == EXIT_SUCCESS
         mock_builder.assert_called_once_with(
             lookback_override=14,
-            llm_synthesis_providers=("ollama", "gemini"),
+            llm_synthesis_providers=("ollama", "gemini_api"),
             llm_judge_providers=("typesafe", "ollama"),
             check_ffmpeg=True,
         )
@@ -183,9 +183,9 @@ class TestRunHumbleCommand:
                     "--scan-raw",
                     "--crawl",
                     "--llm-synthesis-provider",
-                    "ollama,geminiweb",
+                    "ollama,gemini_web",
                     "--llm-synthesis-provider",
-                    "gemini",
+                    "gemini_api",
                     "--llm-judge-provider",
                     "typesafe,ollama",
                     "--channel",
@@ -203,7 +203,7 @@ class TestRunHumbleCommand:
         assert req.passes == 2
         assert req.scan_raw is True
         assert req.crawl is True
-        assert req.llm_synthesis_providers == ("ollama", "geminiweb", "gemini")
+        assert req.llm_synthesis_providers == ("ollama", "gemini_web", "gemini_api")
         assert req.llm_judge_providers == ("typesafe", "ollama")
         assert req.channels == ("Mises",)
         assert req.categories == ("Economics",)
@@ -213,7 +213,7 @@ class TestRunHumbleCommand:
         code = main(["run", "--llm-synthesis-provider", "unknown_vendor"])
         assert code == EXIT_CONFIG_OR_USAGE_ERROR
 
-        judge_code = main(["run", "--llm-judge-provider", "geminiweb"])
+        judge_code = main(["run", "--llm-judge-provider", "gemini_web"])
         assert judge_code == EXIT_CONFIG_OR_USAGE_ERROR
 
 

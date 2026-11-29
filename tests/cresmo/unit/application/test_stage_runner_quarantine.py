@@ -13,8 +13,8 @@ from cresmo.application.pipeline.quarantine import record_stage_quarantine
 from cresmo.application.pipeline.stage_factory import StageFactory
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
 from cresmo.application.ports import (
-    CritiqueSynthesizerPort,
     LedgerRepositoryPort,
+    LlmCritiqueSynthesisPort,
     LlmSynthesisPort,
     NoOpMetricsPort,
     NoOpPromptProviderPort,
@@ -133,7 +133,7 @@ def test_execute_stage_closed_loop_critique_synthesizer_integration() -> None:
     )
     mock_judge.evaluate.side_effect = [failed_eval, passed_eval]
 
-    mock_synthesizer = MagicMock(spec=CritiqueSynthesizerPort)
+    mock_synthesizer = MagicMock(spec=LlmCritiqueSynthesisPort)
     mock_synthesizer.synthesize.return_value = (
         "Direcionamento crítico: Eliminar todos os vícios de linguagem e hesitações."
     )
@@ -201,7 +201,7 @@ def test_execute_stage_fail_fast_quarantine_protocol() -> None:
     )
     mock_judge.evaluate.return_value = failed_eval
 
-    mock_synthesizer = MagicMock(spec=CritiqueSynthesizerPort)
+    mock_synthesizer = MagicMock(spec=LlmCritiqueSynthesisPort)
     mock_synthesizer.synthesize.return_value = "Crítica direcionada irrevogável."
 
     mock_ledger = MagicMock(spec=LedgerRepositoryPort)

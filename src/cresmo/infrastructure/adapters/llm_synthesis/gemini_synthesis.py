@@ -40,9 +40,9 @@ from cresmo.infrastructure.adapters.telemetry.genai import build_genai_attribute
 from cresmo.infrastructure.config import (
     DEFAULT_GEMINI_FALLBACK_MODEL,
     DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
-    DEFAULT_GEMINI_MODEL,
     DEFAULT_GEMINI_THINKING_LEVEL,
     DEFAULT_GEMINI_TIMEOUT_SECONDS,
+    DEFAULT_SYNTHESIS_GEMINI_MODEL,
 )
 
 __all__ = ["GeminiLlmSynthesisAdapter"]
@@ -77,7 +77,7 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
     def __init__(
         self,
         api_key: str | None = None,
-        model_name: str = DEFAULT_GEMINI_MODEL,
+        model_name: str = DEFAULT_SYNTHESIS_GEMINI_MODEL,
         fallback_model_name: str | None = DEFAULT_GEMINI_FALLBACK_MODEL,
         max_output_tokens: int = DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
         thinking_level: str | None = DEFAULT_GEMINI_THINKING_LEVEL,

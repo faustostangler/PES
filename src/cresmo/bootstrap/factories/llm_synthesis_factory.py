@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Final
 
 from cresmo.application.ports import (
-    CritiqueSynthesizerPort,
+    LlmCritiqueSynthesisPort,
     LlmSynthesisPort,
     MetricsPort,
     PromptProviderPort,
@@ -39,9 +39,9 @@ from cresmo.infrastructure.config import (
 if TYPE_CHECKING:
     from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
-PROVIDER_GEMINI: Final[str] = "gemini"
+PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 PROVIDER_OLLAMA: Final[str] = "ollama"
-PROVIDER_GEMINI_WEB: Final[str] = "geminiweb"
+PROVIDER_GEMINI_WEB: Final[str] = "gemini_web"
 
 
 def _build_single_llm_synthesis_provider(
@@ -58,13 +58,13 @@ def _build_single_llm_synthesis_provider(
     providers_cfg = settings.llm_providers
 
     adapter: LlmSynthesisPort
-    if provider == PROVIDER_GEMINI:
+    if provider == PROVIDER_GEMINI_API:
         from cresmo.infrastructure.adapters.llm_synthesis.gemini_synthesis import (
             GeminiLlmSynthesisAdapter,
         )
 
-        gemini_prov = providers_cfg.gemini
-        gemini_role = synth_cfg.gemini
+        gemini_prov = providers_cfg.gemini_api
+        gemini_role = synth_cfg.gemini_api
         adapter = GeminiLlmSynthesisAdapter(
             api_keys=[k.get_secret_value() for k in gemini_prov.api_keys],
             model_name=model_override or gemini_role.model,
@@ -97,7 +97,7 @@ def _build_single_llm_synthesis_provider(
             GeminiWebLlmSynthesisAdapter,
         )
 
-        web_cfg = providers_cfg.geminiweb
+        web_cfg = providers_cfg.gemini_web
         adapter = GeminiWebLlmSynthesisAdapter(
             url=web_cfg.url,
             user_data_dir=web_cfg.user_data_dir,
@@ -155,8 +155,8 @@ def build_critique_adapter(
     *,
     prompt_provider: PromptProviderPort | None = None,
     temperature: float = DEFAULT_CRITIQUE_TEMPERATURE,
-) -> CritiqueSynthesizerPort:
-    """Instantiate provider-agnostic CritiqueSynthesizerPort backed by LlmSynthesisPort."""
+) -> LlmCritiqueSynthesisPort:
+    """Instantiate provider-agnostic LlmCritiqueSynthesisPort backed by LlmSynthesisPort."""
     return LlmCritiqueAdapter(
         llm_synthesis_port=llm_synthesis_port,
         temperature=temperature,

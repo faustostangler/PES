@@ -181,7 +181,7 @@ def test_metrics_llm_synthesis_decorator_forwards_args_warmup_and_duration(
     mock_metrics.observe_histogram.assert_called_once_with(
         MetricName.LLM_SYNTHESIS_REQUEST_DURATION,
         pytest.approx(0.35),
-        labels={"provider": "llm", "status": "success"},
+        labels={"provider": "synthesis", "status": "success"},
     )
 
 

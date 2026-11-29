@@ -39,16 +39,18 @@ GEMINI_THINKING_LEVELS: tuple[str, ...] = ("minimal", "low", "medium", "high", "
 
 DEFAULT_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_FALLBACK_MODEL: str = "gemini-3.6-flash"
+DEFAULT_SYNTHESIS_GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
 DEFAULT_JUDGE_GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
 DEFAULT_OLLAMA_MODEL: str = "qwen2.5:7b"
+DEFAULT_SYNTHESIS_OLLAMA_MODEL: str = DEFAULT_OLLAMA_MODEL
 DEFAULT_JUDGE_OLLAMA_MODEL: str = DEFAULT_OLLAMA_MODEL
 DEFAULT_GEMINI_THINKING_LEVEL: GeminiThinkingLevel = "low"
 DEFAULT_GEMINI_MAX_OUTPUT_TOKENS: int = 32_768
 DEFAULT_GEMINI_TIMEOUT_SECONDS: float = 300.0
 DEFAULT_BENCHMARK_MODELS: tuple[str, ...] = (
-    "gemini:gemini-3.5-flash-lite",
-    "gemini:gemini-3.8-flash",
-    "gemini:gemini-4-hydrogen",
+    "gemini_api:gemini-3.5-flash-lite",
+    "gemini_api:gemini-3.8-flash",
+    "gemini_api:gemini-4-hydrogen",
 )
 _DISTRIBUTION_PACKAGE_NAME: Final[str] = "pes"
 _DEV_VERSION_FALLBACK: Final[str] = "0.0.0-dev"
@@ -120,6 +122,8 @@ __all__ = [
     "DEFAULT_OLLAMA_MODEL",
     "DEFAULT_PROMPTS_RESOURCE_NAME",
     "DEFAULT_PROMPTS_RESOURCE_PACKAGE",
+    "DEFAULT_SYNTHESIS_GEMINI_MODEL",
+    "DEFAULT_SYNTHESIS_OLLAMA_MODEL",
     "DEFAULT_TAXONOMY_RESOURCE_NAME",
     "DEFAULT_TAXONOMY_RESOURCE_PACKAGE",
     "GEMINI_FREE_TIER_MODELS",

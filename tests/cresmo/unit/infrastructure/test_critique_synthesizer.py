@@ -1,4 +1,4 @@
-"""Unit tests for LlmCritiqueAdapter and CritiqueSynthesizerPort (ADR-031, ADR-079)."""
+"""Unit tests for LlmCritiqueAdapter and LlmCritiqueSynthesisPort (ADR-031, ADR-079, ADR-080)."""
 
 from __future__ import annotations
 

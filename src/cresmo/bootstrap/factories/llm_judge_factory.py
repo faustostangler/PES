@@ -31,7 +31,7 @@ from cresmo.infrastructure.config import (
 if TYPE_CHECKING:
     from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
-PROVIDER_GEMINI: Final[str] = "gemini"
+PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 PROVIDER_OLLAMA: Final[str] = "ollama"
 PROVIDER_TYPESAFE: Final[str] = "typesafe"
 
@@ -50,16 +50,16 @@ def _build_single_llm_judge_provider(
     providers_cfg = settings.llm_providers
 
     adapter: LlmJudgePort
-    if provider == PROVIDER_GEMINI:
+    if provider == PROVIDER_GEMINI_API:
         from cresmo.infrastructure.adapters.llm_judge.gemini_judge import GeminiLlmJudgeAdapter
 
-        gemini_prov = providers_cfg.gemini
+        gemini_prov = providers_cfg.gemini_api
         adapter = GeminiLlmJudgeAdapter(
             api_keys=[k.get_secret_value() for k in gemini_prov.api_keys],
-            model=judge_cfg.gemini.model,
+            model=judge_cfg.gemini_api.model,
             fallback_model=gemini_prov.fallback_model if enable_fallback else None,
             pass_threshold=judge_cfg.pass_threshold,
-            thinking_level=judge_cfg.gemini.thinking_level,
+            thinking_level=judge_cfg.gemini_api.thinking_level,
             max_output_tokens=gemini_prov.max_output_tokens,
             prompt_provider=prompt_provider,
             credential_pool=credential_pool,
@@ -91,7 +91,7 @@ def _build_single_llm_judge_provider(
 
     if metrics_port is not None:
         return MetricsLlmJudgeDecorator(
-            adapter,
+            inner_judge=adapter,
             metrics_port=metrics_port,
             provider=provider,
         )

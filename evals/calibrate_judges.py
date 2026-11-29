@@ -109,14 +109,14 @@ def run_cli(
         list[str] | None,
         typer.Option(
             "--models",
-            help="Models to benchmark (comma-separated or repeated, e.g. gemini:gemini-4-hydrogen).",
+            help="Models to benchmark (comma-separated or repeated, e.g. gemini_api:gemini-4-hydrogen).",
         ),
     ] = None,
     model: Annotated[
         str | None,
         typer.Option(
             "--model",
-            help="Single model override (e.g. gemini:gemini-3.8-flash).",
+            help="Single model override (e.g. gemini_api:gemini-3.8-flash).",
         ),
     ] = None,
     provider: Annotated[
@@ -125,7 +125,7 @@ def run_cli(
             "--provider",
             help="Default provider prefix when a model spec omits 'provider:'.",
         ),
-    ] = "gemini",
+    ] = "gemini_api",
     threshold: Annotated[
         float | None,
         typer.Option(
@@ -216,8 +216,8 @@ def run_cli(
             "providers": (provider,),
             "pass_threshold": threshold,
         }
-        if provider == "gemini":
-            judge_updates["gemini"] = base_settings.llm_judge.gemini.model_copy(
+        if provider == "gemini_api":
+            judge_updates["gemini_api"] = base_settings.llm_judge.gemini_api.model_copy(
                 update={"model": model}
             )
         elif provider == "ollama":

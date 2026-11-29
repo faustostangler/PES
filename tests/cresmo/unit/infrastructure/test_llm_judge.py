@@ -1360,7 +1360,7 @@ class TestLlmJudgeFactory:
         from cresmo.infrastructure.config import CresmoSettings, LlmJudgeSettings
 
         settings = CresmoSettings(
-            _env_file=None, llm_judge=LlmJudgeSettings(providers=("gemini", "ollama"))
+            _env_file=None, llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama"))
         )
         judge = build_llm_judge_adapter(settings, telemetry_port=None)
 
@@ -1402,16 +1402,16 @@ class TestLlmJudgeFactory:
         from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
         from cresmo.infrastructure.config import (
             CresmoSettings,
-            LlmJudgeGeminiSettings,
+            LlmJudgeGeminiApiSettings,
             LlmJudgeSettings,
         )
 
         settings = CresmoSettings(
             _env_file=None,
             llm_judge=LlmJudgeSettings(
-                providers=("gemini", "ollama"),
+                providers=("gemini_api", "ollama"),
                 pass_threshold=0.88,
-                gemini=LlmJudgeGeminiSettings(
+                gemini_api=LlmJudgeGeminiApiSettings(
                     model="gemini-custom-judge",
                     thinking_level="medium",
                 ),
@@ -1440,7 +1440,7 @@ class TestLlmJudgeFactory:
         from cresmo.infrastructure.config import CresmoSettings, LlmJudgeSettings
 
         settings = CresmoSettings(
-            _env_file=None, llm_judge=LlmJudgeSettings(providers=("gemini", "ollama"))
+            _env_file=None, llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama"))
         )
         judge = build_llm_judge_adapter(settings, telemetry_port=None, enable_fallback=False)
 
@@ -1450,11 +1450,11 @@ class TestLlmJudgeFactory:
         assert not isinstance(judge._inner_judge._inner_judge, FallbackLlmJudgeAdapter)
 
     def test_build_judge_adapter_propagates_fallback_model_when_enabled(self) -> None:
-        """Verify build_llm_judge_adapter propagates llm_providers.gemini.fallback_model when fallback is enabled."""
+        """Verify build_llm_judge_adapter propagates llm_providers.gemini_api.fallback_model when fallback is enabled."""
         from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
         from cresmo.infrastructure.config import (
             CresmoSettings,
-            GeminiProviderSettings,
+            GeminiApiProviderSettings,
             LlmJudgeSettings,
             LlmProvidersSettings,
         )
@@ -1462,9 +1462,9 @@ class TestLlmJudgeFactory:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(fallback_model="gemini-3.6-flash")
+                gemini_api=GeminiApiProviderSettings(fallback_model="gemini-3.6-flash")
             ),
-            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
+            llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama")),
         )
         judge = build_llm_judge_adapter(settings, telemetry_port=None, enable_fallback=True)
 
@@ -1483,7 +1483,7 @@ class TestLlmJudgeFactory:
         from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
         from cresmo.infrastructure.config import (
             CresmoSettings,
-            GeminiProviderSettings,
+            GeminiApiProviderSettings,
             LlmJudgeSettings,
             LlmProvidersSettings,
         )
@@ -1491,9 +1491,9 @@ class TestLlmJudgeFactory:
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
-                gemini=GeminiProviderSettings(fallback_model="gemini-3.6-flash")
+                gemini_api=GeminiApiProviderSettings(fallback_model="gemini-3.6-flash")
             ),
-            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
+            llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama")),
         )
         judge = build_llm_judge_adapter(settings, telemetry_port=None, enable_fallback=False)
 

@@ -153,14 +153,14 @@ def run(
         list[str] | None,
         typer.Option(
             "--llm-synthesis-provider",
-            help="Ordered synthesis provider chain override (gemini, ollama, geminiweb; repeatable or comma-separated)",
+            help="Ordered synthesis provider chain override (gemini_api, ollama, gemini_web; repeatable or comma-separated)",
         ),
     ] = None,
     llm_judge_provider: Annotated[
         list[str] | None,
         typer.Option(
             "--llm-judge-provider",
-            help="Ordered judge provider chain override (gemini, ollama, typesafe; repeatable or comma-separated)",
+            help="Ordered judge provider chain override (gemini_api, ollama, typesafe; repeatable or comma-separated)",
         ),
     ] = None,
     channels: Annotated[

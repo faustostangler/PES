@@ -37,17 +37,17 @@ We will decouple shared LLM provider connection/credential configuration into `L
 `CresmoSettings` replaces `llm: LlmSettings` and `judge: JudgeSettings` with three cohesive, `frozen=True`, `extra="forbid"` configuration sub-trees:
 
 1. **`llm_providers: LlmProvidersSettings`** (`infrastructure/config/llm_providers.py`, env prefix `CRESMO_LLM_PROVIDERS__*`):
-   - `gemini: GeminiProviderSettings` (`api_keys`, `fallback_model`, `max_output_tokens`, `timeout_seconds`, `primary_api_key()`)
+   - `gemini_api: GeminiApiProviderSettings` (`api_keys`, `fallback_model`, `max_output_tokens`, `timeout_seconds`, `primary_api_key()`)
    - `ollama: OllamaProviderSettings` (`base_url`, `timeout_seconds`, `warmup_timeout_seconds`, `keep_alive`)
-   - `geminiweb: GeminiWebProviderSettings` (`url`, `user_data_dir`, `headless`, `timeout_seconds`, `keep_thread`, `browser_channel`)
+   - `gemini_web: GeminiWebProviderSettings` (`url`, `user_data_dir`, `headless`, `timeout_seconds`, `keep_thread`, `browser_channel`)
    - `typesafe: TypeSafeProviderSettings` (`api_key`, `base_url`)
 2. **`llm_synthesis: LlmSynthesisSettings`** (`infrastructure/config/llm_synthesis.py`, env prefix `CRESMO_LLM_SYNTHESIS__*`):
-   - `providers: tuple[LlmSynthesisProviderName, ...]` (default `("gemini",)`)
-   - `gemini: LlmSynthesisGeminiSettings` (`model`, `thinking_level`)
+   - `providers: tuple[LlmSynthesisProviderName, ...]` (default `("gemini_api",)`)
+   - `gemini_api: LlmSynthesisGeminiApiSettings` (`model`, `thinking_level`)
    - `ollama: LlmSynthesisOllamaSettings` (`model`, `num_predict`, `indexing_temperature`)
 3. **`llm_judge: LlmJudgeSettings`** (`infrastructure/config/llm_judge.py`, env prefix `CRESMO_LLM_JUDGE__*`):
-   - `providers: tuple[LlmJudgeProviderName, ...]` (default `("gemini", "ollama")`)
-   - `gemini: LlmJudgeGeminiSettings` (`model`, `thinking_level`)
+   - `providers: tuple[LlmJudgeProviderName, ...]` (default `("gemini_api", "ollama")`)
+   - `gemini_api: LlmJudgeGeminiApiSettings` (`model`, `thinking_level`)
    - `ollama: LlmJudgeOllamaSettings` (`model`)
    - `typesafe: LlmJudgeTypeSafeSettings` (`model`)
    - `blocking`, `max_attempts`, `pass_threshold`, `benchmark_models`

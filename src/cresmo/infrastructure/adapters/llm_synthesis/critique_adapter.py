@@ -7,7 +7,7 @@ from typing import Final
 import structlog
 
 from cresmo.application.ports import (
-    CritiqueSynthesizerPort,
+    LlmCritiqueSynthesisPort,
     LlmSynthesisPort,
     PromptProviderPort,
 )
@@ -20,7 +20,7 @@ logger = structlog.get_logger(__name__)
 DEFAULT_CRITIQUE_TEMPERATURE: Final[float] = 0.1
 
 
-class LlmCritiqueAdapter(CritiqueSynthesizerPort):
+class LlmCritiqueAdapter(LlmCritiqueSynthesisPort):
     """Adapter transforming structured evaluation verdicts into natural language reflection critiques."""
 
     def __init__(

@@ -36,8 +36,8 @@ DEFAULT_GEMINI_WEB_BROWSER_CHANNEL: Final[str] = "chrome"
 DEFAULT_TYPESAFE_BASE_URL: Final[str] = "https://api.typesafe.ai/v1"
 
 
-class GeminiProviderSettings(BaseModel):
-    """Immutable shared Google Gemini credentials, fallback model, and inference limits."""
+class GeminiApiProviderSettings(BaseModel):
+    """Immutable shared Google Gemini API credentials, fallback model, and inference limits."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -164,14 +164,14 @@ class LlmProvidersSettings(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    gemini: GeminiProviderSettings = Field(default_factory=GeminiProviderSettings)
+    gemini_api: GeminiApiProviderSettings = Field(default_factory=GeminiApiProviderSettings)
     ollama: OllamaProviderSettings = Field(default_factory=OllamaProviderSettings)
-    geminiweb: GeminiWebProviderSettings = Field(default_factory=GeminiWebProviderSettings)
+    gemini_web: GeminiWebProviderSettings = Field(default_factory=GeminiWebProviderSettings)
     typesafe: TypeSafeProviderSettings = Field(default_factory=TypeSafeProviderSettings)
 
 
 __all__ = [
-    "GeminiProviderSettings",
+    "GeminiApiProviderSettings",
     "GeminiWebProviderSettings",
     "LlmProvidersSettings",
     "OllamaProviderSettings",

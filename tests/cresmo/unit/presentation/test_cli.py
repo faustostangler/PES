@@ -150,12 +150,14 @@ class TestCresmoCLI:
             mock_settings = MagicMock(spec=CresmoSettings(_env_file=None))
             mock_settings.storage.vault_dir = Path("/tmp/vault")
             mock_settings.storage.sqlite_ledger_path = Path("/tmp/vault/cresmo_ledger.db")
-            mock_settings.llm_synthesis.providers = ("gemini",)
-            mock_settings.llm_judge.providers = ("gemini", "ollama")
-            mock_settings.llm_synthesis.gemini.model = "gemini-2.5-flash"
-            mock_settings.llm_providers.gemini.fallback_model = "gemini-3.6-flash"
-            mock_settings.llm_synthesis.gemini.thinking_level = "low"
-            mock_settings.llm_judge.gemini.model = "gemini-3.5-flash-lite"
+            mock_settings.llm_synthesis.providers = ("gemini_api",)
+            mock_settings.llm_judge.providers = ("gemini_api", "ollama")
+            mock_settings.llm_synthesis.gemini_api.model = "gemini-2.5-flash"
+            mock_settings.llm_providers.gemini_api.fallback_model = "gemini-3.6-flash"
+            mock_settings.llm_synthesis.gemini_api.thinking_level = "low"
+            mock_settings.llm_synthesis.ollama.model = "qwen2.5:7b"
+            mock_settings.llm_judge.gemini_api.model = "gemini-3.5-flash-lite"
+            mock_settings.llm_judge.gemini_api.thinking_level = "low"
             mock_settings.llm_judge.ollama.model = "qwen2.5:7b"
             mock_settings.pipeline.batch_size = 5
             mock_settings.observability.langfuse.public_key = ""
@@ -175,9 +177,14 @@ class TestCresmoCLI:
             assert "Configuration and environment verified successfully:\n" in captured.out
             assert "- Vault Root: /tmp/vault\n" in captured.out
             assert "- SQLite Ledger: /tmp/vault/cresmo_ledger.db\n" in captured.out
-            assert "- Synthesis Providers: gemini\n" in captured.out
-            assert "- Judge Providers: gemini, ollama\n" in captured.out
-            assert "- Gemini Model: gemini-2.5-flash\n" in captured.out
+            assert "- Synthesis Providers: gemini_api\n" in captured.out
+            assert "- Judge Providers: gemini_api, ollama\n" in captured.out
+            assert "- Synthesis Gemini Model: gemini-2.5-flash\n" in captured.out
+            assert "- Synthesis Gemini Thinking Level: low\n" in captured.out
+            assert "- Synthesis Ollama Model: qwen2.5:7b\n" in captured.out
+            assert "- Judge Gemini Model: gemini-3.5-flash-lite\n" in captured.out
+            assert "- Judge Gemini Thinking Level: low\n" in captured.out
+            assert "- Judge Ollama Model: qwen2.5:7b\n" in captured.out
             assert "- Batch Size: 5\n" in captured.out
             assert "- Langfuse Telemetry: Disabled (no credentials configured)\n" in captured.out
 
@@ -880,7 +887,7 @@ class TestCresmoCLI:
     ) -> None:
         from cresmo.infrastructure.config import (
             LangfuseSettings,
-            LlmSynthesisGeminiSettings,
+            LlmSynthesisGeminiApiSettings,
             LlmSynthesisSettings,
             ObservabilitySettings,
             PipelineSettings,
@@ -905,7 +912,7 @@ class TestCresmoCLI:
                 _env_file=None,
                 storage=StorageSettings(vault_dir=Path("/tmp/vault"), data_dir=Path("/tmp/vault")),
                 llm_synthesis=LlmSynthesisSettings(
-                    gemini=LlmSynthesisGeminiSettings(model="gemini-2.5-flash")
+                    gemini_api=LlmSynthesisGeminiApiSettings(model="gemini-2.5-flash")
                 ),
                 pipeline=PipelineSettings(batch_size=5),
                 observability=ObservabilitySettings(

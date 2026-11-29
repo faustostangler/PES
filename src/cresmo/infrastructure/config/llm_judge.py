@@ -28,15 +28,15 @@ from cresmo.infrastructure.config.catalog import (
     parse_provider_chain,
 )
 
-LlmJudgeProviderName = Literal["gemini", "ollama", "typesafe"]
+LlmJudgeProviderName = Literal["gemini_api", "ollama", "typesafe"]
 
 DEFAULT_TYPESAFE_MODEL: Final[str] = "jev-latest"
 DEFAULT_LLM_JUDGE_MAX_ATTEMPTS: Final[int] = 2
-DEFAULT_LLM_JUDGE_PROVIDERS: Final[tuple[LlmJudgeProviderName, ...]] = ("gemini", "ollama")
+DEFAULT_LLM_JUDGE_PROVIDERS: Final[tuple[LlmJudgeProviderName, ...]] = ("gemini_api", "ollama")
 
 
-class LlmJudgeGeminiSettings(BaseModel):
-    """Immutable Gemini judge model and thinking configuration."""
+class LlmJudgeGeminiApiSettings(BaseModel):
+    """Immutable Gemini API judge model and thinking configuration."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -84,7 +84,7 @@ class LlmJudgeSettings(BaseModel):
 
     providers: Annotated[tuple[LlmJudgeProviderName, ...], NoDecode] = Field(
         default=DEFAULT_LLM_JUDGE_PROVIDERS,
-        description="Ordered quality judge provider chain ('gemini', 'ollama', 'typesafe').",
+        description="Ordered quality judge provider chain ('gemini_api', 'ollama', 'typesafe').",
     )
     blocking: bool = Field(
         default=False,
@@ -105,7 +105,7 @@ class LlmJudgeSettings(BaseModel):
         default=DEFAULT_BENCHMARK_MODELS,
         description="Canonical model specifications sequentially evaluated in calibration and benchmark harnesses.",
     )
-    gemini: LlmJudgeGeminiSettings = Field(default_factory=LlmJudgeGeminiSettings)
+    gemini_api: LlmJudgeGeminiApiSettings = Field(default_factory=LlmJudgeGeminiApiSettings)
     ollama: LlmJudgeOllamaSettings = Field(default_factory=LlmJudgeOllamaSettings)
     typesafe: LlmJudgeTypeSafeSettings = Field(default_factory=LlmJudgeTypeSafeSettings)
 
@@ -121,7 +121,7 @@ class LlmJudgeSettings(BaseModel):
 
 
 __all__ = [
-    "LlmJudgeGeminiSettings",
+    "LlmJudgeGeminiApiSettings",
     "LlmJudgeOllamaSettings",
     "LlmJudgeProviderName",
     "LlmJudgeSettings",

@@ -34,6 +34,7 @@ from cresmo.application.ports import (
 from cresmo.domain.exceptions import LLMInfrastructureError
 from cresmo.domain.value_objects import ChatPrompt
 from cresmo.infrastructure.adapters.telemetry.genai import build_genai_attributes
+from cresmo.infrastructure.config import DEFAULT_SYNTHESIS_OLLAMA_MODEL
 
 __all__ = ["OllamaLlmSynthesisAdapter"]
 
@@ -41,7 +42,7 @@ logger = structlog.get_logger(__name__)
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS: Final[float] = 2.0
 DEFAULT_OLLAMA_BASE_URL: Final[str] = "http://localhost:11434"
-DEFAULT_OLLAMA_MODEL: Final[str] = "qwen2.5:7b"
+DEFAULT_OLLAMA_SYNTHESIS_MODEL: Final[str] = DEFAULT_SYNTHESIS_OLLAMA_MODEL
 DEFAULT_OLLAMA_TIMEOUT_SECONDS: Final[float] = 60.0
 DEFAULT_OLLAMA_TEMPERATURE: Final[float] = 0.2
 DEFAULT_OLLAMA_KEEP_ALIVE: Final[str] = "1h"
@@ -94,7 +95,7 @@ class OllamaLlmSynthesisAdapter(LlmSynthesisPort):
     def __init__(
         self,
         base_url: str = DEFAULT_OLLAMA_BASE_URL,
-        model: str = DEFAULT_OLLAMA_MODEL,
+        model: str = DEFAULT_OLLAMA_SYNTHESIS_MODEL,
         timeout_seconds: float = DEFAULT_OLLAMA_TIMEOUT_SECONDS,
         default_temperature: float = DEFAULT_OLLAMA_TEMPERATURE,
         num_predict: int = 0,

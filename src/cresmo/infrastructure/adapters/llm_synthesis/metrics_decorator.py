@@ -13,7 +13,7 @@ from cresmo.application.ports import (
 )
 from cresmo.domain.value_objects import ChatPrompt
 
-DEFAULT_LLM_PROVIDER_LABEL: Final[str] = "llm"
+DEFAULT_SYNTHESIS_PROVIDER_LABEL: Final[str] = "synthesis"
 _STATUS_SUCCESS: Final[str] = "success"
 _STATUS_ERROR: Final[str] = "error"
 _LABEL_PROVIDER: Final[str] = "provider"
@@ -27,7 +27,7 @@ class MetricsLlmSynthesisDecorator(LlmSynthesisPort):
         self,
         inner: LlmSynthesisPort,
         metrics_port: MetricsPort | None = None,
-        provider: str = DEFAULT_LLM_PROVIDER_LABEL,
+        provider: str = DEFAULT_SYNTHESIS_PROVIDER_LABEL,
     ) -> None:
         self._inner = inner
         self._metrics_port: MetricsPort = metrics_port or NoOpMetricsPort()

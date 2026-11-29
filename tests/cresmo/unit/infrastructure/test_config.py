@@ -102,6 +102,14 @@ class TestCresmoSettingsRoot:
             assert not hasattr(settings, removed)
             assert not hasattr(CresmoSettings, removed)
 
+    def test_env_file_centralized_to_workspace_root_ssot(self) -> None:
+        env_file = CresmoSettings.model_config.get("env_file")
+        expected = str(find_workspace_root() / ".env")
+        assert isinstance(env_file, str)
+        assert env_file == expected
+        assert "vault" not in env_file
+        assert "data" not in env_file
+
     def test_root_is_frozen_and_nested_models_forbid_extra(self) -> None:
         settings = CresmoSettings(_env_file=None)
         with pytest.raises(ValidationError):
@@ -184,16 +192,16 @@ class TestCresmoSettingsRoot:
     def test_nested_env_override_for_gemini_api_keys_and_workers(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("CRESMO_LLM_PROVIDERS__GEMINI__API_KEYS", "k-env-1, k-env-2")
+        monkeypatch.setenv("CRESMO_LLM_PROVIDERS__GEMINI_API__API_KEYS", "k-env-1, k-env-2")
         monkeypatch.setenv("CRESMO_INGESTION__WORKERS__WHISPER", "3")
         monkeypatch.delenv("CRESMO_INGESTION__WORKERS__CHANNEL_DISCOVERY", raising=False)
 
         settings = CresmoSettings(_env_file=None)
-        assert settings.llm_providers.gemini.api_keys == (
+        assert settings.llm_providers.gemini_api.api_keys == (
             SecretStr("k-env-1"),
             SecretStr("k-env-2"),
         )
-        assert settings.llm_providers.gemini.primary_api_key().get_secret_value() == "k-env-1"
+        assert settings.llm_providers.gemini_api.primary_api_key().get_secret_value() == "k-env-1"
         assert settings.ingestion.workers.whisper == 3
         assert settings.ingestion.workers.channel_discovery == 30
 

@@ -70,17 +70,24 @@ def handle_check_config() -> int:
         sys.stdout.write(f"- SQLite Ledger: {settings.storage.sqlite_ledger_path}\n")
         sys.stdout.write(f"- Synthesis Providers: {', '.join(settings.llm_synthesis.providers)}\n")
         sys.stdout.write(f"- Judge Providers: {', '.join(settings.llm_judge.providers)}\n")
-        sys.stdout.write(f"- Gemini Model: {settings.llm_synthesis.gemini.model}\n")
-        if settings.llm_providers.gemini.fallback_model:
+        sys.stdout.write(f"- Synthesis Gemini Model: {settings.llm_synthesis.gemini_api.model}\n")
+        if settings.llm_providers.gemini_api.fallback_model:
             sys.stdout.write(
-                f"- Gemini Fallback Model: {settings.llm_providers.gemini.fallback_model}\n"
+                f"- Gemini Fallback Model: {settings.llm_providers.gemini_api.fallback_model}\n"
             )
-        if settings.llm_synthesis.gemini.thinking_level:
+        if settings.llm_synthesis.gemini_api.thinking_level:
             sys.stdout.write(
-                f"- Gemini Thinking Level: {settings.llm_synthesis.gemini.thinking_level}\n"
+                "- Synthesis Gemini Thinking Level: "
+                f"{settings.llm_synthesis.gemini_api.thinking_level}\n"
             )
-        if settings.llm_judge.gemini.model:
-            sys.stdout.write(f"- Judge Gemini Model: {settings.llm_judge.gemini.model}\n")
+        if settings.llm_synthesis.ollama.model:
+            sys.stdout.write(f"- Synthesis Ollama Model: {settings.llm_synthesis.ollama.model}\n")
+        if settings.llm_judge.gemini_api.model:
+            sys.stdout.write(f"- Judge Gemini Model: {settings.llm_judge.gemini_api.model}\n")
+        if settings.llm_judge.gemini_api.thinking_level:
+            sys.stdout.write(
+                f"- Judge Gemini Thinking Level: {settings.llm_judge.gemini_api.thinking_level}\n"
+            )
         if settings.llm_judge.ollama.model:
             sys.stdout.write(f"- Judge Ollama Model: {settings.llm_judge.ollama.model}\n")
         sys.stdout.write(f"- Batch Size: {settings.pipeline.batch_size}\n")

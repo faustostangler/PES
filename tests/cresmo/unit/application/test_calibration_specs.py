@@ -113,12 +113,12 @@ class TestCalibrationSpecs:
     @pytest.mark.parametrize(
         ("spec_str", "default_prov", "expected"),
         [
-            ("gemini:gemini-3.5-flash-lite", "ollama", ("gemini", "gemini-3.5-flash-lite")),
-            ("ollama:qwen3:8b", "gemini", ("ollama", "qwen3:8b")),
-            ("gemini-3.8-flash", "ollama", ("gemini", "gemini-3.8-flash")),
-            ("gemma-4-31b-it", "ollama", ("gemini", "gemma-4-31b-it")),
-            ("ollama-qwen", "gemini", ("ollama", "ollama-qwen")),
-            ("typesafe-mini", "gemini", ("typesafe", "typesafe-mini")),
+            ("gemini_api:gemini-3.5-flash-lite", "ollama", ("gemini_api", "gemini-3.5-flash-lite")),
+            ("ollama:qwen3:8b", "gemini_api", ("ollama", "qwen3:8b")),
+            ("gemini-3.8-flash", "ollama", ("gemini_api", "gemini-3.8-flash")),
+            ("gemma-4-31b-it", "ollama", ("gemini_api", "gemma-4-31b-it")),
+            ("ollama-qwen", "gemini_api", ("ollama", "ollama-qwen")),
+            ("typesafe-mini", "gemini_api", ("typesafe", "typesafe-mini")),
             ("custom-model", "ollama", ("ollama", "custom-model")),
         ],
     )
@@ -126,7 +126,7 @@ class TestCalibrationSpecs:
         self, spec_str: str, default_prov: str, expected: tuple[str, str]
     ) -> None:
         assert resolve_model_spec(spec_str, default_provider=default_prov) == expected
-        assert resolve_model_spec("custom-model") == ("gemini", "custom-model")
+        assert resolve_model_spec("custom-model") == ("gemini_api", "custom-model")
 
     def test_parse_stage_specs_and_model_specs_deduplicate_and_validate(
         self, tmp_path: Path
@@ -166,14 +166,14 @@ class TestCalibrationSpecs:
             parse_stage_specs(["bogus"], None, stage_specs=specs)
 
         assert parse_model_specs(
-            ["gemini:m1,ollama:m2", "gemini:m1"], None, default_provider="gemini"
-        ) == [("gemini", "m1"), ("ollama", "m2")]
+            ["gemini_api:m1,ollama:m2", "gemini_api:m1"], None, default_provider="gemini_api"
+        ) == [("gemini_api", "m1"), ("ollama", "m2")]
         assert parse_model_specs(["custom-model"], None, default_provider="ollama") == [
             ("ollama", "custom-model")
         ]
-        assert parse_model_specs(None, "gemini-3.8-flash") == [("gemini", "gemini-3.8-flash")]
-        assert parse_model_specs(None, "   ", default_models=("m_a", "gemini:m_a")) == [
-            ("gemini", "m_a")
+        assert parse_model_specs(None, "gemini-3.8-flash") == [("gemini_api", "gemini-3.8-flash")]
+        assert parse_model_specs(None, "   ", default_models=("m_a", "gemini_api:m_a")) == [
+            ("gemini_api", "m_a")
         ]
 
     def test_sanitize_report_filename_strips_provider_prefix_and_bad_chars(self) -> None:
