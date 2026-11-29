@@ -213,12 +213,16 @@ class LakeScannerService:
                 local_video_to_channel[canonical_vid] = chan_url
                 local_video_to_channel[stem] = chan_url
 
-            if scan_raw and not already_seen and _matches_video_entry(
-                criteria,
-                None,
-                canonical_vid,
-                chan_url,
-                taxonomy_port=taxonomy_port,
+            if (
+                scan_raw
+                and not already_seen
+                and _matches_video_entry(
+                    criteria,
+                    None,
+                    canonical_vid,
+                    chan_url,
+                    taxonomy_port=taxonomy_port,
+                )
             ):
                 acc.add_source(kind=SourceModality.FILE, target=str(rf.absolute()))
 

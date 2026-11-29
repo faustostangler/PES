@@ -224,6 +224,18 @@ class TestPreflightHealthChecker:
         assert res3.is_healthy is False
         assert "Missing required GEMINI_API_KEY credential" in res3.errors
 
+        c4 = PreflightHealthChecker(
+            gemini_api_key="",
+            vault_dir=tmp_path / "vault4",
+            sqlite_ledger_path=tmp_path / "db4.sqlite",
+            check_ffmpeg=False,
+            require_gemini_api_key=False,
+            probe_port=FakePreflightProbe(),
+        )
+        res4 = c4.check_all()
+        assert res4.is_healthy is True
+        assert res4.errors == ()
+
     def test_assert_healthy_multiple_errors_message(self) -> None:
         res = PreflightResult(
             is_healthy=False,
@@ -271,9 +283,26 @@ class TestPreflightHealthChecker:
         )
         res = down_checker.check_all()
         assert res.is_healthy is False
-        assert any("langfuse" in err and "make up" in err for err in res.errors)
+        assert (
+            "Service 'langfuse' is unreachable at 'http://localhost:3000/api/public/health' "
+            "(run 'make up' to start required containers)"
+        ) in res.errors
         with pytest.raises(PreflightError, match="make up"):
             res.assert_healthy()
+
+        default_timeout_probe = FakePreflightProbe(default_http_ok=True)
+        default_timeout_checker = PreflightHealthChecker(
+            gemini_api_key="valid_key",
+            vault_dir=tmp_path / "vault_default_to",
+            sqlite_ledger_path=tmp_path / "data_default_to" / "ledger.db",
+            check_ffmpeg=False,
+            probe_port=default_timeout_probe,
+            service_health_urls={"langfuse": "http://localhost:3000/api/public/health"},
+        )
+        assert default_timeout_checker.check_all().is_healthy is True
+        assert default_timeout_probe.http_calls == [
+            ("http://localhost:3000/api/public/health", 1.0)
+        ]
 
 
 class TestPreflightProbeAdapter:

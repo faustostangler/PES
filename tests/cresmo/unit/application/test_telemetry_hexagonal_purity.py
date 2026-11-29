@@ -207,10 +207,7 @@ class TestSessionTelemetrySpecAndPortContracts:
         assert _get_active_telemetry_stage() is None
         assert get_active_telemetry_pass() is None
         assert resolve_llm_generation_span_name() == _LLM_GENERATION_SPAN_NAME
-        assert (
-            resolve_llm_generation_span_name(fallback=True)
-            == _LLM_GENERATION_FALLBACK_SPAN_NAME
-        )
+        assert resolve_llm_generation_span_name(fallback=True) == _LLM_GENERATION_FALLBACK_SPAN_NAME
 
         with active_telemetry_stage("gap_filler"), active_telemetry_pass(2):
             assert resolve_llm_generation_span_name() == "cresmo.gap_filler.generate.pass_2"

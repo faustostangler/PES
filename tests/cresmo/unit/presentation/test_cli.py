@@ -91,9 +91,7 @@ class TestCresmoCLI:
 
     def test_cli_none_argv_defaults_to_sys_argv(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_discover = MagicMock()
         mock_discover.execute.return_value = []
         with (
@@ -123,9 +121,7 @@ class TestCresmoCLI:
 
     def test_cli_run_without_args_runs_batch(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_discover = MagicMock()
         mock_discover.execute.return_value = []
         with (
@@ -154,10 +150,13 @@ class TestCresmoCLI:
             mock_settings = MagicMock(spec=CresmoSettings(_env_file=None))
             mock_settings.storage.vault_dir = Path("/tmp/vault")
             mock_settings.storage.sqlite_ledger_path = Path("/tmp/vault/cresmo_ledger.db")
-            mock_settings.llm.gemini.model = "gemini-2.5-flash"
-            mock_settings.llm.gemini.fallback_model = "gemini-3.6-flash"
-            mock_settings.llm.gemini.thinking_level = "low"
-            mock_settings.judge.gemini.model = "gemini-3.5-flash-lite"
+            mock_settings.llm_synthesis.providers = ("gemini",)
+            mock_settings.llm_judge.providers = ("gemini", "ollama")
+            mock_settings.llm_synthesis.gemini.model = "gemini-2.5-flash"
+            mock_settings.llm_providers.gemini.fallback_model = "gemini-3.6-flash"
+            mock_settings.llm_synthesis.gemini.thinking_level = "low"
+            mock_settings.llm_judge.gemini.model = "gemini-3.5-flash-lite"
+            mock_settings.llm_judge.ollama.model = "qwen2.5:7b"
             mock_settings.pipeline.batch_size = 5
             mock_settings.observability.langfuse.public_key = ""
             mock_settings.observability.langfuse.secret_key = SecretStr("")
@@ -176,6 +175,8 @@ class TestCresmoCLI:
             assert "Configuration and environment verified successfully:\n" in captured.out
             assert "- Vault Root: /tmp/vault\n" in captured.out
             assert "- SQLite Ledger: /tmp/vault/cresmo_ledger.db\n" in captured.out
+            assert "- Synthesis Providers: gemini\n" in captured.out
+            assert "- Judge Providers: gemini, ollama\n" in captured.out
             assert "- Gemini Model: gemini-2.5-flash\n" in captured.out
             assert "- Batch Size: 5\n" in captured.out
             assert "- Langfuse Telemetry: Disabled (no credentials configured)\n" in captured.out
@@ -209,9 +210,7 @@ class TestCresmoCLI:
 
     def test_cli_run_success_returns_code_0(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_pipeline.run_for_video.return_value = PipelineResult(
             content_id=ContentId("dQw4w9WgXcQ"),
@@ -235,9 +234,7 @@ class TestCresmoCLI:
 
     def test_cli_run_with_flag_overrides(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_pipeline.run_for_video.return_value = PipelineResult(
             content_id=ContentId("dQw4w9WgXcQ"),
@@ -274,9 +271,7 @@ class TestCresmoCLI:
 
     def test_cli_run_dry_run_invokes_only_ingest(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_raw = StageTranscript(
             channel=Channel(name=ChannelName("TestChannel")),
@@ -316,9 +311,7 @@ class TestCresmoCLI:
         )
 
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_pipeline.run_for_video.return_value = PipelineResult(
             content_id=ContentId("video11111111"),
@@ -344,9 +337,7 @@ class TestCresmoCLI:
         )
 
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_raw = StageTranscript(
             channel=Channel(name=ChannelName("TestChan")),
@@ -381,9 +372,7 @@ class TestCresmoCLI:
 
     def test_cli_maps_domain_validation_error_to_code_3(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_pipeline.run_for_video.side_effect = DomainValidationError("Invalid domain entity")
 
@@ -398,9 +387,7 @@ class TestCresmoCLI:
 
     def test_cli_maps_rate_limit_error_to_code_4(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_pipeline.run_for_video.side_effect = RateLimitExceededError(
             "HTTP 429 Too Many Requests"
@@ -417,9 +404,7 @@ class TestCresmoCLI:
 
     def test_cli_maps_ingestion_error_to_code_5(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_pipeline.run_for_video.side_effect = IngestionNetworkError("Whisper failed")
 
@@ -434,9 +419,7 @@ class TestCresmoCLI:
 
     def test_cli_maps_unexpected_error_to_code_1(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_pipeline.run_for_video.side_effect = RuntimeError("Fatal crash")
 
@@ -621,9 +604,7 @@ class TestCresmoCLI:
 
     def test_cli_run_with_filter_criteria_propagated(self) -> None:
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_discover = MagicMock()
         mock_discover.execute.return_value = []
         with (
@@ -881,7 +862,9 @@ class TestCresmoCLI:
 
         settings = CresmoSettings(
             _env_file=None,
-            ingestion=IngestionSettings(workers=WorkerPoolSettings(whisper=3, channel_discovery=17)),
+            ingestion=IngestionSettings(
+                workers=WorkerPoolSettings(whisper=3, channel_discovery=17)
+            ),
         )
         assert settings.ingestion.workers.whisper == 3
         assert settings.ingestion.workers.channel_discovery == 17
@@ -896,9 +879,9 @@ class TestCresmoCLI:
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
         from cresmo.infrastructure.config import (
-            GeminiSettings,
             LangfuseSettings,
-            LlmSettings,
+            LlmSynthesisGeminiSettings,
+            LlmSynthesisSettings,
             ObservabilitySettings,
             PipelineSettings,
             StorageSettings,
@@ -921,7 +904,9 @@ class TestCresmoCLI:
             mock_settings_cls.return_value = CresmoSettings(
                 _env_file=None,
                 storage=StorageSettings(vault_dir=Path("/tmp/vault"), data_dir=Path("/tmp/vault")),
-                llm=LlmSettings(gemini=GeminiSettings(model="gemini-2.5-flash")),
+                llm_synthesis=LlmSynthesisSettings(
+                    gemini=LlmSynthesisGeminiSettings(model="gemini-2.5-flash")
+                ),
                 pipeline=PipelineSettings(batch_size=5),
                 observability=ObservabilitySettings(
                     langfuse=LangfuseSettings(
@@ -1299,9 +1284,7 @@ class TestCresmoCLI:
 
         runner = CliRunner()
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         with (
             patch(
                 "cresmo.bootstrap.composition.build_preflight_checker", return_value=mock_checker
@@ -1322,9 +1305,7 @@ class TestCresmoCLI:
 
         runner = CliRunner()
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         with (
             patch(
                 "cresmo.bootstrap.composition.build_preflight_checker", return_value=mock_checker
@@ -1345,9 +1326,7 @@ class TestCresmoCLI:
 
         runner = CliRunner()
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         with (
             patch(
                 "cresmo.bootstrap.composition.build_preflight_checker", return_value=mock_checker
@@ -1384,9 +1363,7 @@ class TestCresmoCLI:
 
         runner = CliRunner()
         mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(
-            is_healthy=True, errors=()
-        )
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
         mock_pipeline = MagicMock()
         mock_discover = MagicMock()
         mock_discover.execute.return_value = []

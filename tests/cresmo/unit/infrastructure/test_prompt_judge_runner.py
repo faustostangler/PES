@@ -15,8 +15,8 @@ from cresmo.domain.value_objects import (
     JudgeCriterion,
     PromptKey,
 )
-from cresmo.infrastructure.adapters.judges import prompt_judge_runner
-from cresmo.infrastructure.adapters.judges.prompt_judge_runner import evaluate_prompt_judge
+from cresmo.infrastructure.adapters.llm_judge import prompt_judge_runner
+from cresmo.infrastructure.adapters.llm_judge.prompt_judge_runner import evaluate_prompt_judge
 
 
 def _make_context(

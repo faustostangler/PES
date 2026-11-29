@@ -22,7 +22,7 @@ import structlog
 from cresmo.application.ports import (
     ChannelTaxonomyPort,
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpChannelTaxonomyPort,
     PromptProviderPort,
     VaultRepositoryPort,
@@ -56,7 +56,7 @@ class IndexRawTranscriptsUseCase:
 
     Attributes:
         vault_port: Repository port for reading transcripts and appending indexes.
-        llm_indexing_port: LLM transformation port for key concept and synthesis extraction.
+        llm_synthesis_port: LLM synthesis port for key concept and synthesis extraction.
         prompt_provider: Provider port supplying indexing prompt templates.
         max_chars: Maximum character limit from transcript body fed into LLM prompt (0 = full text).
         temperature: Generation sampling temperature.
@@ -67,7 +67,7 @@ class IndexRawTranscriptsUseCase:
     def __init__(
         self,
         vault_port: VaultRepositoryPort | None = None,
-        llm_indexing_port: LLMTransformationPort | None = None,
+        llm_synthesis_port: LlmSynthesisPort | None = None,
         prompt_provider: PromptProviderPort | None = None,
         max_chars: int = DEFAULT_MAX_CHARS_UNLIMITED,
         temperature: float = DEFAULT_INDEXING_TEMPERATURE,
@@ -78,17 +78,17 @@ class IndexRawTranscriptsUseCase:
     ) -> None:
         """Initialize IndexRawTranscriptsUseCase with required ports and tunables.
 
-        Conforms to ADR-019 (vault_port & llm_indexing_port naming symmetry).
+        Conforms to ADR-019, ADR-079, and ADR-080 (llm_synthesis_port & llm_judge_port symmetry).
         """
         if vault_port is None:
             raise ValueError("vault_port is required.")
-        if llm_indexing_port is None:
-            raise ValueError("llm_indexing_port is required.")
+        if llm_synthesis_port is None:
+            raise ValueError("llm_synthesis_port is required.")
         if prompt_provider is None:
             raise ValueError("prompt_provider is required.")
 
         self.vault_port = vault_port
-        self.llm_indexing_port = llm_indexing_port
+        self.llm_synthesis_port = llm_synthesis_port
         self.prompt_provider = prompt_provider
         self.max_chars = max_chars
         self.temperature = temperature
@@ -98,7 +98,7 @@ class IndexRawTranscriptsUseCase:
         self.taxonomy_port: ChannelTaxonomyPort = taxonomy_port or NoOpChannelTaxonomyPort()
 
         self._distiller = LLMTranscriptDistiller(
-            llm_indexing_port=self.llm_indexing_port,
+            llm_synthesis_port=self.llm_synthesis_port,
             prompt_provider=self.prompt_provider,
             temperature=self.temperature,
             language=self.language,

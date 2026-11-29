@@ -232,9 +232,7 @@ class SyncBatchUseCase:
     ) -> list[str]:
         if filter_criteria.channels:
             return [
-                ch
-                if ch.startswith(ALLOWED_URL_SCHEMES)
-                else normalize_to_uploads_playlist_url(ch)
+                ch if ch.startswith(ALLOWED_URL_SCHEMES) else normalize_to_uploads_playlist_url(ch)
                 for ch in filter_criteria.channels
             ]
 

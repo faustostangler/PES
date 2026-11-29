@@ -245,9 +245,7 @@ class TestJsonPromptProvider:
             candidate_text="A circulação de elites reflete a alternância política segundo Pareto.",
         )
         assert "impartial evaluator" in (judge_synth.system_prompt or "").lower()
-        assert (
-            "Explicando a circulação das elites na política." in judge_synth.messages[-1].content
-        )
+        assert "Explicando a circulação das elites na política." in judge_synth.messages[-1].content
 
     def test_custom_manifest_and_markdown_override_and_multi_skill_block(
         self, tmp_path: Path
@@ -329,7 +327,9 @@ class TestJsonPromptProvider:
         assert chat.system_prompt == "Custom System Custom Skill Doc"
         assert chat.messages[-1].content == "Custom User Hello"
 
-    def test_get_chat_prompt_template_renders_static_vars_in_user_turn(self, tmp_path: Path) -> None:
+    def test_get_chat_prompt_template_renders_static_vars_in_user_turn(
+        self, tmp_path: Path
+    ) -> None:
         manifest_file = _write_custom_prompt_bundle(
             tmp_path,
             {

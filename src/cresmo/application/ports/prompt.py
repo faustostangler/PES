@@ -124,7 +124,7 @@ _NOOP_BUILDERS: dict[PromptKey, Callable[[dict[str, Any]], tuple[str, str]]] = {
     PromptKey.JUDGE_GAP_FILLER: _build_judge_noop_prompt,
     PromptKey.JUDGE_LONG_EXPANDER: _build_judge_noop_prompt,
     PromptKey.JUDGE_WIDE_EXPANDER: _build_judge_noop_prompt,
-    PromptKey.OLLAMA_CRITIQUE: lambda c: (
+    PromptKey.CRITIQUE_SYNTHESIS: lambda c: (
         "You are an expert editorial director. Analyze the quality evaluation failure verdict and synthesize at most 3 concise, direct, imperative corrective directives for the generative model to follow on its retry attempt. Output ONLY the directives, with zero preamble.",
         f"Stage '{c.get('stage_name', '')}' failed quality evaluation with overall score {c.get('overall_score', '')}.\nCriteria Failures:\n{c.get('criteria_failures', '')}\n\nPlease output concise, direct instructions to fix these defects:",
     ),

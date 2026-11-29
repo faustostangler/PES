@@ -99,11 +99,7 @@ class OtlpMetricsAdapter(MetricsPort):
         """Strip high-cardinality labels and normalize values to strings."""
         if not labels:
             return {}
-        return {
-            str(k): str(v)
-            for k, v in labels.items()
-            if str(k) not in HIGH_CARDINALITY_LABELS
-        }
+        return {str(k): str(v) for k, v in labels.items() if str(k) not in HIGH_CARDINALITY_LABELS}
 
     def increment_counter(
         self,

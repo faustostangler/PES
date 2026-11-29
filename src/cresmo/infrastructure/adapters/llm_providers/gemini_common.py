@@ -1,8 +1,8 @@
 """Shared Google Gemini API resilience, retry logging, and thinking-level utilities.
 
 Centralizes transient error classification, tenacity retry logging, and
-model-aware ThinkingConfig construction across GeminiLLMAdapter and
-GeminiJudgeAdapter to eliminate code duplication (DRY).
+model-aware ThinkingConfig construction across GeminiLlmSynthesisAdapter and
+GeminiLlmJudgeAdapter to eliminate code duplication (DRY).
 
 Conforms to:
     - ADR-041: Gemini Credential Pool and Quota-Aware Failover Rotation
@@ -26,7 +26,7 @@ from tenacity import (
     wait_random_exponential,
 )
 
-from cresmo.infrastructure.adapters.llm.gemini_pool import (
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
     CredentialPoolExhaustedError,
     is_quota_exhausted_error,
 )

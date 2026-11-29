@@ -54,7 +54,9 @@ class TestReadFrontmatterHeader:
         assert parsed["k0"] == "v0"
         assert parsed["k47"] == "v47"
 
-    def test_respects_custom_max_lines_boundary_and_returns_empty_dict(self, tmp_path: Path) -> None:
+    def test_respects_custom_max_lines_boundary_and_returns_empty_dict(
+        self, tmp_path: Path
+    ) -> None:
         # Closing '---' at idx 3 exceeds max_lines=3 -> must break and return {} (not None)
         path_limit = tmp_path / "custom_limit.md"
         path_limit.write_text("---\na: 1\nb: 2\n---\nbody", encoding="utf-8")
@@ -98,7 +100,9 @@ class TestReadFrontmatterHeader:
         assert recorded_calls[0][0] == (raw_path, "r")
         assert recorded_calls[0][1] == {"encoding": "utf-8", "errors": "ignore"}
 
-    def test_stops_reading_immediately_on_closing_delimiter_at_line_two(self, tmp_path: Path) -> None:
+    def test_stops_reading_immediately_on_closing_delimiter_at_line_two(
+        self, tmp_path: Path
+    ) -> None:
         target = tmp_path / "empty_header.md"
         stream = _SinglePassFrontmatterStream(["---\n", "---\n", "unexpected_extra_line\n"])
         with patch.object(Path, "open", return_value=stream):

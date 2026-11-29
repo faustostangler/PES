@@ -14,7 +14,7 @@ import json
 from typing import Final
 
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpPromptProviderPort,
     PromptProviderPort,
     VaultRepositoryPort,
@@ -40,7 +40,7 @@ class ReconcileMOCsUseCase:
 
     def __init__(
         self,
-        llm_synthesis_port: LLMTransformationPort,
+        llm_synthesis_port: LlmSynthesisPort,
         vault_port: VaultRepositoryPort,
         prompt_provider: PromptProviderPort | None = None,
         temperature: float | None = None,
@@ -93,11 +93,9 @@ class ReconcileMOCsUseCase:
         )
 
         actual_session_id = session_id.value if session_id is not None else DEFAULT_MOCS_SESSION_ID
-        actual_user_id = (
-            user_id.value if user_id is not None else UserIdentity.worker().value
-        )
+        actual_user_id = user_id.value if user_id is not None else UserIdentity.worker().value
 
-        response = self.llm_synthesis_port.transform(
+        response = self.llm_synthesis_port.synthesize(
             prompt=chat_prompt,
             temperature=self.temperature,
             trace_id=TRACE_ID_MOCS_RECONCILIATION,

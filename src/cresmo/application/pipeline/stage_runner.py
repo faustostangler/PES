@@ -65,22 +65,22 @@ class PipelineStageRunner:
             raise ValueError("Both telemetry_port and metrics_port must be provided.")
         if dependencies.prompt_provider is None:
             raise ValueError("prompt_provider must be provided.")
-        if dependencies.llm_transformation_port is None:
-            raise ValueError("llm_transformation_port must be provided.")
+        if dependencies.llm_synthesis_port is None:
+            raise ValueError("llm_synthesis_port must be provided.")
         self.telemetry_port = dependencies.telemetry_port
         self.metrics_port = dependencies.metrics_port
-        self.llm_judge = dependencies.llm_judge
+        self.llm_judge_port = dependencies.llm_judge_port
         self.judge_blocking = dependencies.judge_blocking
         self.judge_max_attempts = dependencies.judge_max_attempts
         self.prompt_provider = dependencies.prompt_provider
-        self.llm_transformation_port = dependencies.llm_transformation_port
+        self.llm_synthesis_port = dependencies.llm_synthesis_port
         self.stage_factory = dependencies.stage_factory
         self.critique_synthesizer = dependencies.critique_synthesizer
         self.ledger_port = dependencies.ledger_port
 
     def warmup(self) -> None:
-        """Asynchronously trigger warmup for transformation and critique LLM ports."""
-        self.llm_transformation_port.warmup()
+        """Asynchronously trigger warmup for synthesis and critique LLM ports."""
+        self.llm_synthesis_port.warmup()
         if self.critique_synthesizer is not None:
             self.critique_synthesizer.warmup()
 
@@ -144,7 +144,7 @@ class PipelineStageRunner:
                     source,
                     context=context,
                     prompt_provider=self.prompt_provider,
-                    llm_port=self.llm_transformation_port,
+                    llm_synthesis_port=self.llm_synthesis_port,
                     attempt=attempt,
                     active_trace_id=active_trace_id,
                     critique=critique,
@@ -157,7 +157,7 @@ class PipelineStageRunner:
                     candidate,
                     context=context,
                     attempt=attempt,
-                    llm_judge=self.llm_judge,
+                    llm_judge_port=self.llm_judge_port,
                     telemetry_port=self.telemetry_port,
                     metrics_port=self.metrics_port,
                 )

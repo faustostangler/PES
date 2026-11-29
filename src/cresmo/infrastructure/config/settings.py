@@ -25,8 +25,9 @@ from cresmo.domain.value_objects import (
 )
 from cresmo.infrastructure.config.embeddings import EmbeddingSettings
 from cresmo.infrastructure.config.ingestion import IngestionSettings
-from cresmo.infrastructure.config.judge import JudgeSettings
-from cresmo.infrastructure.config.llm import LlmSettings
+from cresmo.infrastructure.config.llm_judge import LlmJudgeSettings
+from cresmo.infrastructure.config.llm_providers import LlmProvidersSettings
+from cresmo.infrastructure.config.llm_synthesis import LlmSynthesisSettings
 from cresmo.infrastructure.config.observability import ObservabilitySettings
 from cresmo.infrastructure.config.pipeline import PipelineSettings
 from cresmo.infrastructure.config.storage import StorageSettings
@@ -61,10 +62,11 @@ class CresmoSettings(BaseSettings):
         extra="ignore",
     )
 
-    llm: LlmSettings = Field(default_factory=LlmSettings)
+    llm_providers: LlmProvidersSettings = Field(default_factory=LlmProvidersSettings)
+    llm_synthesis: LlmSynthesisSettings = Field(default_factory=LlmSynthesisSettings)
+    llm_judge: LlmJudgeSettings = Field(default_factory=LlmJudgeSettings)
     embeddings: EmbeddingSettings = Field(default_factory=EmbeddingSettings)
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
-    judge: JudgeSettings = Field(default_factory=JudgeSettings)
     ingestion: IngestionSettings = Field(default_factory=IngestionSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
@@ -85,8 +87,8 @@ class CresmoSettings(BaseSettings):
         return StageExecutionPolicy(
             expansion_max_passes=self.pipeline.stages.expansion_max_passes,
             long_expander_max_passes=self.pipeline.stages.long_expander_max_passes,
-            judge_max_attempts=self.judge.max_attempts,
-            judge_blocking=self.judge.blocking,
+            judge_max_attempts=self.llm_judge.max_attempts,
+            judge_blocking=self.llm_judge.blocking,
             saturation_thresholds=self.pipeline.saturation.to_domain_thresholds(),
         )
 

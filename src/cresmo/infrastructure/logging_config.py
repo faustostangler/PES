@@ -26,8 +26,7 @@ DEFAULT_LOG_LEVEL: Final[str] = "WARNING"
 DEFAULT_LOG_FORMAT: Final[str] = "json"
 _JSON_FORMATTER_CLASS: Final[str] = "pythonjsonlogger.json.JsonFormatter"
 _JSON_LOG_FORMAT_TEMPLATE: Final[str] = (
-    "%(asctime)s %(name)s %(levelname)s %(message)s "
-    "%(otelTraceID)s %(otelSpanID)s %(session_id)s"
+    "%(asctime)s %(name)s %(levelname)s %(message)s %(otelTraceID)s %(otelSpanID)s %(session_id)s"
 )
 _TEXT_LOG_FORMAT_TEMPLATE: Final[str] = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 _TIMESTAMP_FORMAT_ISO: Final[str] = "iso"

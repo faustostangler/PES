@@ -1,7 +1,7 @@
 """Unit tests for Cresmo Composition Root.
 
 Verifies Dependency Injection assembly, port wiring, and configuration binding
-per SPEC-002 §4.4 and ADR-074.
+per SPEC-002 §4.4, ADR-074, and ADR-080.
 """
 
 from __future__ import annotations
@@ -35,18 +35,21 @@ from cresmo.bootstrap.composition import (
     build_anonymizer_adapter,
     build_concat_master_use_case,
     build_discover_batch_sources_use_case,
-    build_gemini_synthesis_adapter,
     build_index_raw_use_case,
-    build_indexing_adapter,
     build_metrics_adapter,
     build_pipeline,
     build_preflight_checker,
     build_prompt_provider,
+    build_run_synthesis_use_case,
     build_sync_channel_use_case,
     build_telemetry_adapter,
     build_unify_duplicates_use_case,
     resolve_langfuse_client,
     resolve_shared_settings,
+)
+from cresmo.bootstrap.factories.llm_synthesis_factory import (
+    build_critique_adapter,
+    build_llm_synthesis_adapter,
 )
 from cresmo.bootstrap.factories.telemetry_factory import (
     _build_mask_hook,
@@ -57,19 +60,22 @@ from cresmo.infrastructure.adapters.anonymization.anonymizer_adapter import (
     NoOpAnonymizerAdapter,
     RegexAnonymizerAdapter,
 )
-from cresmo.infrastructure.adapters.judges.composite_judge import (
-    ResilientCompositeJudgeAdapter,
+from cresmo.infrastructure.adapters.llm_judge.fallback_judge import FallbackLlmJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.gemini_judge import GeminiLlmJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.metrics_decorator import MetricsLlmJudgeDecorator
+from cresmo.infrastructure.adapters.llm_judge.preflight_decorator import (
+    MechanicalPreflightLlmJudgeDecorator,
 )
-from cresmo.infrastructure.adapters.judges.gemini_judge import GeminiJudgeAdapter
-from cresmo.infrastructure.adapters.judges.preflight_decorator import (
-    MechanicalPreflightJudgeDecorator,
+from cresmo.infrastructure.adapters.llm_judge.telemetry_decorator import TelemetryLlmJudgeDecorator
+from cresmo.infrastructure.adapters.llm_synthesis.critique_adapter import LlmCritiqueAdapter
+from cresmo.infrastructure.adapters.llm_synthesis.fallback_synthesis import (
+    FallbackLlmSynthesisAdapter,
 )
-from cresmo.infrastructure.adapters.judges.telemetry_decorator import TelemetryJudgeDecorator
-from cresmo.infrastructure.adapters.llm.gemini_adapter import GeminiLLMAdapter
-from cresmo.infrastructure.adapters.llm.metrics_decorator import (
-    MetricsLLMTransformationDecorator,
+from cresmo.infrastructure.adapters.llm_synthesis.gemini_synthesis import GeminiLlmSynthesisAdapter
+from cresmo.infrastructure.adapters.llm_synthesis.metrics_decorator import (
+    MetricsLlmSynthesisDecorator,
 )
-from cresmo.infrastructure.adapters.llm.ollama_llm_adapter import OllamaLLMAdapter
+from cresmo.infrastructure.adapters.llm_synthesis.ollama_synthesis import OllamaLlmSynthesisAdapter
 from cresmo.infrastructure.adapters.media.native_media_ingestion_adapter import (
     NativeMediaIngestionAdapter,
 )
@@ -84,10 +90,10 @@ from cresmo.infrastructure.adapters.telemetry.opentelemetry_adapter import (
 )
 from cresmo.infrastructure.config import (
     CresmoSettings,
-    GeminiSettings,
-    JudgeSettings,
+    GeminiProviderSettings,
     LangfuseSettings,
-    LlmSettings,
+    LlmJudgeSettings,
+    LlmProvidersSettings,
     ObservabilitySettings,
     PipelineSettings,
     PrometheusSettings,
@@ -106,8 +112,10 @@ class TestCompositionRoot:
     def test_settings(self, tmp_path: Path) -> CresmoSettings:
         return CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(
-                gemini=GeminiSettings(api_keys=(SecretStr("TEST_FAKE_KEY_FOR_COMPOSITION"),)),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(
+                    api_keys=(SecretStr("TEST_FAKE_KEY_FOR_COMPOSITION"),)
+                ),
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             pipeline=PipelineSettings(batch_size=7),
@@ -120,10 +128,10 @@ class TestCompositionRoot:
         assert isinstance(pipeline.stage_runner, PipelineStageRunner)
         assert isinstance(pipeline.stage_runner.stage_factory, StageFactory)
         assert isinstance(pipeline.media_ingestion_port, NativeMediaIngestionAdapter)
+        assert isinstance(pipeline.stage_runner.llm_synthesis_port, MetricsLlmSynthesisDecorator)
         assert isinstance(
-            pipeline.stage_runner.llm_transformation_port, MetricsLLMTransformationDecorator
+            pipeline.stage_runner.llm_synthesis_port._inner, GeminiLlmSynthesisAdapter
         )
-        assert isinstance(pipeline.stage_runner.llm_transformation_port._inner, GeminiLLMAdapter)
         assert isinstance(pipeline.vault_port, ObsidianVaultAdapter)
         assert isinstance(pipeline.ledger_port, SqliteLedgerAdapter)
 
@@ -136,6 +144,8 @@ class TestCompositionRoot:
             _, kwargs = mock_build_judge.call_args
             assert "prompt_provider" in kwargs
             assert kwargs["prompt_provider"] is not None
+            assert "metrics_port" in kwargs
+            assert kwargs["metrics_port"] is not None
 
     def test_build_preflight_checker(self, test_settings: CresmoSettings) -> None:
         checker = build_preflight_checker(settings=test_settings, check_ffmpeg=False)
@@ -197,7 +207,9 @@ class TestCompositionRoot:
     def test_build_pipeline_with_langfuse_configured(self, tmp_path: Path) -> None:
         settings_with_langfuse = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(api_keys=(SecretStr("TEST_KEY"),))),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
+            ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
                 langfuse=LangfuseSettings(
@@ -229,20 +241,21 @@ class TestCompositionRoot:
                 pipeline.stage_runner.stage_factory.policy
                 == settings_with_langfuse.to_stage_execution_policy()
             )
-            assert isinstance(pipeline.stage_runner.llm_judge, TelemetryJudgeDecorator)
-            assert pipeline.stage_runner.llm_judge._telemetry is pipeline.telemetry_port
-            assert pipeline.stage_runner.critique_synthesizer.llm_transformation_port is not None
+            assert isinstance(pipeline.stage_runner.llm_judge_port, TelemetryLlmJudgeDecorator)
+            assert pipeline.stage_runner.llm_judge_port._telemetry is pipeline.telemetry_port
+            assert isinstance(pipeline.stage_runner.critique_synthesizer, LlmCritiqueAdapter)
+            assert pipeline.stage_runner.critique_synthesizer.llm_synthesis_port is not None
             assert pipeline.media_ingestion_port is not None
             assert pipeline.vault_port is not None
             assert pipeline.ledger_port is not None
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port, MetricsLLMTransformationDecorator
+                pipeline.stage_runner.llm_synthesis_port, MetricsLlmSynthesisDecorator
             )
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port._inner, GeminiLLMAdapter
+                pipeline.stage_runner.llm_synthesis_port._inner, GeminiLlmSynthesisAdapter
             )
             assert (
-                pipeline.stage_runner.llm_transformation_port._inner._telemetry
+                pipeline.stage_runner.llm_synthesis_port._inner._telemetry
                 is pipeline.telemetry_port
             )
             assert (
@@ -254,8 +267,8 @@ class TestCompositionRoot:
                 is mock_langfuse_instance
             )
             assert (
-                getattr(pipeline.stage_runner.critique_synthesizer, "llm_transformation_port", None)
-                is not None
+                getattr(pipeline.stage_runner.critique_synthesizer, "llm_synthesis_port", None)
+                is pipeline.stage_runner.llm_synthesis_port
             )
             assert (
                 getattr(pipeline.stage_runner.critique_synthesizer, "_prompt_provider", None)
@@ -268,7 +281,9 @@ class TestCompositionRoot:
     ) -> None:
         settings_with_langfuse = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(api_keys=(SecretStr("TEST_KEY"),))),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
+            ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
                 langfuse=LangfuseSettings(
@@ -285,13 +300,13 @@ class TestCompositionRoot:
             pipeline = build_pipeline(settings=settings_with_langfuse)
             assert isinstance(pipeline, CresmoPipeline)
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port, MetricsLLMTransformationDecorator
+                pipeline.stage_runner.llm_synthesis_port, MetricsLlmSynthesisDecorator
             )
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port._inner, GeminiLLMAdapter
+                pipeline.stage_runner.llm_synthesis_port._inner, GeminiLlmSynthesisAdapter
             )
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port._inner._telemetry,
+                pipeline.stage_runner.llm_synthesis_port._inner._telemetry,
                 NoOpTelemetryPort,
             )
 
@@ -310,7 +325,9 @@ class TestCompositionRoot:
     ) -> None:
         settings_with_langfuse = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(api_keys=(SecretStr("TEST_KEY"),))),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
+            ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
                 langfuse=LangfuseSettings(
@@ -332,13 +349,13 @@ class TestCompositionRoot:
             pipeline = build_pipeline(settings=settings_with_langfuse)
             assert isinstance(pipeline, CresmoPipeline)
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port, MetricsLLMTransformationDecorator
+                pipeline.stage_runner.llm_synthesis_port, MetricsLlmSynthesisDecorator
             )
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port._inner, GeminiLLMAdapter
+                pipeline.stage_runner.llm_synthesis_port._inner, GeminiLlmSynthesisAdapter
             )
             assert isinstance(
-                pipeline.stage_runner.llm_transformation_port._inner._telemetry,
+                pipeline.stage_runner.llm_synthesis_port._inner._telemetry,
                 NoOpTelemetryPort,
             )
 
@@ -352,9 +369,11 @@ class TestCompositionRoot:
     ) -> None:
         s_custom = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(api_keys=(SecretStr("TEST"),))),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST"),))
+            ),
             storage=StorageSettings(vault_dir=tmp_path / "v1", data_dir=tmp_path / "d1"),
-            judge=JudgeSettings(blocking=True, max_attempts=5),
+            llm_judge=LlmJudgeSettings(blocking=True, max_attempts=5),
             observability=ObservabilitySettings(
                 prometheus=PrometheusSettings(enabled=True),
                 runtime=RuntimeTelemetrySettings(enable_preflight_probes=False),
@@ -367,7 +386,9 @@ class TestCompositionRoot:
 
         s_default = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(api_keys=(SecretStr("TEST"),))),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(api_keys=(SecretStr("TEST"),))
+            ),
             storage=StorageSettings(vault_dir=tmp_path / "v2", data_dir=tmp_path / "d2"),
             observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
         )
@@ -376,23 +397,41 @@ class TestCompositionRoot:
         assert p_default.stage_runner.judge_max_attempts == 2
         assert isinstance(p_default.stage_runner.metrics_port, NoOpMetricsPort)
 
-    def test_build_pipeline_web_index_reuses_synthesis_adapter(
+    def test_build_pipeline_critique_reuses_synthesis_llm_port(
         self, test_settings: CresmoSettings
     ) -> None:
-        pipeline = build_pipeline(settings=test_settings, web_index=True)
-        indexing_port = getattr(
-            pipeline.stage_runner.critique_synthesizer, "llm_transformation_port", None
+        pipeline = build_pipeline(settings=test_settings, llm_synthesis_providers=("ollama",))
+        critique_port = getattr(
+            pipeline.stage_runner.critique_synthesizer, "llm_synthesis_port", None
         )
-        assert indexing_port is pipeline.stage_runner.llm_transformation_port
+        assert critique_port is pipeline.stage_runner.llm_synthesis_port
+        assert isinstance(critique_port, MetricsLlmSynthesisDecorator)
+        assert isinstance(critique_port._inner, OllamaLlmSynthesisAdapter)
 
-    def test_build_pipeline_default_web_index_is_false(self, test_settings: CresmoSettings) -> None:
-        pipeline = build_pipeline(settings=test_settings)
-        indexing_port = getattr(
-            pipeline.stage_runner.critique_synthesizer, "llm_transformation_port", None
+    def test_build_pipeline_supports_multi_provider_synthesis_fallback_chain(
+        self, test_settings: CresmoSettings
+    ) -> None:
+        pipeline = build_pipeline(
+            settings=test_settings,
+            llm_synthesis_providers=("gemini", "ollama"),
+            llm_judge_providers=("ollama",),
         )
-        assert indexing_port is not pipeline.stage_runner.llm_transformation_port
-        assert isinstance(indexing_port, MetricsLLMTransformationDecorator)
-        assert isinstance(indexing_port._inner, OllamaLLMAdapter)
+        assert isinstance(pipeline.stage_runner.llm_synthesis_port, FallbackLlmSynthesisAdapter)
+        assert len(pipeline.stage_runner.llm_synthesis_port.providers) == 2
+        assert isinstance(
+            pipeline.stage_runner.llm_synthesis_port.providers[0], MetricsLlmSynthesisDecorator
+        )
+        assert isinstance(
+            pipeline.stage_runner.llm_synthesis_port.providers[0]._inner,
+            GeminiLlmSynthesisAdapter,
+        )
+        assert isinstance(
+            pipeline.stage_runner.llm_synthesis_port.providers[1], MetricsLlmSynthesisDecorator
+        )
+        assert isinstance(
+            pipeline.stage_runner.llm_synthesis_port.providers[1]._inner,
+            OllamaLlmSynthesisAdapter,
+        )
 
     def test_probe_langfuse_ready_url_construction(self) -> None:
         from cresmo.bootstrap.factories.telemetry_factory import probe_langfuse_ready
@@ -462,26 +501,51 @@ class TestCompositionRoot:
         assert isinstance(uc, ConcatMasterUseCase)
         assert uc.rollover_policy == test_settings.to_compendium_rollover_policy()
 
-    def test_build_index_raw_use_case_default_ollama(self, test_settings: CresmoSettings) -> None:
-        uc = build_index_raw_use_case(settings=test_settings, web_index=False)
-        assert isinstance(uc, IndexRawTranscriptsUseCase)
-        assert isinstance(uc.llm_indexing_port, OllamaLLMAdapter)
-        assert isinstance(uc.vault_port, ObsidianVaultAdapter)
+    def test_build_index_raw_use_case_default_and_provider_override(
+        self, test_settings: CresmoSettings
+    ) -> None:
+        uc_default = build_index_raw_use_case(settings=test_settings)
+        assert isinstance(uc_default, IndexRawTranscriptsUseCase)
+        assert isinstance(uc_default.llm_synthesis_port, GeminiLlmSynthesisAdapter)
+        assert isinstance(uc_default.vault_port, ObsidianVaultAdapter)
 
-    def test_build_index_raw_use_case_web_index_gemini(self, test_settings: CresmoSettings) -> None:
-        uc = build_index_raw_use_case(settings=test_settings, web_index=True)
-        assert isinstance(uc, IndexRawTranscriptsUseCase)
-        assert isinstance(uc.llm_indexing_port, GeminiLLMAdapter)
-        assert isinstance(uc.vault_port, ObsidianVaultAdapter)
-
-    def test_build_pipeline_with_web_index(self, test_settings: CresmoSettings) -> None:
-        pipeline = build_pipeline(settings=test_settings, web_index=True)
-        assert isinstance(pipeline, CresmoPipeline)
-        indexing_port = getattr(
-            pipeline.stage_runner.critique_synthesizer, "llm_transformation_port", None
+        uc_ollama = build_index_raw_use_case(
+            settings=test_settings, llm_synthesis_providers=("ollama",)
         )
-        assert isinstance(indexing_port, MetricsLLMTransformationDecorator)
-        assert isinstance(indexing_port._inner, GeminiLLMAdapter)
+        assert isinstance(uc_ollama, IndexRawTranscriptsUseCase)
+        assert isinstance(uc_ollama.llm_synthesis_port, OllamaLlmSynthesisAdapter)
+        assert isinstance(uc_ollama.vault_port, ObsidianVaultAdapter)
+
+    def test_build_run_synthesis_use_case_applies_provider_overrides_to_preflight_and_pipeline(
+        self, tmp_path: Path
+    ) -> None:
+        settings_no_key = CresmoSettings(
+            _env_file=None,
+            storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
+        )
+        uc = build_run_synthesis_use_case(
+            settings=settings_no_key,
+            llm_synthesis_providers=("ollama",),
+            llm_judge_providers=("ollama",),
+            check_ffmpeg=False,
+        )
+        assert uc._preflight_checker.check_all().is_healthy is True
+        built_pipeline = uc._pipeline_factory()
+        assert isinstance(
+            built_pipeline.stage_runner.llm_synthesis_port, MetricsLlmSynthesisDecorator
+        )
+        assert isinstance(
+            built_pipeline.stage_runner.llm_synthesis_port._inner, OllamaLlmSynthesisAdapter
+        )
+
+        from pydantic import ValidationError
+
+        with pytest.raises(ValidationError):
+            build_run_synthesis_use_case(
+                settings=settings_no_key,
+                llm_synthesis_providers=("invalid-vendor",),
+                check_ffmpeg=False,
+            )
 
     def test_build_sync_channel_use_case_raises_runtime_error_when_ledger_port_missing(
         self, test_settings: CresmoSettings
@@ -560,23 +624,21 @@ class TestCompositionRoot:
         assert isinstance(provider, LangfusePromptProvider)
         assert isinstance(provider._fallback, JsonPromptProvider)
 
-    def test_build_gemini_synthesis_adapter(self, test_settings: CresmoSettings) -> None:
-        adapter = build_gemini_synthesis_adapter(test_settings.llm.gemini, telemetry_port=None)
-        assert isinstance(adapter, GeminiLLMAdapter)
-        assert adapter.model_name == test_settings.llm.gemini.model
-
-    def test_build_indexing_adapter_selection(self, test_settings: CresmoSettings) -> None:
-        ollama_adapter = build_indexing_adapter(test_settings.llm, web_index=False)
-        assert isinstance(ollama_adapter, OllamaLLMAdapter)
-
-        gemini_adapter = build_indexing_adapter(test_settings.llm, web_index=True)
-        assert isinstance(gemini_adapter, GeminiLLMAdapter)
-
-        mock_synthesis = MagicMock(spec=GeminiLLMAdapter)
-        reused = build_indexing_adapter(
-            test_settings.llm, synthesis_adapter=mock_synthesis, web_index=True
+    def test_build_llm_synthesis_adapter_and_critique_adapter(
+        self, test_settings: CresmoSettings
+    ) -> None:
+        gemini_adapter = build_llm_synthesis_adapter(
+            test_settings, providers=("gemini",), telemetry_port=None
         )
-        assert reused is mock_synthesis
+        assert isinstance(gemini_adapter, GeminiLlmSynthesisAdapter)
+        assert gemini_adapter.model_name == test_settings.llm_synthesis.gemini.model
+
+        ollama_adapter = build_llm_synthesis_adapter(test_settings, providers=("ollama",))
+        assert isinstance(ollama_adapter, OllamaLlmSynthesisAdapter)
+
+        critique = build_critique_adapter(llm_synthesis_port=ollama_adapter)
+        assert isinstance(critique, LlmCritiqueAdapter)
+        assert critique.llm_synthesis_port is ollama_adapter
 
     def test_clean_langfuse_env_removes_all_targeted_keys(self) -> None:
         os.environ["LANGFUSE_PUBLIC_KEY"] = "pk-test"
@@ -783,12 +845,12 @@ class TestCompositionRoot:
             runner = pipeline.stage_runner
             assert runner.telemetry_port is not None
             assert runner.metrics_port is not None
-            assert runner.llm_judge is not None
-            assert runner.judge_blocking == test_settings.judge.blocking
-            assert runner.judge_max_attempts == test_settings.judge.max_attempts
+            assert runner.llm_judge_port is not None
+            assert runner.judge_blocking == test_settings.llm_judge.blocking
+            assert runner.judge_max_attempts == test_settings.llm_judge.max_attempts
             assert runner.prompt_provider is not None
-            assert isinstance(runner.llm_transformation_port, MetricsLLMTransformationDecorator)
-            assert isinstance(runner.llm_transformation_port._inner, GeminiLLMAdapter)
+            assert isinstance(runner.llm_synthesis_port, MetricsLlmSynthesisDecorator)
+            assert isinstance(runner.llm_synthesis_port._inner, GeminiLlmSynthesisAdapter)
             assert runner.stage_factory is not None
             assert runner.critique_synthesizer is not None
             assert runner.ledger_port is pipeline.ledger_port
@@ -803,8 +865,8 @@ class TestCompositionRoot:
         mock_prompt_prov = MagicMock()
         mock_pool = MagicMock()
         mock_synth_adapter = MagicMock()
-        mock_index_adapter = MagicMock()
         mock_judge_adapter = MagicMock()
+        mock_critique_adapter = MagicMock()
 
         with (
             patch(
@@ -832,20 +894,20 @@ class TestCompositionRoot:
                 return_value=mock_pool,
             ) as mock_pool_builder,
             patch(
-                "cresmo.bootstrap.composition.build_gemini_synthesis_adapter",
+                "cresmo.bootstrap.composition.build_llm_synthesis_adapter",
                 return_value=mock_synth_adapter,
-            ) as mock_gemini,
-            patch(
-                "cresmo.bootstrap.composition.build_indexing_adapter",
-                return_value=mock_index_adapter,
-            ) as mock_idx,
+            ) as mock_synth,
             patch(
                 "cresmo.bootstrap.composition.build_llm_judge_adapter",
                 return_value=mock_judge_adapter,
             ) as mock_judge,
+            patch(
+                "cresmo.bootstrap.composition.build_critique_adapter",
+                return_value=mock_critique_adapter,
+            ) as mock_critique,
             patch("cresmo.infrastructure.config.CresmoSettings.ensure_directories"),
         ):
-            pipeline = build_pipeline(settings=test_settings, web_index=False)
+            pipeline = build_pipeline(settings=test_settings)
             mock_anon.assert_called_once_with(test_settings.observability)
             mock_lf.assert_called_once_with(
                 test_settings.observability, anonymizer=mock_anon_adapter
@@ -855,34 +917,29 @@ class TestCompositionRoot:
             )
             mock_ingest.assert_called_once_with(test_settings, metrics_port=ANY)
             mock_prompt.assert_called_once_with(test_settings, langfuse_client=mock_lf_client)
-            mock_pool_builder.assert_called_once_with(test_settings.llm.gemini)
-            mock_gemini.assert_called_once_with(
-                test_settings.llm.gemini,
-                telemetry_port=mock_tel_adapter,
-                credential_pool=mock_pool,
-                metrics_port=ANY,
-            )
-            mock_idx.assert_called_once_with(
-                test_settings.llm,
-                synthesis_adapter=mock_synth_adapter,
-                web_index=False,
+            mock_pool_builder.assert_called_once_with(test_settings.llm_providers.gemini)
+            mock_synth.assert_called_once_with(
+                test_settings,
+                providers=("gemini",),
                 telemetry_port=mock_tel_adapter,
                 credential_pool=mock_pool,
                 metrics_port=ANY,
             )
             mock_judge.assert_called_once_with(
                 test_settings,
+                providers=("gemini", "ollama"),
                 telemetry_port=mock_tel_adapter,
                 prompt_provider=mock_prompt_prov,
+                metrics_port=ANY,
                 credential_pool=mock_pool,
             )
-            assert pipeline.media_ingestion_port is mock_ingest_adapter
-            assert (
-                getattr(
-                    pipeline.stage_runner.critique_synthesizer, "llm_transformation_port", None
-                )
-                is mock_index_adapter
+            mock_critique.assert_called_once_with(
+                llm_synthesis_port=mock_synth_adapter,
+                prompt_provider=mock_prompt_prov,
             )
+            assert pipeline.media_ingestion_port is mock_ingest_adapter
+            assert pipeline.stage_runner.llm_synthesis_port is mock_synth_adapter
+            assert pipeline.stage_runner.critique_synthesizer is mock_critique_adapter
 
     def test_build_sync_channel_use_case_wires_preflight_checker_with_settings(
         self, test_settings: CresmoSettings
@@ -892,14 +949,12 @@ class TestCompositionRoot:
             build_sync_channel_use_case(settings=test_settings, check_ffmpeg=True)
             mock_pfc.assert_called_once_with(test_settings, check_ffmpeg=True)
 
-    def test_gemini_timeout_seconds_wired_into_synthesis_and_indexing_adapters(
-        self, tmp_path: Path
-    ) -> None:
-        """Verify llm.gemini.timeout_seconds propagates to synthesis and web_index adapters."""
+    def test_gemini_timeout_seconds_wired_into_synthesis_adapters(self, tmp_path: Path) -> None:
+        """Verify llm_providers.gemini.timeout_seconds propagates to synthesis adapters."""
         settings = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(
-                gemini=GeminiSettings(
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(
                     api_keys=(SecretStr("TEST_FAKE_KEY_FOR_TIMEOUT"),),
                     timeout_seconds=180.0,
                 ),
@@ -907,17 +962,11 @@ class TestCompositionRoot:
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
         )
 
-        synthesis_adapter = build_gemini_synthesis_adapter(settings.llm.gemini, telemetry_port=None)
-        assert isinstance(synthesis_adapter, GeminiLLMAdapter)
+        synthesis_adapter = build_llm_synthesis_adapter(settings, telemetry_port=None)
+        assert isinstance(synthesis_adapter, GeminiLlmSynthesisAdapter)
         assert synthesis_adapter.timeout_seconds == 180.0
         assert synthesis_adapter._pool is not None
         assert synthesis_adapter._pool.timeout == 180.0
-
-        indexing_adapter = build_indexing_adapter(settings.llm, web_index=True)
-        assert isinstance(indexing_adapter, GeminiLLMAdapter)
-        assert indexing_adapter.timeout_seconds == 180.0
-        assert indexing_adapter._pool is not None
-        assert indexing_adapter._pool.timeout == 180.0
 
     def test_build_pipeline_shares_single_gemini_credential_pool_across_synthesis_and_judge(
         self, tmp_path: Path
@@ -925,31 +974,33 @@ class TestCompositionRoot:
         """Verify build_pipeline injects identical GeminiCredentialPool into synthesis and judge."""
         settings = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(
-                gemini=GeminiSettings(
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(
                     api_keys=(SecretStr("KEY_PRIMARY_POOL"), SecretStr("KEY_SECONDARY_POOL")),
                 ),
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
-            judge=JudgeSettings(provider="gemini"),
+            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
             observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
         )
 
-        pipeline = build_pipeline(settings=settings, web_index=True)
+        pipeline = build_pipeline(settings=settings)
 
-        synthesis_wrapper = pipeline.stage_runner.llm_transformation_port
-        assert isinstance(synthesis_wrapper, MetricsLLMTransformationDecorator)
+        synthesis_wrapper = pipeline.stage_runner.llm_synthesis_port
+        assert isinstance(synthesis_wrapper, MetricsLlmSynthesisDecorator)
         synthesis_adapter = synthesis_wrapper._inner
-        assert isinstance(synthesis_adapter, GeminiLLMAdapter)
+        assert isinstance(synthesis_adapter, GeminiLlmSynthesisAdapter)
 
-        judge_adapter = pipeline.stage_runner.llm_judge
-        assert isinstance(judge_adapter, TelemetryJudgeDecorator)
+        judge_adapter = pipeline.stage_runner.llm_judge_port
+        assert isinstance(judge_adapter, TelemetryLlmJudgeDecorator)
         preflight = judge_adapter._inner_judge
-        assert isinstance(preflight, MechanicalPreflightJudgeDecorator)
+        assert isinstance(preflight, MechanicalPreflightLlmJudgeDecorator)
         composite = preflight._inner_judge
-        assert isinstance(composite, ResilientCompositeJudgeAdapter)
-        primary_judge = composite._primary
-        assert isinstance(primary_judge, GeminiJudgeAdapter)
+        assert isinstance(composite, FallbackLlmJudgeAdapter)
+        primary_metric = composite.providers[0]
+        assert isinstance(primary_metric, MetricsLlmJudgeDecorator)
+        primary_judge = primary_metric._inner
+        assert isinstance(primary_judge, GeminiLlmJudgeAdapter)
 
         assert synthesis_adapter._pool is primary_judge._pool
 

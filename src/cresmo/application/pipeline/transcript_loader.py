@@ -54,7 +54,11 @@ def _derive_content_id(stem: str, raw_body: str) -> ContentId:
     if min_derivable <= len(clean_stem) <= MAX_CONTENT_ID_LENGTH:
         content_id_str = clean_stem
     else:
-        prefix = clean_stem[:CONTENT_ID_STEM_PREFIX_MAX_LEN] if clean_stem else DEFAULT_TEXT_FALLBACK_LABEL
+        prefix = (
+            clean_stem[:CONTENT_ID_STEM_PREFIX_MAX_LEN]
+            if clean_stem
+            else DEFAULT_TEXT_FALLBACK_LABEL
+        )
         suffix = hashlib.sha256(raw_body.encode(DEFAULT_ENCODING)).hexdigest()[
             :CONTENT_ID_HASH_SUFFIX_LEN
         ]

@@ -16,7 +16,7 @@ from cresmo.application.pipeline.models import PipelineDependencies
 from cresmo.application.pipeline.stage_descriptor import StageConfig
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     MetricName,
     NoOpMetricsPort,
     NoOpPromptProviderPort,
@@ -43,7 +43,7 @@ from tests.doubles.telemetry_fake import InMemoryTelemetryPort
 
 def _make_runner(**kwargs: object) -> PipelineStageRunner:
     kwargs.setdefault("prompt_provider", NoOpPromptProviderPort())
-    kwargs.setdefault("llm_transformation_port", MagicMock(spec=LLMTransformationPort))
+    kwargs.setdefault("llm_synthesis_port", MagicMock(spec=LlmSynthesisPort))
     return PipelineStageRunner(PipelineDependencies(**kwargs))  # type: ignore[arg-type]
 
 
@@ -78,18 +78,20 @@ class TestPipelineStageRunnerEvaluatedStage:
         from cresmo.domain.entities import StageTranscript, UserIdentity
         from cresmo.domain.value_objects import CandidateText, PromptKey
         from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
-        from tests.doubles.mock_adapters import MockLLMAdapter
+        from tests.doubles.mock_adapters import MockLlmSynthesisAdapter
 
         telemetry = NoOpTelemetryPort()
         metrics = NoOpMetricsPort()
         prompt_provider = JsonPromptProvider()
-        llm_port = MockLLMAdapter(responses=["# Synthesized Title\n\nClean body text."])
+        llm_synthesis_port = MockLlmSynthesisAdapter(
+            responses=["# Synthesized Title\n\nClean body text."]
+        )
 
         runner = _make_runner(
             telemetry_port=telemetry,
             metrics_port=metrics,
             prompt_provider=prompt_provider,
-            llm_transformation_port=llm_port,
+            llm_synthesis_port=llm_synthesis_port,
         )
 
         channel = Channel(name="CtxChannel")
@@ -127,7 +129,7 @@ class TestPipelineStageRunnerEvaluatedStage:
             telemetry_port=telemetry,
             metrics_port=metrics,
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=MagicMock(spec=LLMTransformationPort),
+            llm_synthesis_port=MagicMock(spec=LlmSynthesisPort),
             judge_blocking=False,
             judge_max_attempts=2,
         )
@@ -172,7 +174,7 @@ class TestPipelineStageRunnerEvaluatedStage:
                 candidate=candidate,
                 context=context,
                 attempt=1,
-                llm_judge=mock_judge,
+                llm_judge_port=mock_judge,
                 telemetry_port=telemetry,
                 metrics_port=NoOpMetricsPort(),
             )
@@ -217,7 +219,7 @@ class TestPipelineStageRunnerEvaluatedStage:
             candidate=candidate,
             context=context,
             attempt=1,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=telemetry,
             metrics_port=NoOpMetricsPort(),
         )
@@ -238,7 +240,7 @@ class TestStageRunnerHelperAndInit:
         mock_t = MagicMock(spec=TelemetryPort)
         mock_m = MagicMock(spec=NoOpMetricsPort)
         mock_pp = NoOpPromptProviderPort()
-        mock_llm = MagicMock(spec=LLMTransformationPort)
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
 
         with pytest.raises(
             ValueError, match=r"^Both telemetry_port and metrics_port must be provided\.$"
@@ -248,7 +250,7 @@ class TestStageRunnerHelperAndInit:
                     telemetry_port=None,  # type: ignore[arg-type]
                     metrics_port=mock_m,
                     prompt_provider=mock_pp,
-                    llm_transformation_port=mock_llm,
+                    llm_synthesis_port=mock_llm,
                 )
             )
 
@@ -260,7 +262,7 @@ class TestStageRunnerHelperAndInit:
                     telemetry_port=mock_t,
                     metrics_port=None,  # type: ignore[arg-type]
                     prompt_provider=mock_pp,
-                    llm_transformation_port=mock_llm,
+                    llm_synthesis_port=mock_llm,
                 )
             )
 
@@ -270,17 +272,17 @@ class TestStageRunnerHelperAndInit:
                     telemetry_port=mock_t,
                     metrics_port=mock_m,
                     prompt_provider=None,
-                    llm_transformation_port=mock_llm,
+                    llm_synthesis_port=mock_llm,
                 )
             )
 
-        with pytest.raises(ValueError, match=r"^llm_transformation_port must be provided\.$"):
+        with pytest.raises(ValueError, match=r"^llm_synthesis_port must be provided\.$"):
             PipelineStageRunner(
                 PipelineDependencies(
                     telemetry_port=mock_t,
                     metrics_port=mock_m,
                     prompt_provider=mock_pp,
-                    llm_transformation_port=None,
+                    llm_synthesis_port=None,
                 )
             )
 
@@ -292,7 +294,7 @@ class TestStageRunnerHelperAndInit:
         assert runner.judge_blocking is False
         assert runner.judge_max_attempts == 2
         assert isinstance(runner.prompt_provider, NoOpPromptProviderPort)
-        assert runner.llm_transformation_port is not None
+        assert runner.llm_synthesis_port is not None
         assert runner.stage_factory is None
         assert runner.critique_synthesizer is None
         assert runner.ledger_port is None
@@ -312,7 +314,7 @@ class TestStageRunnerHelperAndInit:
         runner = _make_runner(
             telemetry_port=mock_t,
             metrics_port=mock_m,
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             critique_synthesizer=mock_synth,
         )
         runner.warmup()
@@ -323,7 +325,7 @@ class TestStageRunnerHelperAndInit:
         runner_no_synth = _make_runner(
             telemetry_port=mock_t,
             metrics_port=mock_m,
-            llm_transformation_port=mock_llm_only,
+            llm_synthesis_port=mock_llm_only,
         )
         runner_no_synth.warmup()
         mock_llm_only.warmup.assert_called_once_with()
@@ -511,17 +513,17 @@ class TestStageRunnerExecuteStageRetriesAndQuarantine:
         mock_judge.evaluate.side_effect = [eval_fail, eval_pass]
 
         mock_llm = MagicMock()
-        mock_llm.transform.side_effect = ["Draft 1 prose text", "Final polished prose text"]
+        mock_llm.synthesize.side_effect = ["Draft 1 prose text", "Final polished prose text"]
         mock_pp = MagicMock()
 
         runner = _make_runner(
             telemetry_port=telemetry,
             metrics_port=mock_m,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             judge_max_attempts=2,
             judge_blocking=False,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
         )
 
         stage_cfg = StageConfig[StageTranscript, CandidateText](
@@ -598,16 +600,16 @@ class TestStageRunnerExecuteStageRetriesAndQuarantine:
         mock_judge.evaluate.return_value = eval_fail
 
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Unblocked imperfect text"
+        mock_llm.synthesize.return_value = "Unblocked imperfect text"
 
         runner = _make_runner(
             telemetry_port=telemetry,
             metrics_port=mock_m,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             judge_max_attempts=1,
             judge_blocking=False,
             prompt_provider=MagicMock(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
         )
 
         stage_cfg = StageConfig[StageTranscript, CandidateText](
@@ -670,17 +672,17 @@ class TestStageRunnerExecuteStageRetriesAndQuarantine:
         mock_judge.evaluate.return_value = eval_fail
 
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Substandard prose"
+        mock_llm.synthesize.return_value = "Substandard prose"
 
         runner = _make_runner(
             telemetry_port=mock_t,
             metrics_port=mock_m,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             judge_max_attempts=1,
             judge_blocking=True,
             ledger_port=mock_ledger,
             prompt_provider=MagicMock(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
         )
 
         stage_cfg = StageConfig[StageTranscript, CandidateText](
@@ -738,7 +740,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
 
         telemetry = NoOpTelemetryPort()
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Generated text output"
+        mock_llm.synthesize.return_value = "Generated text output"
 
         mock_stage_cfg = MagicMock()
         mock_stage_cfg.stage_name = "fluid_prose"
@@ -756,7 +758,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
             source="raw source",
             context=ctx,
             prompt_provider=MagicMock(),
-            llm_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             attempt=1,
             active_trace_id=resolve_active_trace_id(ctx, telemetry_port=telemetry),
             critique="Improve flow",
@@ -769,7 +771,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
             context=ctx,
             critique="Improve flow",
         )
-        mock_llm.transform.assert_called_once_with(
+        mock_llm.synthesize.assert_called_once_with(
             prompt="Formatted prompt",
             trace_id="cresmo_UC_tech_c1234567",
             session_id="sess:123",
@@ -789,7 +791,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
         from cresmo.application.pipeline.stage_execution import generate_stage_candidate
 
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Text"
+        mock_llm.synthesize.return_value = "Text"
         mock_stage_cfg = MagicMock()
         mock_stage_cfg.stage_name = "fluid_prose"
         mock_stage_cfg.max_passes = 1
@@ -808,7 +810,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
             source=mock_src,
             context=ctx,
             prompt_provider=mock_pp,
-            llm_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             attempt=2,
             active_trace_id="cresmo_NoIdChan_c7654321",
             critique=None,
@@ -843,7 +845,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
                 cand,
                 context=ctx,
                 attempt=1,
-                llm_judge=None,
+                llm_judge_port=None,
                 telemetry_port=mock_t,
                 metrics_port=mock_m,
             )
@@ -858,7 +860,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
                 cand,
                 context=ctx,
                 attempt=1,
-                llm_judge=MagicMock(),
+                llm_judge_port=MagicMock(),
                 telemetry_port=mock_t,
                 metrics_port=mock_m,
             )
@@ -918,7 +920,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
             cand,
             context=ctx,
             attempt=1,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=telemetry,
             metrics_port=mock_m,
         )
@@ -994,7 +996,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
             cand,
             context=ctx,
             attempt=2,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=telemetry,
             metrics_port=mock_m,
         )
@@ -1039,7 +1041,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
             cand,
             context=ctx,
             attempt=1,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=telemetry,
             metrics_port=mock_m,
         )
@@ -1057,7 +1059,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
             cand,
             context=ctx,
             attempt=1,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=telemetry,
             metrics_port=mock_m,
         )
@@ -1071,7 +1073,7 @@ class TestStageRunnerCandidateGenerationAndEvaluation:
                 cand,
                 context=ctx,
                 attempt=2,
-                llm_judge=mock_judge,
+                llm_judge_port=mock_judge,
                 telemetry_port=NoOpTelemetryPort(),
                 metrics_port=mock_m,
             )
@@ -1088,13 +1090,13 @@ class TestStageRunnerStageExecutionAndFallback:
         mock_m = MagicMock()
         mock_pp = MagicMock()
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Prose text"
+        mock_llm.synthesize.return_value = "Prose text"
 
         runner = _make_runner(
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
         )
 
         ctx = PipelineExecutionContext(
@@ -1188,12 +1190,12 @@ class TestStageRunnerStageExecutionAndFallback:
         mock_m = MagicMock()
         mock_pp = MagicMock()
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Candidate output text"
+        mock_llm.synthesize.return_value = "Candidate output text"
         runner = _make_runner(
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
         )
 
         ctx = PipelineExecutionContext(
@@ -1218,7 +1220,7 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             judge_max_attempts=1,
         )
         cfg_max3 = StageConfig[MagicMock, CandidateText](
@@ -1242,8 +1244,8 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
-            llm_judge=mock_judge,
+            llm_synthesis_port=mock_llm,
+            llm_judge_port=mock_judge,
             judge_blocking=False,
             judge_max_attempts=1,
         )
@@ -1276,8 +1278,8 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
-            llm_judge=mock_judge,
+            llm_synthesis_port=mock_llm,
+            llm_judge_port=mock_judge,
             judge_blocking=False,
             judge_max_attempts=4,
         )
@@ -1316,8 +1318,8 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
-            llm_judge=mock_judge,
+            llm_synthesis_port=mock_llm,
+            llm_judge_port=mock_judge,
             judge_blocking=True,
             judge_max_attempts=1,
             ledger_port=MagicMock(),
@@ -1369,8 +1371,8 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
-            llm_judge=mock_judge,
+            llm_synthesis_port=mock_llm,
+            llm_judge_port=mock_judge,
             judge_blocking=False,
             judge_max_attempts=1,
             ledger_port=MagicMock(),
@@ -1485,13 +1487,13 @@ class TestStageRunnerStageExecutionAndFallback:
         mock_factory.build_stage.return_value = cfg
 
         mock_trans = MagicMock()
-        mock_trans.transform.return_value = "## Test\n\nContent\n\n### Extra Info\n1. Info"
+        mock_trans.synthesize.return_value = "## Test\n\nContent\n\n### Extra Info\n1. Info"
 
         runner = _make_runner(
             telemetry_port=telemetry,
             metrics_port=mock_m,
             stage_factory=mock_factory,
-            llm_transformation_port=mock_trans,
+            llm_synthesis_port=mock_trans,
             prompt_provider=MagicMock(),
         )
         ctx = PipelineExecutionContext(
@@ -1584,14 +1586,12 @@ class TestStageRunnerStageExecutionAndFallback:
         ctx = PipelineExecutionContext(
             user_identity=UserIdentity.worker(),
             channel=Channel(name="EdgeChan", id=ChannelId("UC_edge")),
-            content=Content(
-                id=ContentId("vid_edge_01"), title="Edge Title", session_id="edge:1"
-            ),
+            content=Content(id=ContentId("vid_edge_01"), title="Edge Title", session_id="edge:1"),
         )
         telemetry = InMemoryTelemetryPort()
         mock_m = MagicMock()
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Singleword"
+        mock_llm.synthesize.return_value = "Singleword"
         mock_pp = MagicMock()
         mock_judge = MagicMock()
         eval_pass = JudgeEvaluation(
@@ -1624,8 +1624,8 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
-            llm_judge=mock_judge,
+            llm_synthesis_port=mock_llm,
+            llm_judge_port=mock_judge,
             judge_max_attempts=1,
         )
 
@@ -1670,7 +1670,7 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             judge_max_attempts=0,
         )
         cfg_zero = StageConfig[StageTranscript, CandidateText](
@@ -1715,8 +1715,8 @@ class TestStageRunnerStageExecutionAndFallback:
             telemetry_port=telemetry,
             metrics_port=mock_m,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
-            llm_judge=mock_judge,
+            llm_synthesis_port=mock_llm,
+            llm_judge_port=mock_judge,
             judge_blocking=True,
             judge_max_attempts=1,
             critique_synthesizer=mock_synth_empty,
@@ -1724,9 +1724,7 @@ class TestStageRunnerStageExecutionAndFallback:
         cfg_bare_q = StageConfig[BareSourceNoProv, CandidateText](
             stage_name="fluid_prose",
             transform_prompt_key=PromptKey.FLUID_PROSE,
-            eval_spec=StageEvaluationSpec(
-                candidate_extractor=lambda c: c.text, max_attempts=1
-            ),
+            eval_spec=StageEvaluationSpec(candidate_extractor=lambda c: c.text, max_attempts=1),
             max_attempts=1,
         )
         with patch(
@@ -1735,12 +1733,15 @@ class TestStageRunnerStageExecutionAndFallback:
             runner_block_bare.execute_stage(cfg_bare_q, BareSourceNoProv(), context=ctx)
             mock_synth_empty.synthesize.assert_called_once_with(eval_with_suggestion, "fluid_prose")
             assert mock_record_q.call_args.kwargs["provenance"] is None
-            assert mock_record_q.call_args.kwargs["critique"] == eval_with_suggestion.extract_critique()
+            assert (
+                mock_record_q.call_args.kwargs["critique"]
+                == eval_with_suggestion.extract_critique()
+            )
 
         # 7. generate_stage_candidate forwards telemetry_port to emit saturation spans
         sat_telemetry = InMemoryTelemetryPort()
         mock_llm_sat = MagicMock()
-        mock_llm_sat.transform.side_effect = ["Pass 1 text.", "Pass 1 text."]
+        mock_llm_sat.synthesize.side_effect = ["Pass 1 text.", "Pass 1 text."]
         cfg_multi = StageConfig[StageTranscript, CandidateText](
             stage_name="gap_filler",
             transform_prompt_key=PromptKey.GAP_FILLER,
@@ -1752,7 +1753,7 @@ class TestStageRunnerStageExecutionAndFallback:
             source_transcript,
             context=ctx,
             prompt_provider=mock_pp,
-            llm_port=mock_llm_sat,
+            llm_synthesis_port=mock_llm_sat,
             attempt=1,
             active_trace_id="trace_sat_7",
             telemetry_port=sat_telemetry,
@@ -1792,7 +1793,7 @@ class TestStageRunnerStageExecutionAndFallback:
             CandidateText(text="cand", stage_name="fluid_prose"),
             context=ctx,
             attempt=1,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=YieldingTelemetryPort(isolated_eval_span),
             metrics_port=mock_m,
         )
@@ -1807,7 +1808,7 @@ class TestStageRunnerStageExecutionAndFallback:
             CandidateText(text="cand", stage_name="fluid_prose"),
             context=ctx,
             attempt=1,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=mock_m,
         )
@@ -1823,7 +1824,9 @@ class TestStageRunnerStageExecutionAndFallback:
             channel=Channel(name="MetCh", id=ChannelId("UC_met")),
             content=Content(id=ContentId("vid_met_1"), title="T", session_id="met:1"),
         )
-        with measure_stage_execution(telemetry, mock_m, stage_name="fluid_prose", context=ctx_with_id):
+        with measure_stage_execution(
+            telemetry, mock_m, stage_name="fluid_prose", context=ctx_with_id
+        ):
             pass
 
         mock_m.increment_counter.assert_not_called()
@@ -1866,9 +1869,7 @@ class TestStageRunnerStageExecutionAndFallback:
         ctx = PipelineExecutionContext(
             user_identity=UserIdentity.worker(),
             channel=Channel(name="EdgeChan", id=ChannelId("UC_edge")),
-            content=Content(
-                id=ContentId("vid_edge_02"), title="Edge Title", session_id="edge:2"
-            ),
+            content=Content(id=ContentId("vid_edge_02"), title="Edge Title", session_id="edge:2"),
         )
 
         # 1. True zero effective_max_attempts (max_attempts=0, eval_spec=None, judge_max_attempts=0)
@@ -1891,8 +1892,8 @@ class TestStageRunnerStageExecutionAndFallback:
 
         # 2. execute_stage forwards active_trace_id, telemetry_port for saturation spans, and 1-word ratio
         sat_telemetry = InMemoryTelemetryPort(trace_id="f" * 32)
-        mock_llm = MagicMock(spec=LLMTransformationPort)
-        mock_llm.transform.side_effect = ["One two", "One two"]
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
+        mock_llm.synthesize.side_effect = ["One two", "One two"]
         mock_judge = MagicMock()
         mock_judge.evaluate.return_value = JudgeEvaluation(
             target_stage="gap_filler",
@@ -1904,8 +1905,8 @@ class TestStageRunnerStageExecutionAndFallback:
         runner_sat = _make_runner(
             telemetry_port=sat_telemetry,
             metrics_port=NoOpMetricsPort(),
-            llm_transformation_port=mock_llm,
-            llm_judge=mock_judge,
+            llm_synthesis_port=mock_llm,
+            llm_judge_port=mock_judge,
             judge_max_attempts=1,
         )
         cfg_sat = StageConfig[str, CandidateText](
@@ -1923,7 +1924,7 @@ class TestStageRunnerStageExecutionAndFallback:
         )
         runner_sat.execute_stage(cfg_sat, "Singleword", context=ctx)
 
-        assert mock_llm.transform.call_args_list[0].kwargs["trace_id"] == f"{'f' * 32}_pass_1"
+        assert mock_llm.synthesize.call_args_list[0].kwargs["trace_id"] == f"{'f' * 32}_pass_1"
         assert "cresmo.gap_filler.saturation.pass_1" in [s.name for s in sat_telemetry.spans]
         assert mock_judge.evaluate.call_args[0][0].judge_prompt_key == PromptKey.JUDGE_GAP_FILLER
         stage_span = next(s for s in sat_telemetry.spans if s.name == "cresmo.gap_filler")

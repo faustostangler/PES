@@ -106,20 +106,142 @@ def build_sdt_metric_diagnostics(matrix: ConfusionMatrix) -> list[MetricInfo]:
     )
 
     specs: list[tuple[str, str, str, str]] = [
-        ("a)", "Accuracy", f"{matrix.accuracy * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.accuracy, [(_ACCURACY_ACCEPTABLE_MIN, "Acceptable (>=80%)")], "Below baseline (<80%)")),
-        ("b)", "Precision / PPV", f"{matrix.precision * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.precision, [(_PRECISION_PURE_MIN, "Pure (>=80%)")], "Leaky (<80%)")),
-        ("c)", "Recall / Sensitivity", f"{matrix.recall * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.recall, [(_RECALL_HEALTHY_MIN, "Healthy (>=85%)")], "Pedantic (<85%)")),
-        ("d)", "Specificity (TNR)", f"{matrix.specificity * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.specificity, [(_SPECIFICITY_EFFECTIVE_MIN, "Effective (>=70%)")], "Weak (<70%)")),
-        ("e)", "NPV", f"{matrix.npv * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.npv, [(_NPV_RELIABLE_MIN, "Reliable (>=75%)")], "Noisy (<75%)")),
-        ("f)", "Alpha Rate (FPR)", f"{matrix.alpha_fpr * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.alpha_fpr, [(_FPR_LOW_LEAK_MAX, "Low leak (<=20%)")], "High leak (>20%)", upper_bound=True)),
-        ("g)", "Beta Rate (FNR)", f"{matrix.beta_fnr * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.beta_fnr, [(_FNR_LOW_CHURN_MAX, "Low churn (<=15%)")], "High churn (>15%)", upper_bound=True)),
-        ("h)", "F0.5-Score", f"{matrix.f05 * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.f05, [(_F05_STRONG_MIN, "Strong (>=80%)")], "Weak (<80%)")),
-        ("i)", "F1-Score", f"{matrix.f1 * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.f1, [(_F1_BALANCED_MIN, "Balanced (>=80%)")], "Unbalanced (<80%)")),
-        ("j)", "F2-Score", f"{matrix.f2 * _PERCENT_MULTIPLIER:.1f}%", _band_diagnosis(matrix.f2, [(_F2_PRESERVING_MIN, "Preserving (>=85%)")], "Restrictive (<85%)")),
-        ("k)", "LR+", lr_plus_str, _band_diagnosis(lr_plus_val, [(_LR_PLUS_STRONG_MIN, "Strong (>=10)"), (_LR_PLUS_MODERATE_MIN, "Moderate (2-10)")], "Weak (<2)")),
-        ("l)", "LR-", lr_minus_str, _band_diagnosis(lr_minus_val, [(_LR_MINUS_DEFINITIVE_MAX, "Definitive (<=0.1)"), (_LR_MINUS_MODERATE_MAX, "Moderate (0.1-0.5)")], "Inconclusive (>0.5)", upper_bound=True)),
-        ("m)", "Matthews Correlation (MCC)", f"{mcc_val:+.3f}", "Poor (<=0.20)" if mcc_val <= _MCC_POOR_MAX else _band_diagnosis(mcc_val, [(_MCC_STRONG_MIN, "Strong (>=0.60)")], "Moderate (>0.20)")),
-        ("n)", "D-prime (d')", f"{dp_val:.2f}", _band_diagnosis(dp_val, [(_DPRIME_EXCELLENT_MIN, "Excellent (>=2.0)"), (_DPRIME_MODERATE_MIN, "Moderate (>=1.0)")], "Poor (<1.0)")),
+        (
+            "a)",
+            "Accuracy",
+            f"{matrix.accuracy * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.accuracy,
+                [(_ACCURACY_ACCEPTABLE_MIN, "Acceptable (>=80%)")],
+                "Below baseline (<80%)",
+            ),
+        ),
+        (
+            "b)",
+            "Precision / PPV",
+            f"{matrix.precision * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.precision, [(_PRECISION_PURE_MIN, "Pure (>=80%)")], "Leaky (<80%)"
+            ),
+        ),
+        (
+            "c)",
+            "Recall / Sensitivity",
+            f"{matrix.recall * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.recall, [(_RECALL_HEALTHY_MIN, "Healthy (>=85%)")], "Pedantic (<85%)"
+            ),
+        ),
+        (
+            "d)",
+            "Specificity (TNR)",
+            f"{matrix.specificity * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.specificity,
+                [(_SPECIFICITY_EFFECTIVE_MIN, "Effective (>=70%)")],
+                "Weak (<70%)",
+            ),
+        ),
+        (
+            "e)",
+            "NPV",
+            f"{matrix.npv * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(matrix.npv, [(_NPV_RELIABLE_MIN, "Reliable (>=75%)")], "Noisy (<75%)"),
+        ),
+        (
+            "f)",
+            "Alpha Rate (FPR)",
+            f"{matrix.alpha_fpr * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.alpha_fpr,
+                [(_FPR_LOW_LEAK_MAX, "Low leak (<=20%)")],
+                "High leak (>20%)",
+                upper_bound=True,
+            ),
+        ),
+        (
+            "g)",
+            "Beta Rate (FNR)",
+            f"{matrix.beta_fnr * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.beta_fnr,
+                [(_FNR_LOW_CHURN_MAX, "Low churn (<=15%)")],
+                "High churn (>15%)",
+                upper_bound=True,
+            ),
+        ),
+        (
+            "h)",
+            "F0.5-Score",
+            f"{matrix.f05 * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(matrix.f05, [(_F05_STRONG_MIN, "Strong (>=80%)")], "Weak (<80%)"),
+        ),
+        (
+            "i)",
+            "F1-Score",
+            f"{matrix.f1 * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.f1, [(_F1_BALANCED_MIN, "Balanced (>=80%)")], "Unbalanced (<80%)"
+            ),
+        ),
+        (
+            "j)",
+            "F2-Score",
+            f"{matrix.f2 * _PERCENT_MULTIPLIER:.1f}%",
+            _band_diagnosis(
+                matrix.f2, [(_F2_PRESERVING_MIN, "Preserving (>=85%)")], "Restrictive (<85%)"
+            ),
+        ),
+        (
+            "k)",
+            "LR+",
+            lr_plus_str,
+            _band_diagnosis(
+                lr_plus_val,
+                [
+                    (_LR_PLUS_STRONG_MIN, "Strong (>=10)"),
+                    (_LR_PLUS_MODERATE_MIN, "Moderate (2-10)"),
+                ],
+                "Weak (<2)",
+            ),
+        ),
+        (
+            "l)",
+            "LR-",
+            lr_minus_str,
+            _band_diagnosis(
+                lr_minus_val,
+                [
+                    (_LR_MINUS_DEFINITIVE_MAX, "Definitive (<=0.1)"),
+                    (_LR_MINUS_MODERATE_MAX, "Moderate (0.1-0.5)"),
+                ],
+                "Inconclusive (>0.5)",
+                upper_bound=True,
+            ),
+        ),
+        (
+            "m)",
+            "Matthews Correlation (MCC)",
+            f"{mcc_val:+.3f}",
+            "Poor (<=0.20)"
+            if mcc_val <= _MCC_POOR_MAX
+            else _band_diagnosis(
+                mcc_val, [(_MCC_STRONG_MIN, "Strong (>=0.60)")], "Moderate (>0.20)"
+            ),
+        ),
+        (
+            "n)",
+            "D-prime (d')",
+            f"{dp_val:.2f}",
+            _band_diagnosis(
+                dp_val,
+                [
+                    (_DPRIME_EXCELLENT_MIN, "Excellent (>=2.0)"),
+                    (_DPRIME_MODERATE_MIN, "Moderate (>=1.0)"),
+                ],
+                "Poor (<1.0)",
+            ),
+        ),
         ("o)", "Criterion c (Bias)", f"{c_val:+.2f}", c_diag),
     ]
     return [MetricInfo(code=c, name=n, formatted_value=v, diagnosis=d) for c, n, v, d in specs]

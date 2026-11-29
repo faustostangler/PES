@@ -325,9 +325,7 @@ class TestLakeScannerService:
 
         taxonomy = MagicMock()
         taxonomy.classify.side_effect = lambda target: (
-            ("science", "perennial")
-            if "kept_chan" in str(target)
-            else ("news", "volatile")
+            ("science", "perennial") if "kept_chan" in str(target) else ("news", "volatile")
         )
 
         acc1 = _BatchSourceAccumulator()
@@ -378,9 +376,7 @@ class TestLakeScannerService:
         }
         taxonomy = MagicMock()
         taxonomy.classify.side_effect = lambda target: (
-            ("science", "perennial")
-            if "kept_chan" in str(target)
-            else ("news", "volatile")
+            ("science", "perennial") if "kept_chan" in str(target) else ("news", "volatile")
         )
 
         # 1. Cross-host video_id + category + taxonomy filter + seen video dedup

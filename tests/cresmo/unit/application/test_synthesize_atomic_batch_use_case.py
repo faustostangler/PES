@@ -34,7 +34,7 @@ from cresmo.domain.value_objects import (
     NoteType,
     PromptKey,
 )
-from tests.doubles.mock_adapters import InMemoryVaultAdapter, MockLLMAdapter
+from tests.doubles.mock_adapters import InMemoryVaultAdapter, MockLlmSynthesisAdapter
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ class TestSynthesizeAtomicBatchUseCase:
 
     def test_init_validation_and_batch_size_clamping(self) -> None:
         """Verify fail-fast parameter validation and batch_size clamping to >= 1."""
-        llm = MockLLMAdapter()
+        llm = MockLlmSynthesisAdapter()
         vault = InMemoryVaultAdapter()
 
         with pytest.raises(ValueError) as exc1:
@@ -142,11 +142,11 @@ class TestSynthesizeAtomicBatchUseCase:
             ],
             ensure_ascii=False,
         )
-        llm_port = MockLLMAdapter(responses=[batch_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_json])
         vault_port = InMemoryVaultAdapter()
 
         use_case = SynthesizeAtomicBatchUseCase(
-            llm_synthesis_port=llm_port,
+            llm_synthesis_port=llm_synthesis_port,
             vault_port=vault_port,
             batch_size=5,
             temperature=0.2,
@@ -183,8 +183,8 @@ class TestSynthesizeAtomicBatchUseCase:
         assert vault_port.index_entries["vilfredo pareto"]["title"] == "Vilfredo Pareto"
 
         # Verify LLM call metadata
-        assert len(llm_port.call_history) == 1
-        call = llm_port.call_history[0]
+        assert len(llm_synthesis_port.call_history) == 1
+        call = llm_synthesis_port.call_history[0]
         assert call["session_id"] == "UC_TestChannelId:dQw4w9WgXcQ"
         assert call["user_id"] == "custom_user_42"
         assert call["temperature"] == 0.2
@@ -205,10 +205,12 @@ class TestSynthesizeAtomicBatchUseCase:
                 }
             ]
         )
-        llm_port = MockLLMAdapter(responses=[batch_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_json])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port=llm_port, vault_port=vault_port)
+        use_case = SynthesizeAtomicBatchUseCase(
+            llm_synthesis_port=llm_synthesis_port, vault_port=vault_port
+        )
         notes = use_case.execute(inv, sample_compendium, user=None)
 
         assert len(notes) == 1
@@ -220,7 +222,7 @@ class TestSynthesizeAtomicBatchUseCase:
         assert note.causal_matrix is None
         assert note.cross_context is None
 
-        assert llm_port.call_history[0]["user_id"] == "anonymous"
+        assert llm_synthesis_port.call_history[0]["user_id"] == "anonymous"
 
     def test_synthesize_batch_raises_on_non_list_json(
         self,
@@ -228,10 +230,12 @@ class TestSynthesizeAtomicBatchUseCase:
     ) -> None:
         """Verify DomainValidationError when extracted JSON is not a list."""
         inv = AtomicEntityInventory(items=((NoteTitle("Vilfredo Pareto"), NoteType.ENTITY),))
-        llm_port = MockLLMAdapter(responses=['{"not": "a list"}'])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=['{"not": "a list"}'])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port=llm_port, vault_port=vault_port)
+        use_case = SynthesizeAtomicBatchUseCase(
+            llm_synthesis_port=llm_synthesis_port, vault_port=vault_port
+        )
         with pytest.raises(DomainValidationError) as exc:
             use_case.execute(inv, sample_compendium)
         assert str(exc.value) == "Batch synthesis expected JSON array, got: dict"
@@ -256,10 +260,12 @@ class TestSynthesizeAtomicBatchUseCase:
                 },
             ]
         )
-        llm_port = MockLLMAdapter(responses=[batch_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_json])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port=llm_port, vault_port=vault_port)
+        use_case = SynthesizeAtomicBatchUseCase(
+            llm_synthesis_port=llm_synthesis_port, vault_port=vault_port
+        )
         notes = use_case.execute(inv, sample_compendium)
 
         assert len(notes) == 1
@@ -272,9 +278,11 @@ class TestSynthesizeAtomicBatchUseCase:
         """Verify DomainValidationError matches Got: '' when definition key is omitted."""
         inv = AtomicEntityInventory(items=((NoteTitle("Vilfredo Pareto"), NoteType.ENTITY),))
         batch_json = json.dumps([{"title": "Vilfredo Pareto"}])
-        llm_port = MockLLMAdapter(responses=[batch_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_json])
         vault_port = InMemoryVaultAdapter()
-        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port=llm_port, vault_port=vault_port)
+        use_case = SynthesizeAtomicBatchUseCase(
+            llm_synthesis_port=llm_synthesis_port, vault_port=vault_port
+        )
 
         with pytest.raises(DomainValidationError, match=r"Got: ''"):
             use_case.execute(inv, sample_compendium)
@@ -348,9 +356,11 @@ class TestSynthesizeAtomicBatchUseCase:
                 }
             ]
         )
-        llm_port = MockLLMAdapter(responses=[llm_response])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_response])
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port=llm_port, vault_port=vault_port)
+        use_case = SynthesizeAtomicBatchUseCase(
+            llm_synthesis_port=llm_synthesis_port, vault_port=vault_port
+        )
         notes = use_case.execute(inv, sample_compendium)
 
         # 4 cached notes returned directly + 1 synthesized from LLM = 5 notes
@@ -362,8 +372,8 @@ class TestSynthesizeAtomicBatchUseCase:
         assert notes[4].title.value == "Rui"
 
         # Exactly 1 LLM call for "rui"
-        assert len(llm_port.call_history) == 1
-        prompt = llm_port.call_history[0]["prompt"].messages[-1].content
+        assert len(llm_synthesis_port.call_history) == 1
+        prompt = llm_synthesis_port.call_history[0]["prompt"].messages[-1].content
         assert "rui" in prompt
         assert "Vilfredo Pareto" not in prompt
         assert "fox" not in prompt
@@ -400,18 +410,18 @@ class TestSynthesizeAtomicBatchUseCase:
                 }
             ]
         )
-        llm_port = MockLLMAdapter(responses=[chunk1, chunk2])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[chunk1, chunk2])
         vault_port = InMemoryVaultAdapter()
 
         use_case = SynthesizeAtomicBatchUseCase(
-            llm_synthesis_port=llm_port,
+            llm_synthesis_port=llm_synthesis_port,
             vault_port=vault_port,
             batch_size=2,
         )
         notes = use_case.execute(inv, sample_compendium)
 
         assert len(notes) == 3
-        assert len(llm_port.call_history) == 2
+        assert len(llm_synthesis_port.call_history) == 2
 
     def test_parse_single_atomic_note_defaults_and_fallbacks(
         self,
@@ -460,10 +470,10 @@ class TestSynthesizeAtomicBatchUseCase:
                 },
             ]
         )
-        llm_port = MockLLMAdapter(responses=[batch_payload])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_payload])
         vault_port = InMemoryVaultAdapter()
         use_case = SynthesizeAtomicBatchUseCase(
-            llm_synthesis_port=llm_port,
+            llm_synthesis_port=llm_synthesis_port,
             vault_port=vault_port,
             batch_size=10,
         )
@@ -522,13 +532,13 @@ class TestSynthesizeAtomicBatchUseCase:
                 }
             ]
         )
-        llm_port = MockLLMAdapter(responses=[batch_payload])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_payload])
         vault_port = InMemoryVaultAdapter()
         mock_prompt_provider = MagicMock(spec=PromptProviderPort)
         mock_prompt_provider.get_prompt.return_value = "custom prompt"
 
         use_case = SynthesizeAtomicBatchUseCase(
-            llm_synthesis_port=llm_port,
+            llm_synthesis_port=llm_synthesis_port,
             vault_port=vault_port,
             prompt_provider=mock_prompt_provider,
         )
@@ -555,6 +565,6 @@ class TestSynthesizeAtomicBatchUseCase:
         assert list(targets[0].keys()) == ["title", "type"]
 
         # Verify session_id resolution with channel_id=None strictly relies on channel_name
-        assert len(llm_port.call_history) == 1
-        call = llm_port.call_history[0]
+        assert len(llm_synthesis_port.call_history) == 1
+        call = llm_synthesis_port.call_history[0]
         assert call["session_id"] == "Channel Alpha:content123"

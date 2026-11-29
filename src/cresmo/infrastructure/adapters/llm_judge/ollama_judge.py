@@ -18,12 +18,12 @@ from cresmo.domain.value_objects import (
     EvaluationContext,
     JudgeEvaluation,
 )
-from cresmo.infrastructure.adapters.judges.prompt_judge_runner import evaluate_prompt_judge
+from cresmo.infrastructure.adapters.llm_judge.prompt_judge_runner import evaluate_prompt_judge
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
-from cresmo.infrastructure.config import DEFAULT_JUDGE_PASS_THRESHOLD
+from cresmo.infrastructure.config import DEFAULT_JUDGE_OLLAMA_MODEL, DEFAULT_JUDGE_PASS_THRESHOLD
 
 DEFAULT_OLLAMA_BASE_URL: Final[str] = "http://localhost:11434"
-DEFAULT_OLLAMA_JUDGE_MODEL: Final[str] = "qwen2.5:7b"
+DEFAULT_OLLAMA_JUDGE_MODEL: Final[str] = DEFAULT_JUDGE_OLLAMA_MODEL
 DEFAULT_OLLAMA_JUDGE_TIMEOUT_SECONDS: Final[float] = 120.0
 OLLAMA_PROVIDER_NAME: Final[str] = "ollama"
 _URL_TRAILING_SLASH: Final[str] = "/"
@@ -38,7 +38,7 @@ _KEY_CONTENT: Final[str] = "content"
 _EMPTY_JSON_OBJECT_STR: Final[str] = "{}"
 
 
-class OllamaJudgeAdapter(LlmJudgePort):
+class OllamaLlmJudgeAdapter(LlmJudgePort):
     """Quality judge adapter utilizing local Ollama instance for offline fallback evaluation."""
 
     def __init__(
@@ -100,5 +100,5 @@ class OllamaJudgeAdapter(LlmJudgePort):
 
 
 __all__ = [
-    "OllamaJudgeAdapter",
+    "OllamaLlmJudgeAdapter",
 ]

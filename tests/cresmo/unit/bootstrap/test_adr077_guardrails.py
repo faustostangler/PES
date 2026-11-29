@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cresmo.application.ports import LLMTransformationPort, MetricName, MetricsPort
+from cresmo.application.ports import LlmSynthesisPort, MetricName, MetricsPort
 from cresmo.application.use_cases.discovery.discover_batch_sources import (
     DiscoverBatchSourcesUseCase,
 )
@@ -24,10 +24,12 @@ from cresmo.domain.value_objects import (
     PromptKey,
     SyncFilterCriteria,
 )
-from cresmo.infrastructure.adapters.judges.gemini_judge import GeminiJudgeAdapter
-from cresmo.infrastructure.adapters.judges.ollama_judge import OllamaJudgeAdapter
-from cresmo.infrastructure.adapters.judges.prompt_judge_runner import evaluate_prompt_judge
-from cresmo.infrastructure.adapters.llm.metrics_decorator import MetricsLLMTransformationDecorator
+from cresmo.infrastructure.adapters.llm_judge.gemini_judge import GeminiLlmJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.ollama_judge import OllamaLlmJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.prompt_judge_runner import evaluate_prompt_judge
+from cresmo.infrastructure.adapters.llm_synthesis.metrics_decorator import (
+    MetricsLlmSynthesisDecorator,
+)
 from cresmo.infrastructure.adapters.media.native_media_ingestion_adapter import (
     NativeMediaIngestionAdapter,
 )
@@ -37,9 +39,7 @@ from cresmo.infrastructure.adapters.prompts.template_renderer import TemplateRen
 
 def test_presentation_layer_has_zero_infrastructure_imports() -> None:
     """AST guard: presentation layer must never import cresmo.infrastructure directly."""
-    presentation_root = (
-        Path(__file__).resolve().parents[4] / "src" / "cresmo" / "presentation"
-    )
+    presentation_root = Path(__file__).resolve().parents[4] / "src" / "cresmo" / "presentation"
     py_files = sorted(presentation_root.rglob("*.py"))
     assert py_files, f"Expected Python files under {presentation_root}"
 
@@ -82,7 +82,7 @@ def test_strict_mustache_rendering_fails_fast_on_unresolved_placeholder() -> Non
 
 
 def test_prompt_judges_fail_fast_when_judge_prompt_key_is_none() -> None:
-    """Verify evaluate_prompt_judge, GeminiJudgeAdapter, and OllamaJudgeAdapter reject None prompt key."""
+    """Verify evaluate_prompt_judge, GeminiLlmJudgeAdapter, and OllamaLlmJudgeAdapter reject None prompt key."""
     ctx = EvaluationContext(
         stage_name="fluid_prose",
         raw_text="Source text",
@@ -101,50 +101,50 @@ def test_prompt_judges_fail_fast_when_judge_prompt_key_is_none() -> None:
             invoke_llm=lambda _prompt: "{}",
         )
 
-    gemini_judge = GeminiJudgeAdapter(client=MagicMock(), prompt_provider=provider)
+    gemini_judge = GeminiLlmJudgeAdapter(client=MagicMock(), prompt_provider=provider)
     with pytest.raises(ValueError, match="EvaluationContext.judge_prompt_key is required"):
         gemini_judge.evaluate(ctx)
 
-    ollama_judge = OllamaJudgeAdapter(http_client=MagicMock(), prompt_provider=provider)
+    ollama_judge = OllamaLlmJudgeAdapter(http_client=MagicMock(), prompt_provider=provider)
     with pytest.raises(ValueError, match="EvaluationContext.judge_prompt_key is required"):
         ollama_judge.evaluate(ctx)
 
 
-def test_metrics_llm_transformation_decorator_observes_success_and_error() -> None:
-    """Verify MetricsLLMTransformationDecorator records LLM_REQUEST_DURATION on success and error."""
+def test_metrics_llm_synthesis_decorator_observes_success_and_error() -> None:
+    """Verify MetricsLlmSynthesisDecorator records LLM_SYNTHESIS_REQUEST_DURATION on success and error."""
     mock_metrics = MagicMock(spec=MetricsPort)
-    inner_ok = MagicMock(spec=LLMTransformationPort)
-    inner_ok.transform.return_value = "ok output"
-    decorator_ok = MetricsLLMTransformationDecorator(
+    inner_ok = MagicMock(spec=LlmSynthesisPort)
+    inner_ok.synthesize.return_value = "ok output"
+    decorator_ok = MetricsLlmSynthesisDecorator(
         inner=inner_ok,
         metrics_port=mock_metrics,
         provider="gemini",
     )
 
     prompt = ChatPrompt.single_turn(user_prompt="Hello")
-    assert decorator_ok.transform(prompt=prompt) == "ok output"
+    assert decorator_ok.synthesize(prompt=prompt) == "ok output"
     mock_metrics.observe_histogram.assert_called_once()
     call_args = mock_metrics.observe_histogram.call_args
-    assert call_args[0][0] == MetricName.LLM_REQUEST_DURATION
+    assert call_args[0][0] == MetricName.LLM_SYNTHESIS_REQUEST_DURATION
     assert call_args[1]["labels"] == {"provider": "gemini", "status": "success"}
 
     mock_metrics.reset_mock()
-    inner_fail = MagicMock(spec=LLMTransformationPort)
-    inner_fail.transform.side_effect = RuntimeError("LLM timeout")
-    decorator_fail = MetricsLLMTransformationDecorator(
+    inner_fail = MagicMock(spec=LlmSynthesisPort)
+    inner_fail.synthesize.side_effect = RuntimeError("LLM timeout")
+    decorator_fail = MetricsLlmSynthesisDecorator(
         inner=inner_fail,
         metrics_port=mock_metrics,
         provider="ollama",
     )
     with pytest.raises(RuntimeError, match="LLM timeout"):
-        decorator_fail.transform(prompt=prompt)
+        decorator_fail.synthesize(prompt=prompt)
     mock_metrics.observe_histogram.assert_called_once()
     fail_args = mock_metrics.observe_histogram.call_args
-    assert fail_args[0][0] == MetricName.LLM_REQUEST_DURATION
+    assert fail_args[0][0] == MetricName.LLM_SYNTHESIS_REQUEST_DURATION
     assert fail_args[1]["labels"] == {"provider": "ollama", "status": "error"}
 
 
-def test_metrics_llm_transformation_decorator_forwards_args_warmup_and_duration(
+def test_metrics_llm_synthesis_decorator_forwards_args_warmup_and_duration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify default provider label, argument forwarding, warmup delegation, and perf_counter delta."""
@@ -154,15 +154,15 @@ def test_metrics_llm_transformation_decorator_forwards_args_warmup_and_duration(
     monkeypatch.setattr(time, "perf_counter", lambda: next(clock))
 
     mock_metrics = MagicMock(spec=MetricsPort)
-    inner = MagicMock(spec=LLMTransformationPort)
-    inner.transform.return_value = "delegated"
-    decorator = MetricsLLMTransformationDecorator(inner=inner, metrics_port=mock_metrics)
+    inner = MagicMock(spec=LlmSynthesisPort)
+    inner.synthesize.return_value = "delegated"
+    decorator = MetricsLlmSynthesisDecorator(inner=inner, metrics_port=mock_metrics)
 
     decorator.warmup()
     inner.warmup.assert_called_once_with()
 
     prompt = ChatPrompt.single_turn(user_prompt="Hello")
-    result = decorator.transform(
+    result = decorator.synthesize(
         prompt=prompt,
         temperature=0.4,
         trace_id="tr-99",
@@ -171,7 +171,7 @@ def test_metrics_llm_transformation_decorator_forwards_args_warmup_and_duration(
     )
 
     assert result == "delegated"
-    inner.transform.assert_called_once_with(
+    inner.synthesize.assert_called_once_with(
         prompt=prompt,
         temperature=0.4,
         trace_id="tr-99",
@@ -179,7 +179,7 @@ def test_metrics_llm_transformation_decorator_forwards_args_warmup_and_duration(
         user_id="usr-55",
     )
     mock_metrics.observe_histogram.assert_called_once_with(
-        MetricName.LLM_REQUEST_DURATION,
+        MetricName.LLM_SYNTHESIS_REQUEST_DURATION,
         pytest.approx(0.35),
         labels={"provider": "llm", "status": "success"},
     )

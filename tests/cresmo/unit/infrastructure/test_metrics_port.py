@@ -35,7 +35,9 @@ class TestNoOpMetricsPort:
         noop_adapter: NoOpMetricsPort,
     ) -> None:
         """SPEC-008 Scenario 4: Counter increment with valid values runs without error."""
-        noop_adapter.increment_counter(MetricName.TRANSCRIPTS_PROCESSED, 1.0, {"status": "completed"})
+        noop_adapter.increment_counter(
+            MetricName.TRANSCRIPTS_PROCESSED, 1.0, {"status": "completed"}
+        )
         noop_adapter.increment_counter("cresmo_test_counter", 0.0)
 
     def test_increment_counter_rejects_negative_value(

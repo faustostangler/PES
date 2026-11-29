@@ -40,6 +40,8 @@ GEMINI_THINKING_LEVELS: tuple[str, ...] = ("minimal", "low", "medium", "high", "
 DEFAULT_GEMINI_MODEL: str = "gemini-3.5-flash-lite"
 DEFAULT_GEMINI_FALLBACK_MODEL: str = "gemini-3.6-flash"
 DEFAULT_JUDGE_GEMINI_MODEL: str = DEFAULT_GEMINI_MODEL
+DEFAULT_OLLAMA_MODEL: str = "qwen2.5:7b"
+DEFAULT_JUDGE_OLLAMA_MODEL: str = DEFAULT_OLLAMA_MODEL
 DEFAULT_GEMINI_THINKING_LEVEL: GeminiThinkingLevel = "low"
 DEFAULT_GEMINI_MAX_OUTPUT_TOKENS: int = 32_768
 DEFAULT_GEMINI_TIMEOUT_SECONDS: float = 300.0
@@ -79,13 +81,28 @@ def parse_comma_separated_strings(value: Any) -> Any:
             return ()
         if stripped.startswith(_JSON_ARRAY_PREFIX):
             parsed = json.loads(stripped)
-            if not isinstance(parsed, list):
-                raise ValueError("Expected JSON array for sequence setting.")
             return tuple(str(item).strip() for item in parsed if str(item).strip())
         return tuple(part.strip() for part in stripped.split(_CSV_DELIMITER) if part.strip())
     if isinstance(value, (list, tuple)):
         return tuple(str(item).strip() for item in value if str(item).strip())
     return value
+
+
+def parse_provider_chain(value: Any) -> Any:
+    """Parse, lowercase, and deduplicate an ordered non-empty provider chain."""
+    parsed = parse_comma_separated_strings(value)
+    if not isinstance(parsed, tuple):
+        return value
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for item in parsed:
+        normalized = item.strip().lower()
+        if normalized and normalized not in seen:
+            seen.add(normalized)
+            ordered.append(normalized)
+    if not ordered:
+        raise ValueError("Provider chain must contain at least one provider.")
+    return tuple(ordered)
 
 
 __all__ = [
@@ -96,9 +113,11 @@ __all__ = [
     "DEFAULT_GEMINI_THINKING_LEVEL",
     "DEFAULT_GEMINI_TIMEOUT_SECONDS",
     "DEFAULT_JUDGE_GEMINI_MODEL",
+    "DEFAULT_JUDGE_OLLAMA_MODEL",
     "DEFAULT_JUDGE_PASS_THRESHOLD",
     "DEFAULT_LANGFUSE_ENVIRONMENT",
     "DEFAULT_LANGFUSE_PROMPT_LABEL",
+    "DEFAULT_OLLAMA_MODEL",
     "DEFAULT_PROMPTS_RESOURCE_NAME",
     "DEFAULT_PROMPTS_RESOURCE_PACKAGE",
     "DEFAULT_TAXONOMY_RESOURCE_NAME",
@@ -109,5 +128,6 @@ __all__ = [
     "GeminiThinkingLevel",
     "normalize_str_choice",
     "parse_comma_separated_strings",
+    "parse_provider_chain",
     "resolve_default_pipeline_version",
 ]

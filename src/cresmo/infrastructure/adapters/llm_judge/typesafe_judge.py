@@ -267,7 +267,7 @@ _TYPESAFE_QUESTION_SPECS: Final[dict[JudgeCriterion, dict[str, Any]]] = {
 }
 
 
-class TypeSafeJudgeAdapter(LlmJudgePort):
+class TypeSafeLlmJudgeAdapter(LlmJudgePort):
     """Quality judge adapter utilizing TypeSafe AI (System One Jev) Decision Models."""
 
     def __init__(
@@ -330,7 +330,7 @@ class TypeSafeJudgeAdapter(LlmJudgePort):
             resp.raise_for_status()
             data = resp.json()
         except Exception as exc:
-            logger.warning("TypeSafeJudgeAdapter evaluation request failed: %s", exc)
+            logger.warning("TypeSafeLlmJudgeAdapter evaluation request failed: %s", exc)
             raise
 
         latency_ms = (time.perf_counter() - start_time) * _MS_PER_SECOND
@@ -376,6 +376,7 @@ class TypeSafeJudgeAdapter(LlmJudgePort):
             trace_id=context.trace_id,
         )
 
+
 __all__ = [
-    "TypeSafeJudgeAdapter",
+    "TypeSafeLlmJudgeAdapter",
 ]

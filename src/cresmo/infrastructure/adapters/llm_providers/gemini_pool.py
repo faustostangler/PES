@@ -193,7 +193,9 @@ class GeminiCredentialPool:
         self._lock = threading.Lock()
 
         # Cooldown map: key_str -> monotonic timestamp when cooldown expires
-        self._cooldown_until: dict[str, float] = {k: _MIN_COOLDOWN_FLOOR_SECONDS for k in self._keys}
+        self._cooldown_until: dict[str, float] = {
+            k: _MIN_COOLDOWN_FLOOR_SECONDS for k in self._keys
+        }
 
         # Client cache: key_str -> genai.Client instance
         self._clients: dict[str, Any] = {}

@@ -11,7 +11,7 @@ from cresmo.application.ports import (
     CritiqueSynthesizerPort,
     LedgerRepositoryPort,
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     MetricsPort,
     PromptProviderPort,
     TelemetryPort,
@@ -31,11 +31,11 @@ class PipelineDependencies:
 
     telemetry_port: TelemetryPort
     metrics_port: MetricsPort
-    llm_judge: LlmJudgePort | None = None
+    llm_judge_port: LlmJudgePort | None = None
     judge_blocking: bool = False
     judge_max_attempts: int = DEFAULT_JUDGE_MAX_ATTEMPTS
     prompt_provider: PromptProviderPort | None = None
-    llm_transformation_port: LLMTransformationPort | None = None
+    llm_synthesis_port: LlmSynthesisPort | None = None
     stage_factory: StageFactory | None = None
     critique_synthesizer: CritiqueSynthesizerPort | None = None
     ledger_port: LedgerRepositoryPort | None = None

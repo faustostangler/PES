@@ -17,6 +17,7 @@ from cresmo.application.ports.anonymizer import AnonymizerPort
 from cresmo.application.ports.critique_synthesizer import CritiqueSynthesizerPort
 from cresmo.application.ports.embedding import TextEmbeddingPort
 from cresmo.application.ports.llm_judge_port import LlmJudgePort
+from cresmo.application.ports.llm_synthesis_port import LlmSynthesisPort
 from cresmo.application.ports.media import MediaIngestionPort
 from cresmo.application.ports.metrics import MetricName, MetricsPort, NoOpMetricsPort
 from cresmo.application.ports.prompt import NoOpPromptProviderPort, PromptProviderPort
@@ -43,16 +44,15 @@ from cresmo.application.ports.telemetry import (
     format_stage_span_name,
     resolve_llm_generation_span_name,
 )
-from cresmo.application.ports.transformation import LLMTransformationPort
 
 __all__ = [
     "PIPELINE_TRACE_NAME",
     "AnonymizerPort",
     "ChannelTaxonomyPort",
     "CritiqueSynthesizerPort",
-    "LLMTransformationPort",
     "LedgerRepositoryPort",
     "LlmJudgePort",
+    "LlmSynthesisPort",
     "MediaIngestionPort",
     "MetricName",
     "MetricsPort",

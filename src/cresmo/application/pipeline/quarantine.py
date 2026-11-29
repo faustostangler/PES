@@ -82,7 +82,9 @@ def record_stage_quarantine(
                     media_url=effective_media_url,
                     title=existing.title
                     if existing
-                    else (resolved_title or f"{QUARANTINED_CONTENT_TITLE_PREFIX}{resolved_cid.value}"),
+                    else (
+                        resolved_title or f"{QUARANTINED_CONTENT_TITLE_PREFIX}{resolved_cid.value}"
+                    ),
                     channel_name=channel_name_vo,
                     status=PipelineStatus.QUARANTINED,
                     error_message=f"Stage '{stage_name}' quarantined: {critique}",

@@ -90,9 +90,9 @@ class TranscriptVaultHandler:
         raw_title = transcript.content.title or transcript.content.id.value
         escaped_title = raw_title.replace('"', '\\"')
         escaped_channel = transcript.channel.name.replace('"', '\\"')
-        escaped_category = (
-            transcript.channel.category or _DEFAULT_CATEGORY_UNCATEGORIZED
-        ).replace('"', '\\"')
+        escaped_category = (transcript.channel.category or _DEFAULT_CATEGORY_UNCATEGORIZED).replace(
+            '"', '\\"'
+        )
         channel_id_value = (
             transcript.channel.id.value if transcript.channel.id else _DEFAULT_CHANNEL_ID_UNKNOWN
         )
@@ -188,9 +188,7 @@ class TranscriptVaultHandler:
             if len(date_str) == ISO_DATE_COMPACT_LENGTH and date_str.isdigit():
                 with contextlib.suppress(ValueError):
                     upload_date = (
-                        datetime.strptime(date_str, _COMPACT_DATE_FORMAT)
-                        .replace(tzinfo=UTC)
-                        .date()
+                        datetime.strptime(date_str, _COMPACT_DATE_FORMAT).replace(tzinfo=UTC).date()
                     )
             else:
                 try:

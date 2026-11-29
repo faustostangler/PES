@@ -33,7 +33,7 @@ from cresmo.domain.value_objects import (
     NoteType,
 )
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
-from tests.doubles.mock_adapters import MockLLMAdapter
+from tests.doubles.mock_adapters import MockLlmSynthesisAdapter
 
 
 class TestDiscoverAtomicInventoryJudge:
@@ -100,7 +100,7 @@ class TestDiscoverAtomicInventoryJudge:
                 {"title": "1571 Batalha de Lepanto", "type": "event"},
             ]
         )
-        llm = MockLLMAdapter(responses=[candidate_json])
+        llm = MockLlmSynthesisAdapter(responses=[candidate_json])
         mock_judge = MagicMock(spec=LlmJudgePort)
         mock_judge.evaluate.return_value = JudgeEvaluation(
             target_stage="atomic_inventory",
@@ -135,7 +135,7 @@ class TestDiscoverAtomicInventoryJudge:
                 {"title": "Longue Durée", "type": "concept"},
             ]
         )
-        llm = MockLLMAdapter(responses=[cand1, cand2])
+        llm = MockLlmSynthesisAdapter(responses=[cand1, cand2])
         mock_judge = MagicMock(spec=LlmJudgePort)
         mock_judge.evaluate.side_effect = [
             JudgeEvaluation(
@@ -167,7 +167,9 @@ class TestDiscoverAtomicInventoryJudge:
         assert mock_judge.evaluate.call_count == 2
         assert llm.call_history[0]["trace_id"] == "vid_inv_1234_inventory"
         assert llm.call_history[1]["trace_id"] == "vid_inv_1234_inventory_retry_1"
-        assert mock_judge.evaluate.call_args_list[0][0][0].trace_id == "vid_inv_1234_inventory_judge"
+        assert (
+            mock_judge.evaluate.call_args_list[0][0][0].trace_id == "vid_inv_1234_inventory_judge"
+        )
         assert (
             mock_judge.evaluate.call_args_list[1][0][0].trace_id
             == "vid_inv_1234_inventory_judge_retry_1"
@@ -181,7 +183,7 @@ class TestDiscoverAtomicInventoryJudge:
         cand0 = json.dumps({"invalid": "not_a_list"})
         # Attempt 1: valid list -> passes Gate 1, judge is called once
         cand1 = json.dumps([{"title": "Longue Durée", "type": "concept"}])
-        llm = MockLLMAdapter(responses=[cand0, cand1])
+        llm = MockLlmSynthesisAdapter(responses=[cand0, cand1])
         mock_judge = MagicMock(spec=LlmJudgePort)
         mock_judge.evaluate.return_value = JudgeEvaluation(
             target_stage="atomic_inventory",
@@ -204,14 +206,16 @@ class TestDiscoverAtomicInventoryJudge:
         assert llm.call_history[0]["trace_id"] == "vid_inv_1234_inventory"
         assert llm.call_history[1]["trace_id"] == "vid_inv_1234_inventory_retry_1"
         mock_judge.evaluate.assert_called_once()
-        assert mock_judge.evaluate.call_args[0][0].trace_id == "vid_inv_1234_inventory_judge_retry_1"
+        assert (
+            mock_judge.evaluate.call_args[0][0].trace_id == "vid_inv_1234_inventory_judge_retry_1"
+        )
 
     def test_discover_inventory_exhausts_retries_raises_domain_error(
         self, sample_compendium: StageTranscript
     ) -> None:
         prompt_provider = JsonPromptProvider()
         cand = json.dumps([{"title": "Nó Questionável", "type": "concept"}])
-        llm = MockLLMAdapter(responses=[cand, cand])
+        llm = MockLlmSynthesisAdapter(responses=[cand, cand])
         fail_eval = JudgeEvaluation(
             target_stage="atomic_inventory",
             passed=False,
@@ -237,7 +241,7 @@ class TestDiscoverAtomicInventoryJudge:
         assert mock_judge.evaluate.call_count == 2
 
         # Verify max_rewrites=0 executes exactly 1 attempt (1 LLM + 1 judge)
-        llm_zero = MockLLMAdapter(responses=[cand])
+        llm_zero = MockLlmSynthesisAdapter(responses=[cand])
         mock_judge.reset_mock()
         use_case_zero = DiscoverAtomicInventoryUseCase(
             llm_synthesis_port=llm_zero,
@@ -290,7 +294,7 @@ class TestDiscoverAtomicInventoryJudge:
         with pytest.raises(ValueError, match=r"^llm_synthesis_port must be provided$"):
             DiscoverAtomicInventoryUseCase(llm_synthesis_port=None)  # type: ignore[arg-type]
 
-        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port=MockLLMAdapter())
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port=MockLlmSynthesisAdapter())
         assert use_case.max_rewrites == 3
         assert use_case.temperature == 0.0
         assert use_case.judge_enabled is False
@@ -298,7 +302,9 @@ class TestDiscoverAtomicInventoryJudge:
     def test_judge_disabled_evaluates_list_guardrail(
         self, sample_compendium: StageTranscript
     ) -> None:
-        llm = MockLLMAdapter(responses=[json.dumps([{"title": "Alpha", "type": "concept"}])])
+        llm = MockLlmSynthesisAdapter(
+            responses=[json.dumps([{"title": "Alpha", "type": "concept"}])]
+        )
         use_case = DiscoverAtomicInventoryUseCase(
             llm_synthesis_port=llm,
             judge_enabled=False,
@@ -307,7 +313,7 @@ class TestDiscoverAtomicInventoryJudge:
         assert len(inv.items) == 1
 
         # Malformed non-list raises DomainValidationError
-        llm_bad = MockLLMAdapter(responses=[json.dumps({"not": "a_list"})])
+        llm_bad = MockLlmSynthesisAdapter(responses=[json.dumps({"not": "a_list"})])
         use_case_bad = DiscoverAtomicInventoryUseCase(
             llm_synthesis_port=llm_bad,
             judge_enabled=False,
@@ -330,7 +336,7 @@ class TestDiscoverAtomicInventoryJudge:
                 text="Valid narrative body text.\n\n### Extra Info\n\nComplementary context.",
             ),
         )
-        llm = MockLLMAdapter(responses=[json.dumps([])])
+        llm = MockLlmSynthesisAdapter(responses=[json.dumps([])])
         use_case = DiscoverAtomicInventoryUseCase(
             llm_synthesis_port=llm,
             judge_enabled=False,
@@ -355,7 +361,9 @@ class TestDiscoverAtomicInventoryJudge:
                 text="Fernand Braudel analyzes the Mediterranean basin across centuries.\n\n### Extra Info\n\n1. Detailed chronological notes on Venetian commerce.",
             ),
         )
-        llm_vo = MockLLMAdapter(responses=[json.dumps([{"title": "Entity A", "type": "entity"}])])
+        llm_vo = MockLlmSynthesisAdapter(
+            responses=[json.dumps([{"title": "Entity A", "type": "entity"}])]
+        )
         use_case_vo = DiscoverAtomicInventoryUseCase(
             llm_synthesis_port=llm_vo,
             judge_enabled=False,
@@ -373,7 +381,9 @@ class TestDiscoverAtomicInventoryJudge:
                 text="Fernand Braudel analyzes the Mediterranean basin across centuries.\n\n### Extra Info\n\n1. Detailed chronological notes on Venetian commerce.",
             ),
         )
-        llm_str = MockLLMAdapter(responses=[json.dumps([{"title": "Entity A", "type": "entity"}])])
+        llm_str = MockLlmSynthesisAdapter(
+            responses=[json.dumps([{"title": "Entity A", "type": "entity"}])]
+        )
         use_case_str = DiscoverAtomicInventoryUseCase(
             llm_synthesis_port=llm_str,
             judge_enabled=False,
@@ -386,7 +396,7 @@ class TestDiscoverAtomicInventoryJudge:
     ) -> None:
         cand_list = [{"title": "Bacia do Mediterrâneo", "type": "entity"}]
         cand = json.dumps(cand_list, ensure_ascii=False)
-        llm = MockLLMAdapter(responses=[cand])
+        llm = MockLlmSynthesisAdapter(responses=[cand])
         mock_judge = MagicMock(spec=LlmJudgePort)
         mock_judge.evaluate.return_value = JudgeEvaluation(
             target_stage="atomic_inventory",
@@ -423,7 +433,7 @@ class TestDiscoverAtomicInventoryJudge:
         cand2 = json.dumps([{"title": "Bad 2", "type": "concept"}])
         cand3 = json.dumps([{"title": "Good Note", "type": "concept"}])
 
-        llm = MockLLMAdapter(responses=[cand1, cand2, cand3])
+        llm = MockLlmSynthesisAdapter(responses=[cand1, cand2, cand3])
         fail_eval = JudgeEvaluation(
             target_stage="atomic_inventory",
             passed=False,
@@ -477,7 +487,7 @@ class TestDiscoverAtomicInventoryJudge:
         self, sample_compendium: StageTranscript
     ) -> None:
         use_case = DiscoverAtomicInventoryUseCase(
-            llm_synthesis_port=MockLLMAdapter(),
+            llm_synthesis_port=MockLlmSynthesisAdapter(),
             prompt_provider=None,
             judge_enabled=True,
             llm_judge_port=None,

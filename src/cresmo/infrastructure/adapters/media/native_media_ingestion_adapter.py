@@ -356,7 +356,9 @@ class NativeMediaIngestionAdapter(MediaIngestionPort):
                 _YTDLP_OPT_SKIP_DOWNLOAD: True,
                 _YTDLP_OPT_IGNORE_NO_FORMATS: True,
                 _YTDLP_OPT_EXTRACTOR_ARGS: {
-                    _YTDLP_EXTRACTOR_YOUTUBE: {_YTDLP_EXTRACTOR_SKIP: list(YTDLP_METADATA_SKIP_MANIFESTS)},
+                    _YTDLP_EXTRACTOR_YOUTUBE: {
+                        _YTDLP_EXTRACTOR_SKIP: list(YTDLP_METADATA_SKIP_MANIFESTS)
+                    },
                 },
                 _YTDLP_OPT_QUIET: True,
                 _YTDLP_OPT_NO_WARNINGS: True,
@@ -417,9 +419,7 @@ class NativeMediaIngestionAdapter(MediaIngestionPort):
     @staticmethod
     def _extract_channel_id(info: Mapping[str, Any]) -> ChannelId | None:
         """Extract canonical ChannelId from yt-dlp video metadata if present."""
-        raw_channel_id = str(
-            info.get(_KEY_CHANNEL_ID) or info.get(_KEY_UPLOADER_ID) or ""
-        ).strip()
+        raw_channel_id = str(info.get(_KEY_CHANNEL_ID) or info.get(_KEY_UPLOADER_ID) or "").strip()
         return ChannelId.extract_from_text(raw_channel_id)
 
     def _build_raw_transcript_aggregate(

@@ -42,9 +42,7 @@ class TestRegexAnonymizerAdapter:
         sanitized = anonymizer._mask_text(raw_text)
         assert "sk-ant-api03-abcdef1234567890" not in sanitized
         assert sanitized == "Authorization: [REDACTED_SECRET] and key=[REDACTED_SECRET]"
-        assert (
-            anonymizer._mask_text("Bearer sk-ant-api03-abcdef1234567890") == "[REDACTED_SECRET]"
-        )
+        assert anonymizer._mask_text("Bearer sk-ant-api03-abcdef1234567890") == "[REDACTED_SECRET]"
 
     def test_mask_text_preserves_clean_text(self, anonymizer: RegexAnonymizerAdapter) -> None:
         clean = "Uma introdução completa sobre transformers e mecanismos de atenção."

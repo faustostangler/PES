@@ -38,7 +38,7 @@ SAMPLE_CONTEXTS: dict[PromptKey, dict[str, Any]] = {
         "source_text": "Fluid",
         "candidate_text": "Expanded",
     },
-    PromptKey.OLLAMA_CRITIQUE: {
+    PromptKey.CRITIQUE_SYNTHESIS: {
         "stage_name": "fluid_prose",
         "overall_score": "0.62",
         "criteria_failures": "orality_removal",

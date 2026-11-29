@@ -15,7 +15,7 @@ from cresmo.application.pipeline.stage_runner import PipelineStageRunner
 from cresmo.application.ports import (
     CritiqueSynthesizerPort,
     LedgerRepositoryPort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpMetricsPort,
     NoOpPromptProviderPort,
     NoOpTelemetryPort,
@@ -55,15 +55,15 @@ def test_execute_stage_with_string_identifier_and_factory() -> None:
     policy = StageExecutionPolicy(judge_blocking=False, judge_max_attempts=1)
     factory = StageFactory(policy=policy)
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.return_value = "Transformed text output."
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.return_value = "Transformed text output."
 
     runner = PipelineStageRunner(
         PipelineDependencies(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=factory,
         )
     )
@@ -78,7 +78,7 @@ def test_execute_stage_with_string_identifier_and_factory() -> None:
     result = runner.execute_stage("fluid_prose", source=raw, context=ctx)
     assert result.content.id == ctx.content.id
     assert "Transformed text output." in result.content.text
-    assert mock_llm.transform.call_count == 1
+    assert mock_llm.synthesize.call_count == 1
 
 
 def test_execute_stage_string_without_factory_raises_value_error() -> None:
@@ -88,7 +88,7 @@ def test_execute_stage_string_without_factory_raises_value_error() -> None:
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=MagicMock(spec=LLMTransformationPort),
+            llm_synthesis_port=MagicMock(spec=LlmSynthesisPort),
             stage_factory=None,
         )
     )
@@ -138,8 +138,8 @@ def test_execute_stage_closed_loop_critique_synthesizer_integration() -> None:
         "Direcionamento crítico: Eliminar todos os vícios de linguagem e hesitações."
     )
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = [
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = [
         "Candidate with colloquialisms.",
         "Refined candidate text.",
     ]
@@ -149,9 +149,9 @@ def test_execute_stage_closed_loop_critique_synthesizer_integration() -> None:
         PipelineDependencies(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=metrics,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=factory,
             critique_synthesizer=mock_synthesizer,
         )
@@ -175,7 +175,7 @@ def test_execute_stage_closed_loop_critique_synthesizer_integration() -> None:
     assert call_args[0][1] == "fluid_prose"
 
     # Verify critique was injected into prompt on attempt 2
-    prompt_attempt_2 = mock_llm.transform.call_args_list[1].kwargs.get("prompt")
+    prompt_attempt_2 = mock_llm.synthesize.call_args_list[1].kwargs.get("prompt")
     assert "Direcionamento crítico" in prompt_attempt_2.messages[-1].content
 
 
@@ -208,16 +208,16 @@ def test_execute_stage_fail_fast_quarantine_protocol() -> None:
     mock_ledger.get_entry.return_value = None
 
     mock_metrics = MagicMock(spec=NoOpMetricsPort())
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.return_value = "Failed candidate draft."
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.return_value = "Failed candidate draft."
 
     runner = PipelineStageRunner(
         PipelineDependencies(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=mock_metrics,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=factory,
             critique_synthesizer=mock_synthesizer,
             ledger_port=mock_ledger,

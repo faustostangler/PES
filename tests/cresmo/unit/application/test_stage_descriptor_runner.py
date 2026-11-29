@@ -17,7 +17,7 @@ from cresmo.application.pipeline.models import PipelineDependencies
 from cresmo.application.pipeline.stage_descriptor import StageConfig
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpMetricsPort,
     NoOpPromptProviderPort,
     NoOpTelemetryPort,
@@ -64,8 +64,8 @@ class TestStageConfigRunner:
             provider="test_judge",
         )
 
-        mock_llm = MagicMock(spec=LLMTransformationPort)
-        mock_llm.transform.return_value = "Cleaned fluid prose text without oralities."
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
+        mock_llm.synthesize.return_value = "Cleaned fluid prose text without oralities."
 
         prompt_provider = NoOpPromptProviderPort()
         runner = PipelineStageRunner(
@@ -73,8 +73,8 @@ class TestStageConfigRunner:
                 telemetry_port=telemetry,
                 metrics_port=metrics,
                 prompt_provider=prompt_provider,
-                llm_transformation_port=mock_llm,
-                llm_judge=mock_judge,
+                llm_synthesis_port=mock_llm,
+                llm_judge_port=mock_judge,
             )
         )
 
@@ -111,7 +111,7 @@ class TestStageConfigRunner:
 
         assert isinstance(result, CandidateText)
         assert result.text == "Cleaned fluid prose text without oralities."
-        assert mock_llm.transform.call_count == 1
+        assert mock_llm.synthesize.call_count == 1
         assert mock_judge.evaluate.call_count == 1
 
     def test_execute_stage_closed_loop_reflection_retry(self) -> None:
@@ -150,8 +150,8 @@ class TestStageConfigRunner:
         )
         mock_judge.evaluate.side_effect = [failure_evaluation, success_evaluation]
 
-        mock_llm = MagicMock(spec=LLMTransformationPort)
-        mock_llm.transform.side_effect = [
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
+        mock_llm.synthesize.side_effect = [
             "Attempt 1 with remaining verbal crutches.",
             "Attempt 2 fully cleansed of oralities.",
         ]
@@ -162,8 +162,8 @@ class TestStageConfigRunner:
                 telemetry_port=telemetry,
                 metrics_port=metrics,
                 prompt_provider=prompt_provider,
-                llm_transformation_port=mock_llm,
-                llm_judge=mock_judge,
+                llm_synthesis_port=mock_llm,
+                llm_judge_port=mock_judge,
             )
         )
 
@@ -199,11 +199,11 @@ class TestStageConfigRunner:
         )
 
         assert result.text == "Attempt 2 fully cleansed of oralities."
-        assert mock_llm.transform.call_count == 2
+        assert mock_llm.synthesize.call_count == 2
         assert mock_judge.evaluate.call_count == 2
 
         # Verify critique was injected into prompt on attempt 2
-        second_call_prompt = mock_llm.transform.call_args_list[1].kwargs.get("prompt")
+        second_call_prompt = mock_llm.synthesize.call_args_list[1].kwargs.get("prompt")
         assert isinstance(second_call_prompt, ChatPrompt)
         assert "[PREVIOUS ATTEMPT QUALITY FEEDBACK]" in second_call_prompt.messages[-1].content
         assert "tipo assim" in second_call_prompt.messages[-1].content
@@ -212,8 +212,8 @@ class TestStageConfigRunner:
         telemetry = NoOpTelemetryPort()
         metrics = NoOpMetricsPort()
 
-        mock_llm = MagicMock(spec=LLMTransformationPort)
-        mock_llm.transform.return_value = "# Header Title\nClean continuous fluid prose."
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
+        mock_llm.synthesize.return_value = "# Header Title\nClean continuous fluid prose."
 
         prompt_provider = NoOpPromptProviderPort()
         runner = PipelineStageRunner(
@@ -221,8 +221,8 @@ class TestStageConfigRunner:
                 telemetry_port=telemetry,
                 metrics_port=metrics,
                 prompt_provider=prompt_provider,
-                llm_transformation_port=mock_llm,
-                llm_judge=None,
+                llm_synthesis_port=mock_llm,
+                llm_judge_port=None,
             )
         )
 
@@ -284,8 +284,8 @@ class TestStageConfigRunner:
             captured_candidate.append(cand)
             return cand.text
 
-        mock_llm = MagicMock(spec=LLMTransformationPort)
-        mock_llm.transform.return_value = "Symmetric output text."
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
+        mock_llm.synthesize.return_value = "Symmetric output text."
 
         mock_prompt_provider = MagicMock(spec=NoOpPromptProviderPort())
         mock_prompt_provider.get_prompt.return_value = ChatPrompt.single_turn(
@@ -297,8 +297,8 @@ class TestStageConfigRunner:
                 telemetry_port=telemetry,
                 metrics_port=metrics,
                 prompt_provider=mock_prompt_provider,
-                llm_transformation_port=mock_llm,
-                llm_judge=mock_judge,
+                llm_synthesis_port=mock_llm,
+                llm_judge_port=mock_judge,
             )
         )
 
@@ -392,8 +392,8 @@ class TestStageConfigRunner:
             provider="test_judge",
         )
 
-        mock_llm = MagicMock(spec=LLMTransformationPort)
-        mock_llm.transform.return_value = "Isolated candidate text"
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
+        mock_llm.synthesize.return_value = "Isolated candidate text"
 
         prompt_provider = MagicMock()
         prompt_provider.get_prompt.return_value = ChatPrompt.single_turn(
@@ -405,8 +405,8 @@ class TestStageConfigRunner:
                 telemetry_port=telemetry,
                 metrics_port=metrics,
                 prompt_provider=prompt_provider,
-                llm_transformation_port=mock_llm,
-                llm_judge=mock_judge,
+                llm_synthesis_port=mock_llm,
+                llm_judge_port=mock_judge,
             )
         )
 
@@ -443,7 +443,7 @@ class TestStageConfigRunner:
             source,
             context=ctx,
             prompt_provider=prompt_provider,
-            llm_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             attempt=1,
             active_trace_id="trace_iso_1",
             critique="Focus on parataxis",
@@ -460,7 +460,7 @@ class TestStageConfigRunner:
             candidate,
             context=ctx,
             attempt=1,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             telemetry_port=telemetry,
             metrics_port=metrics,
         )

@@ -379,8 +379,7 @@ class TestLoadTranscriptFromFile:
         record = next(
             r
             for r in caplog.records
-            if r.levelno == logging.DEBUG
-            and "Invalid YAML frontmatter ignored" in r.getMessage()
+            if r.levelno == logging.DEBUG and "Invalid YAML frontmatter ignored" in r.getMessage()
         )
         assert record.name == "cresmo.application.services.frontmatter"
         msg = record.getMessage()
@@ -442,7 +441,7 @@ def test_coordinator_run_for_text_file_passes_raw_dir(tmp_path: Path) -> None:
     mock_runner = MagicMock(spec=PipelineStageRunner)
     mock_runner.telemetry_port = None
     mock_runner.metrics_port = None
-    mock_runner.llm_transformation_port = MagicMock()
+    mock_runner.llm_synthesis_port = MagicMock()
 
     pipeline = CresmoPipeline(
         media_ingestion_port=MagicMock(),

@@ -24,7 +24,7 @@ from cresmo.application.pipeline.stage_telemetry import (
 )
 from cresmo.application.ports import (
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     MetricsPort,
     PromptProviderPort,
     TelemetryAttributeValue,
@@ -74,9 +74,7 @@ def _build_pass_prompt_context(
 ) -> dict[str, Any]:
     """Assemble prompt template variables for the active refinement pass."""
     prompt_context: dict[str, Any] = (
-        {_CTX_KEY_PASS_NUM: pass_index, _CTX_KEY_TOTAL_PASSES: max_passes}
-        if is_multi_pass
-        else {}
+        {_CTX_KEY_PASS_NUM: pass_index, _CTX_KEY_TOTAL_PASSES: max_passes} if is_multi_pass else {}
     )
     if draft_text is not None:
         prompt_context[_CTX_KEY_PREV_PASS_NUM] = pass_index - 1
@@ -115,13 +113,13 @@ def generate_stage_candidate[TSource, TOutput](
     *,
     context: PipelineExecutionContext,
     prompt_provider: PromptProviderPort,
-    llm_port: LLMTransformationPort,
+    llm_synthesis_port: LlmSynthesisPort,
     attempt: int,
     active_trace_id: str,
     critique: str | None = None,
     telemetry_port: TelemetryPort | None = None,
 ) -> CandidateText:
-    """Build prompt and invoke LLM transformation port to generate CandidateText (multi-pass aware)."""
+    """Build prompt and invoke LLM synthesis port to generate CandidateText (multi-pass aware)."""
     max_passes = stage_config.max_passes
     is_multi_pass = max_passes > 1
 
@@ -161,7 +159,7 @@ def generate_stage_candidate[TSource, TOutput](
             active_telemetry_pass(pass_index) if is_multi_pass else nullcontext()
         )
         with telemetry_pass_context:
-            current_text = llm_port.transform(
+            current_text = llm_synthesis_port.synthesize(
                 prompt=chat_prompt,
                 trace_id=(
                     f"{active_trace_id}{PASS_TRACE_SUFFIX_PREFIX}{pass_index}"
@@ -249,12 +247,12 @@ def evaluate_stage_candidate[TSource, TOutput](
     *,
     context: PipelineExecutionContext,
     attempt: int,
-    llm_judge: LlmJudgePort | None,
+    llm_judge_port: LlmJudgePort | None,
     telemetry_port: TelemetryPort,
     metrics_port: MetricsPort,
 ) -> JudgeEvaluation | None:
     """Evaluate candidate text against stage quality criteria if judge and eval_spec are configured."""
-    if llm_judge is None or stage_config.eval_spec is None:
+    if llm_judge_port is None or stage_config.eval_spec is None:
         return None
 
     with telemetry_port.start_span(
@@ -289,7 +287,7 @@ def evaluate_stage_candidate[TSource, TOutput](
             judge_prompt_key=stage_config.judge_prompt_key,
         )
 
-        evaluation = llm_judge.evaluate(eval_context)
+        evaluation = llm_judge_port.evaluate(eval_context)
         record_evaluation_metric(
             metrics_port,
             stage_name=stage_config.stage_name,

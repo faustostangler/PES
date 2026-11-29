@@ -112,7 +112,8 @@ class RunSynthesisRequest:
     channel_max_videos: int = DEFAULT_CHANNEL_MAX_VIDEOS
     scan_raw: bool = False
     crawl: bool = False
-    web_index: bool = False
+    llm_synthesis_providers: tuple[str, ...] | None = None
+    llm_judge_providers: tuple[str, ...] | None = None
     channels: tuple[str, ...] = ()
     categories: tuple[str, ...] = ()
     video_ids: tuple[str, ...] = ()
@@ -477,7 +478,9 @@ class RunSynthesisUseCase:
                 return ITEM_STATUS_SKIPPED
 
             completed_stages = list(result.stage_artifacts)
-            final_stage = completed_stages[-1].value if completed_stages else NO_STAGES_COMPLETED_LABEL
+            final_stage = (
+                completed_stages[-1].value if completed_stages else NO_STAGES_COMPLETED_LABEL
+            )
             _emit(
                 on_event,
                 BatchItemEvent(

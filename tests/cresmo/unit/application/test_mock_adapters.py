@@ -1,6 +1,6 @@
 """Unit tests for mock infrastructure adapters.
 
-Ensures test doubles (MockMediaIngestionPort, MockLLMAdapter, InMemoryVaultAdapter,
+Ensures test doubles (MockMediaIngestionPort, MockLlmSynthesisAdapter, InMemoryVaultAdapter,
 InMemoryLedgerAdapter) strictly respect port contracts and behavior under mutation testing.
 """
 
@@ -32,7 +32,7 @@ from cresmo.domain.value_objects import (
 from tests.doubles.mock_adapters import (
     InMemoryLedgerAdapter,
     InMemoryVaultAdapter,
-    MockLLMAdapter,
+    MockLlmSynthesisAdapter,
     MockMediaIngestionPort,
 )
 
@@ -95,22 +95,22 @@ class TestMockMediaIngestionPort:
         )
 
 
-class TestMockLLMAdapter:
-    """Verifies in-memory MockLLMAdapter responses and call tracking."""
+class TestMockLlmSynthesisAdapter:
+    """Verifies in-memory MockLlmSynthesisAdapter responses and call tracking."""
 
-    def test_transform_default_and_canned_responses(self) -> None:
-        adapter = MockLLMAdapter(responses=["First Response", "Second Response"])
+    def test_synthesize_default_and_canned_responses(self) -> None:
+        adapter = MockLlmSynthesisAdapter(responses=["First Response", "Second Response"])
         p1 = ChatPrompt.single_turn(user_prompt="Prompt 1", system_prompt="Sys 1")
-        r1 = adapter.transform(prompt=p1, temperature=0.7)
+        r1 = adapter.synthesize(prompt=p1, temperature=0.7)
         assert r1 == "First Response"
 
         p2 = ChatPrompt.single_turn("Prompt 2")
-        r2 = adapter.transform(prompt=p2)
+        r2 = adapter.synthesize(prompt=p2)
         assert r2 == "Second Response"
 
         # Defaults when responses empty
         p3 = ChatPrompt.single_turn("Prompt 3")
-        r3 = adapter.transform(prompt=p3)
+        r3 = adapter.synthesize(prompt=p3)
         assert r3 == "Deterministic mock LLM response."
 
         assert len(adapter.call_history) == 3

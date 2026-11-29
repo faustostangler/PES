@@ -164,9 +164,7 @@ def normalize_to_uploads_playlist_url(channel_ref: str) -> str:
         return extracted_channel_id.uploads_playlist_url
 
     formatted = (
-        cleaned
-        if cleaned.startswith(ALLOWED_URL_SCHEMES)
-        else f"{DEFAULT_HTTPS_SCHEME}{cleaned}"
+        cleaned if cleaned.startswith(ALLOWED_URL_SCHEMES) else f"{DEFAULT_HTTPS_SCHEME}{cleaned}"
     )
     formatted = formatted.rstrip(URL_TRAILING_SLASH)
 

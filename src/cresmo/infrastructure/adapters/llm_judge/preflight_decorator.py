@@ -46,7 +46,7 @@ _STAGE_PREFLIGHT_VALIDATORS: Final[dict[str, tuple[Callable[[str], list[str]], J
 }
 
 
-class MechanicalPreflightJudgeDecorator(LlmJudgePort):
+class MechanicalPreflightLlmJudgeDecorator(LlmJudgePort):
     """Decorator executing deterministic syntactic validation before delegating to LLM judges."""
 
     def __init__(self, inner_judge: LlmJudgePort) -> None:

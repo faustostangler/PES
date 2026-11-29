@@ -220,7 +220,9 @@ def test_golden_set_metadata_and_defect_isolation(
             criterion == JudgeCriterion.EXTRA_INFO_GRANULARITY.value and verdict == "FAIL"
         )
         if not is_extra_fail:
-            comp_section = cand.split("### Extra Info", 1)[1].strip() if "### Extra Info" in cand else ""
+            comp_section = (
+                cand.split("### Extra Info", 1)[1].strip() if "### Extra Info" in cand else ""
+            )
             numbered = [
                 line.strip()
                 for line in comp_section.splitlines()

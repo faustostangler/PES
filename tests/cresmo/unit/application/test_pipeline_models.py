@@ -20,7 +20,7 @@ from cresmo.application.ports import (
     CritiqueSynthesizerPort,
     LedgerRepositoryPort,
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     MetricsPort,
     PromptProviderPort,
     TelemetryPort,
@@ -44,11 +44,11 @@ class TestPipelineDependencies:
 
         assert deps.telemetry_port is mock_t
         assert deps.metrics_port is mock_m
-        assert deps.llm_judge is None
+        assert deps.llm_judge_port is None
         assert deps.judge_blocking is False
         assert deps.judge_max_attempts == 2
         assert deps.prompt_provider is None
-        assert deps.llm_transformation_port is None
+        assert deps.llm_synthesis_port is None
         assert deps.stage_factory is None
         assert deps.critique_synthesizer is None
         assert deps.ledger_port is None
@@ -58,7 +58,7 @@ class TestPipelineDependencies:
         mock_m = MagicMock(spec=MetricsPort)
         mock_judge = MagicMock(spec=LlmJudgePort)
         mock_pp = MagicMock(spec=PromptProviderPort)
-        mock_llm = MagicMock(spec=LLMTransformationPort)
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
         mock_factory = MagicMock()
         mock_synth = MagicMock(spec=CritiqueSynthesizerPort)
         mock_ledger = MagicMock(spec=LedgerRepositoryPort)
@@ -66,11 +66,11 @@ class TestPipelineDependencies:
         deps = PipelineDependencies(
             telemetry_port=mock_t,
             metrics_port=mock_m,
-            llm_judge=mock_judge,
+            llm_judge_port=mock_judge,
             judge_blocking=True,
             judge_max_attempts=3,
             prompt_provider=mock_pp,
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=mock_factory,
             critique_synthesizer=mock_synth,
             ledger_port=mock_ledger,
@@ -78,9 +78,9 @@ class TestPipelineDependencies:
 
         assert deps.judge_blocking is True
         assert deps.judge_max_attempts == 3
-        assert deps.llm_judge is mock_judge
+        assert deps.llm_judge_port is mock_judge
         assert deps.prompt_provider is mock_pp
-        assert deps.llm_transformation_port is mock_llm
+        assert deps.llm_synthesis_port is mock_llm
         assert deps.stage_factory is mock_factory
         assert deps.critique_synthesizer is mock_synth
         assert deps.ledger_port is mock_ledger

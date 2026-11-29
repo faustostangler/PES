@@ -271,6 +271,12 @@ class CresmoPipeline:
 
                     stage_artifacts[step] = artifact
                     current_source = artifact
+                    if (
+                        step == StageName.GAP_FILLER
+                        or step == StageName.LONG_EXPANDER
+                        or step == StageName.WIDE_EXPANDER
+                    ):
+                        print(f"{_STAGE_PROGRESS_PREFIX}{step.value}")
 
                 final_artifact = stage_artifacts[CONVEYOR_STAGES[-1]]
 
@@ -382,7 +388,9 @@ class CresmoPipeline:
         media_url = raw.provenance.url.strip()
         if not media_url.startswith(ALLOWED_URL_SCHEMES):
             media_url = f"{INTERNAL_CONTENT_URL_PREFIX}{raw.content.id.value}"
-        title = raw.content.title.strip() or f"{FALLBACK_CONTENT_TITLE_PREFIX}{raw.content.id.value}"
+        title = (
+            raw.content.title.strip() or f"{FALLBACK_CONTENT_TITLE_PREFIX}{raw.content.id.value}"
+        )
         return LedgerEntry(
             content_id=raw.content.id,
             media_url=media_url,

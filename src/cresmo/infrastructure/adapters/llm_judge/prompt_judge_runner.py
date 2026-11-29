@@ -1,8 +1,8 @@
 """Shared execution runner for prompt-driven LLM-as-a-Judge adapters.
 
 Extracts template resolution, JSON verdict parsing, and composite scoring policy
-evaluation into a composable function shared across GeminiJudgeAdapter and
-OllamaJudgeAdapter (DRY + SRP + OCP).
+evaluation into a composable function shared across GeminiLlmJudgeAdapter and
+OllamaLlmJudgeAdapter (DRY + SRP + OCP).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from cresmo.domain.value_objects import (
     EvaluationContext,
     JudgeEvaluation,
 )
-from cresmo.infrastructure.adapters.judges.criterion_parser import (
+from cresmo.infrastructure.adapters.llm_judge.criterion_parser import (
     clean_json_markdown,
     parse_criteria_scores,
 )
@@ -81,7 +81,9 @@ def evaluate_prompt_judge(
     try:
         parsed = json.loads(clean_json_markdown(raw_response_text))
     except json.JSONDecodeError as err:
-        logger.error("Failed to parse %s judge response as JSON: %s", provider_name, raw_response_text)
+        logger.error(
+            "Failed to parse %s judge response as JSON: %s", provider_name, raw_response_text
+        )
         raise ValueError(
             f"{provider_name} judge returned non-JSON output: {raw_response_text}"
         ) from err

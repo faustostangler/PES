@@ -24,7 +24,7 @@ from cresmo.application.ports import (
     ChannelTaxonomyPort,
     LedgerRepositoryPort,
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     MediaIngestionPort,
     MetricName,
     MetricsPort,
@@ -83,7 +83,7 @@ class TestCresmoPipelineInitializationAndProperties:
         mock_t = MagicMock(spec=TelemetryPort)
         mock_m = MagicMock(spec=MetricsPort)
         mock_factory = MagicMock(spec=StageFactory)
-        mock_llm = MagicMock(spec=LLMTransformationPort)
+        mock_llm = MagicMock(spec=LlmSynthesisPort)
         mock_judge = MagicMock(spec=LlmJudgePort)
         mock_prompt = MagicMock(spec=PromptProviderPort)
 
@@ -91,8 +91,8 @@ class TestCresmoPipelineInitializationAndProperties:
         runner.telemetry_port = mock_t
         runner.metrics_port = mock_m
         runner.stage_factory = mock_factory
-        runner.llm_transformation_port = mock_llm
-        runner.llm_judge = mock_judge
+        runner.llm_synthesis_port = mock_llm
+        runner.llm_judge_port = mock_judge
         runner.prompt_provider = mock_prompt
 
         pipeline = CresmoPipeline(
@@ -109,8 +109,8 @@ class TestCresmoPipelineInitializationAndProperties:
         assert pipeline.telemetry_port is mock_t
         assert pipeline.metrics_port is mock_m
         assert pipeline.stage_runner.stage_factory is mock_factory
-        assert pipeline.stage_runner.llm_transformation_port is mock_llm
-        assert pipeline.stage_runner.llm_judge is mock_judge
+        assert pipeline.stage_runner.llm_synthesis_port is mock_llm
+        assert pipeline.stage_runner.llm_judge_port is mock_judge
         assert pipeline.stage_runner.prompt_provider is mock_prompt
 
     def test_init_inherits_stage_runner_telemetry_and_metrics_ports(self) -> None:
@@ -867,7 +867,9 @@ class TestCresmoPipelineRunForSources:
 
         pipeline.ingest_raw_transcript.execute = MagicMock(return_value=sample_raw)
 
-        with patch.object(pipeline, "execute", return_value=MagicMock(spec=PipelineResult)) as mock_exec:
+        with patch.object(
+            pipeline, "execute", return_value=MagicMock(spec=PipelineResult)
+        ) as mock_exec:
             res = pipeline.run_for_video(
                 video_url="https://youtube.com/watch?v=v123",
                 expansion_max_passes=2,
@@ -903,7 +905,9 @@ class TestCresmoPipelineRunForSources:
         sample_raw = MagicMock(spec=StageTranscript)
         pipeline.ingest_raw_transcript.execute = MagicMock(return_value=sample_raw)
 
-        with patch.object(pipeline, "execute", return_value=MagicMock(spec=PipelineResult)) as mock_exec:
+        with patch.object(
+            pipeline, "execute", return_value=MagicMock(spec=PipelineResult)
+        ) as mock_exec:
             pipeline.run_for_video("https://youtube.com/watch?v=defaults")
             mock_exec.assert_called_once_with(
                 raw=sample_raw,
@@ -1256,7 +1260,9 @@ class TestCresmoPipelineRunForSources:
         assert failed_entry.media_url == "https://cresmo.internal/content/c_led_2"
         assert failed_entry.title == "Content c_led_2"
         assert failed_entry.error_message == "stage exploded"
-        assert failed_entry.started_at == mock_ledger.save_entry.call_args_list[0].args[0].started_at
+        assert (
+            failed_entry.started_at == mock_ledger.save_entry.call_args_list[0].args[0].started_at
+        )
         assert failed_entry.completed_at is not None
         assert failed_entry.completed_at.tzinfo == UTC
 

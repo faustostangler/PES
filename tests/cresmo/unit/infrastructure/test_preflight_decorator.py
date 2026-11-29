@@ -15,14 +15,14 @@ from cresmo.domain.value_objects.quality import (
     JudgeCriterion,
     JudgeEvaluation,
 )
-from cresmo.infrastructure.adapters.judges.preflight_decorator import (
-    MechanicalPreflightJudgeDecorator,
+from cresmo.infrastructure.adapters.llm_judge.preflight_decorator import (
+    MechanicalPreflightLlmJudgeDecorator,
 )
 
 
 def test_short_circuits_when_mechanical_invariants_fail() -> None:
     mock_inner_judge = MagicMock(spec=LlmJudgePort)
-    decorator = MechanicalPreflightJudgeDecorator(inner_judge=mock_inner_judge)
+    decorator = MechanicalPreflightLlmJudgeDecorator(inner_judge=mock_inner_judge)
 
     # Invalid fluid prose: contains em-dash and doesn't start with '## '
     invalid_candidate = "Texto sem título — com travessão proibido."
@@ -59,7 +59,7 @@ def test_delegates_to_inner_judge_when_mechanical_invariants_pass() -> None:
     )
     mock_inner_judge.evaluate.return_value = expected_evaluation
 
-    decorator = MechanicalPreflightJudgeDecorator(inner_judge=mock_inner_judge)
+    decorator = MechanicalPreflightLlmJudgeDecorator(inner_judge=mock_inner_judge)
 
     valid_candidate = (
         "## Título Válido\n\nTexto em prosa sem travessões, sem bullets e estruturado corretamente."
@@ -88,7 +88,7 @@ def test_short_circuits_gap_filler_and_delegates_unmapped_stage() -> None:
         provider="gemini",
     )
     mock_inner_judge.evaluate.return_value = expected_eval
-    decorator = MechanicalPreflightJudgeDecorator(inner_judge=mock_inner_judge)
+    decorator = MechanicalPreflightLlmJudgeDecorator(inner_judge=mock_inner_judge)
 
     gap_context = EvaluationContext(
         stage_name="gap_filler",
@@ -115,7 +115,7 @@ def test_short_circuits_gap_filler_and_delegates_unmapped_stage() -> None:
 
 def test_short_circuits_long_expander_mechanical_invariants() -> None:
     mock_inner_judge = MagicMock(spec=LlmJudgePort)
-    decorator = MechanicalPreflightJudgeDecorator(inner_judge=mock_inner_judge)
+    decorator = MechanicalPreflightLlmJudgeDecorator(inner_judge=mock_inner_judge)
 
     long_context = EvaluationContext(
         stage_name="long_expander",
@@ -133,7 +133,7 @@ def test_short_circuits_long_expander_mechanical_invariants() -> None:
 
 def test_short_circuits_wide_expander_mechanical_invariants() -> None:
     mock_inner_judge = MagicMock(spec=LlmJudgePort)
-    decorator = MechanicalPreflightJudgeDecorator(inner_judge=mock_inner_judge)
+    decorator = MechanicalPreflightLlmJudgeDecorator(inner_judge=mock_inner_judge)
 
     wide_context = EvaluationContext(
         stage_name="wide_expander",

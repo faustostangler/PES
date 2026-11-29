@@ -135,9 +135,7 @@ class AtomicNoteVaultHandler:
             lines.append(f"{_LINE_CAUSE_PREFIX}{note.causal_matrix.cause}")
             lines.append(f"{_LINE_EFFECT_PREFIX}{note.causal_matrix.effect}")
             if note.causal_matrix.epistemic_attribution:
-                lines.append(
-                    f"{_LINE_ATTRIB_PREFIX}{note.causal_matrix.epistemic_attribution}"
-                )
+                lines.append(f"{_LINE_ATTRIB_PREFIX}{note.causal_matrix.epistemic_attribution}")
             lines.append("")
 
         if note.cross_context:

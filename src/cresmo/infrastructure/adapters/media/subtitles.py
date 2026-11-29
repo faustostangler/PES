@@ -156,8 +156,7 @@ def find_in_auto_captions(
     original_keys.sort(
         key=lambda key: (
             0
-            if (is_pt_video and _LANG_CODE_PT in key)
-            or (not is_pt_video and _LANG_CODE_EN in key)
+            if (is_pt_video and _LANG_CODE_PT in key) or (not is_pt_video and _LANG_CODE_EN in key)
             else 1
         )
     )

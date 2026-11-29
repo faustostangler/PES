@@ -75,8 +75,8 @@ PROMPT_VARIABLE_SCHEMAS: Mapping[PromptKey, PromptVariableSchema] = {
         key=PromptKey.JUDGE_GAP_FILLER,
         aliases={},
     ),
-    PromptKey.OLLAMA_CRITIQUE: PromptVariableSchema(
-        key=PromptKey.OLLAMA_CRITIQUE,
+    PromptKey.CRITIQUE_SYNTHESIS: PromptVariableSchema(
+        key=PromptKey.CRITIQUE_SYNTHESIS,
         aliases={},
     ),
     PromptKey.LONG_EXPANDER: PromptVariableSchema(

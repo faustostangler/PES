@@ -21,7 +21,7 @@ import structlog
 
 from cresmo.application.ports import (
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpPromptProviderPort,
     PromptProviderPort,
 )
@@ -147,7 +147,7 @@ class DiscoverAtomicInventoryUseCase:
 
     def __init__(
         self,
-        llm_synthesis_port: LLMTransformationPort,
+        llm_synthesis_port: LlmSynthesisPort,
         prompt_provider: PromptProviderPort | None = None,
         temperature: float = DEFAULT_INVENTORY_TEMPERATURE,
         max_rewrites: int = DEFAULT_INVENTORY_MAX_REWRITES,
@@ -186,7 +186,7 @@ class DiscoverAtomicInventoryUseCase:
         user_id: str,
     ) -> Any:
         """Query LLM synthesis port and extract candidate JSON inventory."""
-        raw_response = self.llm_synthesis_port.transform(
+        raw_response = self.llm_synthesis_port.synthesize(
             prompt=prompt,
             temperature=self.temperature,
             trace_id=trace_id,

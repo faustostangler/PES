@@ -138,4 +138,6 @@ def extract_json_data(raw_content: str) -> Any:
             return extracted[0]
         return extracted
 
-    raise ValueError(f"Failed to extract valid JSON payload: {raw_content[:ERROR_SNIPPET_MAX_CHARS]}")
+    raise ValueError(
+        f"Failed to extract valid JSON payload: {raw_content[:ERROR_SNIPPET_MAX_CHARS]}"
+    )

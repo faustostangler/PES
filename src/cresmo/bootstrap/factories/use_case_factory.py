@@ -4,11 +4,13 @@ Conforms to:
 - ADR-001: Modular Monolith Domain Integrity
 - ADR-002: Presentation CLI & Humble Object
 - ADR-074: Hierarchical Immutable Settings & Pure Domain Policies
+- ADR-079: Unified Two-Role LLM Architecture & Configurable Provider Chains
+- ADR-080: Symmetric LlmSynthesis <-> LlmJudge & LlmProvidersSettings Decoupling
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Final
 
 from cresmo.application.ports import MediaIngestionPort, MetricsPort, VaultRepositoryPort
@@ -21,19 +23,24 @@ from cresmo.application.use_cases.indexing.index_raw_transcripts import IndexRaw
 from cresmo.application.use_cases.unify_duplicate_notes import UnifyDuplicateNotesUseCase
 from cresmo.bootstrap.factories.adapter_factory import (
     build_gemini_credential_pool,
-    build_indexing_adapter,
     build_media_ingestion_adapter,
     build_prompt_provider,
     build_taxonomy_adapter,
     build_vault_adapter,
 )
-from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
+from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
+from cresmo.bootstrap.factories.llm_synthesis_factory import build_llm_synthesis_adapter
 from cresmo.bootstrap.factories.telemetry_factory import (
     build_anonymizer_adapter,
     build_telemetry_adapter,
     resolve_langfuse_client,
 )
-from cresmo.infrastructure.config import CresmoSettings, resolve_shared_settings
+from cresmo.infrastructure.config import (
+    CresmoSettings,
+    LlmJudgeProviderName,
+    LlmSynthesisProviderName,
+    resolve_shared_settings,
+)
 
 PROVIDER_GEMINI: Final[str] = "gemini"
 
@@ -93,10 +100,12 @@ def build_concat_master_use_case(
 
 def build_index_raw_use_case(
     settings: CresmoSettings | None = None,
-    web_index: bool = False,
+    *,
+    llm_synthesis_providers: Sequence[LlmSynthesisProviderName] | None = None,
+    llm_judge_providers: Sequence[LlmJudgeProviderName] | None = None,
     model_override: str | None = None,
 ) -> IndexRawTranscriptsUseCase:
-    """Instantiate IndexRawTranscriptsUseCase selecting between local Ollama and Gemini Web API."""
+    """Instantiate IndexRawTranscriptsUseCase with injected synthesis and judge provider chains."""
     resolved = resolve_shared_settings(settings)
     vault_port = build_vault_adapter(resolved.storage)
     anonymizer = build_anonymizer_adapter(resolved.observability)
@@ -105,21 +114,32 @@ def build_index_raw_use_case(
         resolved.observability, langfuse_client=langfuse_client
     )
     prompt_provider = build_prompt_provider(resolved, langfuse_client=langfuse_client)
-    uses_gemini = (
-        web_index
-        or resolved.llm.indexing_provider == PROVIDER_GEMINI
-        or resolved.judge.provider == PROVIDER_GEMINI
+    resolved_synth_providers = (
+        tuple(llm_synthesis_providers)
+        if llm_synthesis_providers is not None
+        else resolved.llm_synthesis.providers
     )
-    gemini_pool = build_gemini_credential_pool(resolved.llm.gemini) if uses_gemini else None
-    llm_indexing_port = build_indexing_adapter(
-        resolved.llm,
-        web_index=web_index,
+    resolved_judge_providers = (
+        tuple(llm_judge_providers)
+        if llm_judge_providers is not None
+        else resolved.llm_judge.providers
+    )
+    uses_gemini = (
+        PROVIDER_GEMINI in resolved_synth_providers or PROVIDER_GEMINI in resolved_judge_providers
+    )
+    gemini_pool = (
+        build_gemini_credential_pool(resolved.llm_providers.gemini) if uses_gemini else None
+    )
+    llm_synthesis_port = build_llm_synthesis_adapter(
+        resolved,
+        providers=resolved_synth_providers,
         model_override=model_override,
         telemetry_port=telemetry_port,
         credential_pool=gemini_pool,
     )
     llm_judge_port = build_llm_judge_adapter(
         resolved,
+        providers=resolved_judge_providers,
         telemetry_port=telemetry_port,
         prompt_provider=prompt_provider,
         credential_pool=gemini_pool,
@@ -129,10 +149,10 @@ def build_index_raw_use_case(
 
     return IndexRawTranscriptsUseCase(
         vault_port=vault_port,
-        llm_indexing_port=llm_indexing_port,
+        llm_synthesis_port=llm_synthesis_port,
         prompt_provider=prompt_provider,
         max_chars=resolved.pipeline.raw_index_max_chars,
-        temperature=resolved.llm.ollama.indexing_temperature,
+        temperature=resolved.llm_synthesis.ollama.indexing_temperature,
         language=resolved.pipeline.language,
         max_rewrites=resolved.pipeline.stages.raw_index_max_attempts,
         llm_judge_port=llm_judge_port,

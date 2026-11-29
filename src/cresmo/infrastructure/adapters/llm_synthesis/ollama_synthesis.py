@@ -1,6 +1,6 @@
 """Local Ollama LLM Infrastructure Adapter.
 
-Implements LLMTransformationPort using local Ollama REST API endpoints (/api/chat, /api/generate, /api/ps)
+Implements LlmSynthesisPort using local Ollama REST API endpoints (/api/chat, /api/generate, /api/ps)
 without external dependencies, providing zero-quota offline conceptual synthesis with actionable
 diagnostics when the local daemon is not running.
 
@@ -8,6 +8,7 @@ Conforms to:
     - ADR-001: Modular Monolith Domain Integrity
     - ADR-065: Hierarchical Stage-Scoped Telemetry Nomenclature
     - ADR-070: Unified Hexagonal Telemetry Port & Typed Span Handle
+    - ADR-079: Unified Two-Role LLM Architecture & Configurable Provider Chains
     - SPEC-001: Core Knowledge Synthesis Specifications
 """
 
@@ -24,7 +25,7 @@ from typing import Any, Final
 import structlog
 
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpTelemetryPort,
     SpanKind,
     TelemetryPort,
@@ -34,7 +35,7 @@ from cresmo.domain.exceptions import LLMInfrastructureError
 from cresmo.domain.value_objects import ChatPrompt
 from cresmo.infrastructure.adapters.telemetry.genai import build_genai_attributes
 
-__all__ = ["OllamaLLMAdapter"]
+__all__ = ["OllamaLlmSynthesisAdapter"]
 
 logger = structlog.get_logger(__name__)
 
@@ -76,8 +77,8 @@ _KEY_PROMPT_EVAL_COUNT: Final[str] = "prompt_eval_count"
 _KEY_EVAL_COUNT: Final[str] = "eval_count"
 
 
-class OllamaLLMAdapter(LLMTransformationPort):
-    """Hexagonal Adapter connecting to a local Ollama daemon for offline LLM transformation.
+class OllamaLlmSynthesisAdapter(LlmSynthesisPort):
+    """Hexagonal Adapter connecting to a local Ollama daemon for offline LLM synthesis.
 
     Acts as an Anti-Corruption Layer (ACL) shielding domain and application layers from
     urllib HTTP transport anomalies, translating raw socket errors into domain LLMInfrastructureError
@@ -154,7 +155,7 @@ class OllamaLLMAdapter(LLMTransformationPort):
                     return
                 ps_data: dict[str, Any] = json.loads(response.read().decode(_UTF8_ENCODING))
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            logger.debug("[OllamaLLMAdapter] GPU status probe failed (non-fatal): %s", exc)
+            logger.debug("[OllamaLlmSynthesisAdapter] GPU status probe failed (non-fatal): %s", exc)
             return
 
         models: list[dict[str, Any]] = ps_data.get(_KEY_MODELS, [])
@@ -173,14 +174,14 @@ class OllamaLLMAdapter(LLMTransformationPort):
         size_vram: int = active.get(_KEY_SIZE_VRAM, 0)
         if size_vram == 0:
             logger.warning(
-                "[OllamaLLMAdapter] ⚠️  GPU probe: model '%s' is running on CPU RAM only "
+                "[OllamaLlmSynthesisAdapter] ⚠️  GPU probe: model '%s' is running on CPU RAM only "
                 "(size_vram=0). Inference will be significantly slower (300 s+ per request). "
                 "Fix NVIDIA drivers with 'sudo nvidia-smi' and restart Ollama to re-enable GPU.",
                 self.model,
             )
         else:
             logger.info(
-                "[OllamaLLMAdapter] ✅ GPU probe: model '%s' loaded in VRAM (%.1f MB).",
+                "[OllamaLlmSynthesisAdapter] ✅ GPU probe: model '%s' loaded in VRAM (%.1f MB).",
                 self.model,
                 size_vram / _BYTES_PER_MIB,
             )
@@ -206,7 +207,7 @@ class OllamaLLMAdapter(LLMTransformationPort):
 
         start_time = time.perf_counter()
         logger.info(
-            "[OllamaLLMAdapter] Preloading model '%s' at %s (keep_alive: %s, timeout: %.0fs)...",
+            "[OllamaLlmSynthesisAdapter] Preloading model '%s' at %s (keep_alive: %s, timeout: %.0fs)...",
             self.model,
             self.base_url,
             self.keep_alive,
@@ -221,7 +222,7 @@ class OllamaLLMAdapter(LLMTransformationPort):
                     duration = time.perf_counter() - start_time
                     done_reason = response_json.get(_KEY_DONE_REASON, _DONE_REASON_LOAD)
                     logger.info(
-                        "[OllamaLLMAdapter] Model '%s' successfully loaded into memory in %.2fs (reason: %s).",
+                        "[OllamaLlmSynthesisAdapter] Model '%s' successfully loaded into memory in %.2fs (reason: %s).",
                         self.model,
                         duration,
                         done_reason,
@@ -236,22 +237,22 @@ class OllamaLLMAdapter(LLMTransformationPort):
                 msg = f"Model '{self.model}' not found in Ollama (HTTP 404) at {self.base_url}. Run 'ollama pull {self.model}'."
             else:
                 msg = f"Ollama HTTP {exc.code} during warmup at {self.base_url}: {exc.reason}."
-            logger.warning("[OllamaLLMAdapter] %s", msg)
+            logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
             raise LLMInfrastructureError(msg) from exc
         except TimeoutError as exc:
             msg = f"Ollama timed out loading model '{self.model}' after {effective_timeout:.0f}s. Check system RAM/VRAM."
-            logger.warning("[OllamaLLMAdapter] %s", msg)
+            logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
             raise LLMInfrastructureError(msg) from exc
         except urllib.error.URLError as exc:
             if isinstance(getattr(exc, "reason", None), TimeoutError):
                 msg = f"Ollama timed out loading model '{self.model}' after {effective_timeout:.0f}s. Check system RAM/VRAM."
             else:
-                msg = f"Ollama unreachable at {self.base_url}. Run 'ollama serve' or pass '--web-index'."
-            logger.warning("[OllamaLLMAdapter] %s", msg)
+                msg = f"Ollama unreachable at {self.base_url}. Run 'ollama serve' or configure CRESMO_LLM_SYNTHESIS__PROVIDERS."
+            logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
             raise LLMInfrastructureError(msg) from exc
         except Exception as exc:
             msg = f"Ollama warmup error at {self.base_url}: {exc}."
-            logger.warning("[OllamaLLMAdapter] %s", msg)
+            logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
             raise LLMInfrastructureError(msg) from exc
 
     def _dispatch_warmup_locked(self, timeout_seconds: float | None = None) -> None:
@@ -283,7 +284,7 @@ class OllamaLLMAdapter(LLMTransformationPort):
         )
         self._warmup_thread.start()
         logger.info(
-            "[OllamaLLMAdapter] Dispatched asynchronous background warmup for model '%s' (keep_alive: %s)...",
+            "[OllamaLlmSynthesisAdapter] Dispatched asynchronous background warmup for model '%s' (keep_alive: %s)...",
             self.model,
             self.keep_alive,
         )
@@ -328,7 +329,7 @@ class OllamaLLMAdapter(LLMTransformationPort):
                 f"Ollama timed out waiting for background warmup of model '{self.model}' "
                 f"after {effective_timeout:.0f}s. Check system RAM/VRAM."
             )
-            logger.warning("[OllamaLLMAdapter] %s", msg)
+            logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
             raise LLMInfrastructureError(msg)
 
         with self._warmup_lock:
@@ -336,7 +337,7 @@ class OllamaLLMAdapter(LLMTransformationPort):
                 raise self._warmup_error
             return self._is_warmed_up
 
-    def transform(
+    def synthesize(
         self,
         prompt: ChatPrompt,
         temperature: float | None = None,
@@ -345,7 +346,7 @@ class OllamaLLMAdapter(LLMTransformationPort):
         session_id: str | None = None,
         user_id: str | None = None,
     ) -> str:
-        """Execute text transformation on local Ollama instance inside a TelemetryPort generation span.
+        """Execute text synthesis on local Ollama instance inside a TelemetryPort generation span.
 
         Args:
             prompt: Domain ChatPrompt containing sequential messages and optional system instruction.
@@ -427,34 +428,34 @@ class OllamaLLMAdapter(LLMTransformationPort):
             except TimeoutError as exc:
                 msg = (
                     f"Ollama timed out at {self.base_url} ({self.timeout_seconds:.0f}s). "
-                    "Run 'ollama serve' or pass '--web-index'."
+                    "Run 'ollama serve' or configure CRESMO_LLM_SYNTHESIS__PROVIDERS."
                 )
-                logger.warning("[OllamaLLMAdapter] %s", msg)
+                logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
                 raise LLMInfrastructureError(msg) from exc
             except urllib.error.HTTPError as exc:
                 msg = (
                     f"Ollama HTTP {exc.code} at {self.base_url}: {exc.reason}. "
                     "Run 'ollama list' to verify model."
                 )
-                logger.warning("[OllamaLLMAdapter] %s", msg)
+                logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
                 raise LLMInfrastructureError(msg) from exc
             except urllib.error.URLError as exc:
                 if isinstance(getattr(exc, "reason", None), TimeoutError):
                     msg = (
                         f"Ollama timed out at {self.base_url} ({self.timeout_seconds:.0f}s). "
-                        "Run 'ollama serve' or pass '--web-index'."
+                        "Run 'ollama serve' or configure CRESMO_LLM_SYNTHESIS__PROVIDERS."
                     )
                 else:
                     msg = (
                         f"Ollama unreachable at {self.base_url}. "
-                        "Run 'ollama serve' or pass '--web-index'."
+                        "Run 'ollama serve' or configure CRESMO_LLM_SYNTHESIS__PROVIDERS."
                     )
-                logger.warning("[OllamaLLMAdapter] %s", msg)
+                logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
                 raise LLMInfrastructureError(msg) from exc
             except Exception as exc:
                 msg = (
                     f"Ollama error at {self.base_url}: {exc}. "
-                    "Run 'ollama serve' or pass '--web-index'."
+                    "Run 'ollama serve' or configure CRESMO_LLM_SYNTHESIS__PROVIDERS."
                 )
-                logger.warning("[OllamaLLMAdapter] %s", msg)
+                logger.warning("[OllamaLlmSynthesisAdapter] %s", msg)
                 raise LLMInfrastructureError(msg) from exc

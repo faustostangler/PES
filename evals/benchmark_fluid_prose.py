@@ -43,9 +43,9 @@ for path in (str(SRC_DIR), str(REPO_ROOT)):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-from cresmo.application.ports import LLMTransformationPort, PromptProviderPort  # noqa: E402
+from cresmo.application.ports import LlmSynthesisPort, PromptProviderPort  # noqa: E402
 from cresmo.bootstrap.factories.adapter_factory import build_prompt_provider  # noqa: E402
-from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter  # noqa: E402
+from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter  # noqa: E402
 from cresmo.domain.value_objects.prompt import PromptKey  # noqa: E402
 from cresmo.domain.value_objects.quality import (  # noqa: E402
     DEFAULT_FLUID_PROSE_WEIGHTS,
@@ -54,8 +54,12 @@ from cresmo.domain.value_objects.quality import (  # noqa: E402
     JudgeCriterion,
     JudgeEvaluation,
 )
-from cresmo.infrastructure.adapters.llm.gemini_adapter import GeminiLLMAdapter  # noqa: E402
-from cresmo.infrastructure.adapters.llm.ollama_llm_adapter import OllamaLLMAdapter  # noqa: E402
+from cresmo.infrastructure.adapters.llm_synthesis.gemini_synthesis import (  # noqa: E402
+    GeminiLlmSynthesisAdapter,
+)
+from cresmo.infrastructure.adapters.llm_synthesis.ollama_synthesis import (  # noqa: E402
+    OllamaLlmSynthesisAdapter,
+)
 from cresmo.infrastructure.config import CresmoSettings  # noqa: E402
 
 logger = structlog.get_logger("benchmark_generators")
@@ -250,32 +254,34 @@ def build_generator_adapter(
     model_name: str,
     settings: CresmoSettings,
     temperature: float = 0.2,
-) -> LLMTransformationPort:
+) -> LlmSynthesisPort:
     """Instantiate candidate generator LLM adapter."""
     prov = provider.lower().strip()
     if prov == "gemini":
-        gemini_cfg = settings.llm.gemini
-        api_keys = [k.get_secret_value() for k in gemini_cfg.api_keys]
+        gemini_prov = settings.llm_providers.gemini
+        gemini_synth = settings.llm_synthesis.gemini
+        api_keys = [k.get_secret_value() for k in gemini_prov.api_keys]
         if not api_keys:
             raise ValueError(
-                "CRESMO_LLM__GEMINI__API_KEYS is required to test Gemini models. Set it in .env or environment."
+                "CRESMO_LLM_PROVIDERS__GEMINI__API_KEYS is required to test Gemini models. Set it in .env or environment."
             )
-        return GeminiLLMAdapter(
+        return GeminiLlmSynthesisAdapter(
             api_keys=api_keys,
             model_name=model_name,
-            max_output_tokens=gemini_cfg.max_output_tokens,
-            thinking_level=gemini_cfg.thinking_level,
+            max_output_tokens=gemini_prov.max_output_tokens,
+            thinking_level=gemini_synth.thinking_level,
         )
 
     if prov == "ollama":
-        ollama_cfg = settings.llm.ollama
-        return OllamaLLMAdapter(
-            base_url=ollama_cfg.base_url,
+        ollama_prov = settings.llm_providers.ollama
+        ollama_synth = settings.llm_synthesis.ollama
+        return OllamaLlmSynthesisAdapter(
+            base_url=ollama_prov.base_url,
             model=model_name,
-            timeout_seconds=ollama_cfg.timeout_seconds,
+            timeout_seconds=ollama_prov.timeout_seconds,
             default_temperature=temperature,
-            num_predict=ollama_cfg.num_predict,
-            keep_alive=ollama_cfg.keep_alive,
+            num_predict=ollama_synth.num_predict,
+            keep_alive=ollama_prov.keep_alive,
         )
 
     raise ValueError(
@@ -355,7 +361,7 @@ def run_benchmark_for_model(
         candidate_text = ""
         gen_error: str | None = None
         try:
-            candidate_text = generator.transform(prompt=chat_prompt, temperature=temperature)
+            candidate_text = generator.synthesize(prompt=chat_prompt, temperature=temperature)
         except Exception as exc:  # noqa: BLE001
             gen_error = f"Generator Error: {exc}"
             logger.error("Falha na geração da amostra '%s': %s", sample.sample_id, exc)
@@ -652,7 +658,7 @@ def benchmark(
             "--models",
             help=(
                 "List of model identifiers to test sequentially (default: configured in "
-                "CresmoSettings.judge.benchmark_models)"
+                "CresmoSettings.llm_judge.benchmark_models)"
             ),
         ),
     ] = None,
@@ -707,7 +713,7 @@ def benchmark(
         os.environ["LANGFUSE_HOST"] = langfuse_cfg.host
 
     # 1. Resolve Target Models
-    default_models = list(settings.judge.benchmark_models)
+    default_models = list(settings.llm_judge.benchmark_models)
     raw_models = models if models else default_models
     if "all" in [m.lower() for m in raw_models]:
         raw_models = default_models

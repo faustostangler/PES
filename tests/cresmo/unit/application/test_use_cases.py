@@ -38,7 +38,7 @@ from cresmo.domain.value_objects import (
 )
 from tests.doubles.mock_adapters import (
     InMemoryVaultAdapter,
-    MockLLMAdapter,
+    MockLlmSynthesisAdapter,
     MockMediaIngestionPort,
 )
 
@@ -117,9 +117,9 @@ class TestDiscoverAtomicInventory:
                 {"title": "Oligarquia de Ferro", "type": "concept"},
             ]
         )
-        llm_port = MockLLMAdapter(responses=[llm_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_json])
 
-        use_case = DiscoverAtomicInventoryUseCase(llm_port)
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port)
         inventory = use_case.execute(compendium)
 
         assert len(inventory.items) == 2
@@ -128,8 +128,8 @@ class TestDiscoverAtomicInventory:
         assert "Oligarquia de Ferro" in titles
 
         # Verify strict behavioral port verification
-        assert len(llm_port.call_history) == 1
-        call = llm_port.call_history[0]
+        assert len(llm_synthesis_port.call_history) == 1
+        call = llm_synthesis_port.call_history[0]
         assert call["temperature"] == 0.0
         assert call["session_id"] == "Example Channel:dQw4w9WgXcQ"
         assert call["user_id"] == "anonymous"
@@ -151,12 +151,12 @@ class TestDiscoverAtomicInventory:
             ),
         )
         llm_json = json.dumps([{"title": "Vilfredo Pareto", "type": "entity"}])
-        llm_port = MockLLMAdapter(responses=[llm_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_json])
 
-        use_case = DiscoverAtomicInventoryUseCase(llm_port)
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port)
         use_case.execute(compendium)
 
-        call = llm_port.call_history[0]
+        call = llm_synthesis_port.call_history[0]
         assert call["session_id"] == "UC_TestChannelId:dQw4w9WgXcQ"
         assert call["user_id"] == "anonymous"
 
@@ -178,9 +178,9 @@ class TestDiscoverAtomicInventory:
                 {"title": "VILFREDO PARETO", "type": "entity"},
             ]
         )
-        llm_port = MockLLMAdapter(responses=[llm_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_json])
 
-        use_case = DiscoverAtomicInventoryUseCase(llm_port)
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port)
         inventory = use_case.execute(compendium)
 
         assert len(inventory.items) == 1
@@ -207,9 +207,9 @@ class TestDiscoverAtomicInventory:
                 {"title": "Unrecognized Typology", "type": "unknown_fantasy_type"},
             ]
         )
-        llm_port = MockLLMAdapter(responses=[llm_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_json])
 
-        use_case = DiscoverAtomicInventoryUseCase(llm_port)
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port)
         inventory = use_case.execute(compendium)
 
         assert len(inventory.items) == 1
@@ -229,9 +229,9 @@ class TestDiscoverAtomicInventory:
             ),
         )
         llm_json = json.dumps({"not": "a list", "title": "Vilfredo Pareto"})
-        llm_port = MockLLMAdapter(responses=[llm_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_json])
 
-        use_case = DiscoverAtomicInventoryUseCase(llm_port)
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port)
         with pytest.raises(
             DomainValidationError,
             match=r"Expected JSON array of entities for 'Teoria das Elites', got: dict",
@@ -280,10 +280,10 @@ class TestSynthesizeAtomicBatch:
                 }
             ]
         )
-        llm_port = MockLLMAdapter(responses=[batch_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_json])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         notes = use_case.execute(inv, compendium)
 
         assert len(notes) == 1
@@ -309,8 +309,8 @@ class TestSynthesizeAtomicBatch:
         assert vault_port.atomic_notes["vilfredo pareto"] == note
 
         # Verify strict port interactions
-        assert len(llm_port.call_history) == 1
-        call = llm_port.call_history[0]
+        assert len(llm_synthesis_port.call_history) == 1
+        call = llm_synthesis_port.call_history[0]
         assert call["session_id"] == "Example Channel:dQw4w9WgXcQ"
         assert call["user_id"] == "anonymous"
         user_prompt = call["prompt"].messages[-1].content
@@ -351,14 +351,14 @@ class TestSynthesizeAtomicBatch:
                 }
             ]
         )
-        llm_port = MockLLMAdapter(responses=[batch_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_json])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         use_case.execute(inv, compendium)
 
-        assert len(llm_port.call_history) == 1
-        call = llm_port.call_history[0]
+        assert len(llm_synthesis_port.call_history) == 1
+        call = llm_synthesis_port.call_history[0]
         assert call["session_id"] == "UC_TestChannelId:dQw4w9WgXcQ"
         assert call["user_id"] == "anonymous"
 
@@ -375,10 +375,10 @@ class TestSynthesizeAtomicBatch:
         )
         inv = AtomicEntityInventory(items=((NoteTitle("Vilfredo Pareto"), NoteType.ENTITY),))
         llm_json = json.dumps({"title": "Vilfredo Pareto", "type": "entity"})
-        llm_port = MockLLMAdapter(responses=[llm_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_json])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         with pytest.raises(
             DomainValidationError,
             match=r"Batch synthesis expected JSON array, got: dict",
@@ -400,10 +400,10 @@ class TestSynthesizeAtomicBatch:
         llm_json = json.dumps(
             [{"title": "Vilfredo Pareto", "type": "entity", "definition": "Short"}]
         )
-        llm_port = MockLLMAdapter(responses=[llm_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[llm_json])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         with pytest.raises(
             DomainValidationError,
             match=r"must contain at least 20 characters",
@@ -430,14 +430,14 @@ class TestSynthesizeAtomicBatch:
         vault_port.save_atomic_note(existing)
 
         inv = AtomicEntityInventory(items=((NoteTitle("vilfredo pareto"), NoteType.ENTITY),))
-        llm_port = MockLLMAdapter()
+        llm_synthesis_port = MockLlmSynthesisAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         notes = use_case.execute(inv, compendium)
 
         assert len(notes) == 1
         assert notes[0] == existing
-        assert len(llm_port.call_history) == 0
+        assert len(llm_synthesis_port.call_history) == 0
 
     def test_synthesize_batch_existing_note_alias_match_skips_llm(self) -> None:
         cid = ContentId("dQw4w9WgXcQ")
@@ -460,14 +460,14 @@ class TestSynthesizeAtomicBatch:
         vault_port.save_atomic_note(existing)
 
         inv = AtomicEntityInventory(items=((NoteTitle("pareto"), NoteType.ENTITY),))
-        llm_port = MockLLMAdapter()
+        llm_synthesis_port = MockLlmSynthesisAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         notes = use_case.execute(inv, compendium)
 
         assert len(notes) == 1
         assert notes[0] == existing
-        assert len(llm_port.call_history) == 0
+        assert len(llm_synthesis_port.call_history) == 0
 
     def test_synthesize_batch_existing_note_honorific_match_skips_llm(self) -> None:
         cid = ContentId("dQw4w9WgXcQ")
@@ -490,14 +490,14 @@ class TestSynthesizeAtomicBatch:
 
         # Inventory requests "Pedro II" without honorific prefix
         inv = AtomicEntityInventory(items=((NoteTitle("Pedro II"), NoteType.ENTITY),))
-        llm_port = MockLLMAdapter()
+        llm_synthesis_port = MockLlmSynthesisAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         notes = use_case.execute(inv, compendium)
 
         assert len(notes) == 1
         assert notes[0] == existing
-        assert len(llm_port.call_history) == 0
+        assert len(llm_synthesis_port.call_history) == 0
 
     def test_synthesize_batch_partitions_chunks_by_batch_size(self) -> None:
         cid = ContentId("dQw4w9WgXcQ")
@@ -556,14 +556,16 @@ class TestSynthesizeAtomicBatch:
                 },
             ]
         )
-        llm_port = MockLLMAdapter(responses=[chunk1_json, chunk2_json, chunk3_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(
+            responses=[chunk1_json, chunk2_json, chunk3_json]
+        )
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=2)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=2)
         notes = use_case.execute(inv, compendium)
 
         assert len(notes) == 5
-        assert len(llm_port.call_history) == 3
+        assert len(llm_synthesis_port.call_history) == 3
 
     def test_synthesize_batch_skips_malformed_entries_and_defaults_type(self) -> None:
         cid = ContentId("dQw4w9WgXcQ")
@@ -590,10 +592,10 @@ class TestSynthesizeAtomicBatch:
                 },
             ]
         )
-        llm_port = MockLLMAdapter(responses=[batch_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[batch_json])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port, batch_size=5)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port, batch_size=5)
         notes = use_case.execute(inv, compendium)
 
         assert len(notes) == 1
@@ -624,9 +626,9 @@ class TestReconcileMOCs:
                 }
             ]
         )
-        llm_port = MockLLMAdapter(responses=[moc_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[moc_json])
 
-        use_case = ReconcileMOCsUseCase(llm_port, vault_port)
+        use_case = ReconcileMOCsUseCase(llm_synthesis_port, vault_port)
         mocs = use_case.execute()
 
         assert len(mocs) == 1
@@ -638,15 +640,15 @@ class TestReconcileMOCs:
         assert vault_port.mocs.get("moc teoria politica") == moc
 
         # Verify strict port interactions
-        assert len(llm_port.call_history) == 1
-        call = llm_port.call_history[0]
+        assert len(llm_synthesis_port.call_history) == 1
+        call = llm_synthesis_port.call_history[0]
         user_prompt = call["prompt"].messages[-1].content
         assert '"title": "Vilfredo Pareto"' in user_prompt
         assert '"type": "entity"' in user_prompt
         assert '"domain": "Ciência Política"' in user_prompt
 
     def test_reconcile_mocs_init_options(self) -> None:
-        llm = MockLLMAdapter()
+        llm = MockLlmSynthesisAdapter()
         vault = InMemoryVaultAdapter()
         uc_def = ReconcileMOCsUseCase(llm, vault)
 
@@ -684,9 +686,9 @@ class TestReconcileMOCs:
                 },
             ]
         )
-        llm_port = MockLLMAdapter(responses=[moc_json])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[moc_json])
 
-        use_case = ReconcileMOCsUseCase(llm_port, vault_port)
+        use_case = ReconcileMOCsUseCase(llm_synthesis_port, vault_port)
         mocs = use_case.execute()
 
         assert len(mocs) == 1
@@ -712,8 +714,8 @@ class TestUseCasesEdgeCases:
                 text="Body content.\n\n### Extra Info\n\nComplementary info.",
             ),
         )
-        llm_port = MockLLMAdapter(responses=['{"not_a_list": true}'])
-        use_case = DiscoverAtomicInventoryUseCase(llm_port)
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=['{"not_a_list": true}'])
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port)
 
         with pytest.raises(DomainValidationError, match="Expected JSON array"):
             use_case.execute(compendium)
@@ -729,8 +731,8 @@ class TestUseCasesEdgeCases:
                 text="Body content.\n\n### Extra Info\n\nComplementary info.",
             ),
         )
-        llm_port = MockLLMAdapter(responses=["[]"])
-        use_case = DiscoverAtomicInventoryUseCase(llm_port)
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=["[]"])
+        use_case = DiscoverAtomicInventoryUseCase(llm_synthesis_port)
 
         with pytest.raises(DomainValidationError, match="No valid entities discovered"):
             use_case.execute(compendium)
@@ -747,10 +749,10 @@ class TestUseCasesEdgeCases:
             ),
         )
         inv = AtomicEntityInventory(items=((NoteTitle("Vilfredo Pareto"), NoteType.ENTITY),))
-        llm_port = MockLLMAdapter(responses=['{"not_a_list": true}'])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=['{"not_a_list": true}'])
         vault_port = InMemoryVaultAdapter()
 
-        use_case = SynthesizeAtomicBatchUseCase(llm_port, vault_port)
+        use_case = SynthesizeAtomicBatchUseCase(llm_synthesis_port, vault_port)
         with pytest.raises(DomainValidationError, match="Batch synthesis expected JSON array"):
             use_case.execute(inv, compendium)
 
@@ -762,8 +764,8 @@ class TestUseCasesEdgeCases:
             definition="Sociólogo italiano formulador do conceito de circulação das elites.",
         )
         vault_port.save_atomic_note(note)
-        llm_port = MockLLMAdapter(responses=['{"error": "not a list"}'])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=['{"error": "not a list"}'])
 
-        use_case = ReconcileMOCsUseCase(llm_port, vault_port)
+        use_case = ReconcileMOCsUseCase(llm_synthesis_port, vault_port)
         with pytest.raises(DomainValidationError, match="MOC reconciliation expected JSON array"):
             use_case.execute()

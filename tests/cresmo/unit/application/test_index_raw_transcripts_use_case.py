@@ -28,7 +28,7 @@ from cresmo.domain.value_objects import (
     MediaProvenance,
 )
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
-from tests.doubles.mock_adapters import InMemoryVaultAdapter, MockLLMAdapter
+from tests.doubles.mock_adapters import InMemoryVaultAdapter, MockLlmSynthesisAdapter
 
 _SAMPLE_VALID_SYNTHESIS = (
     "Minorias burocráticas governam as instituições políticas centrais. "
@@ -43,7 +43,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_index_single_transcript_success(self, caplog: pytest.LogCaptureFixture) -> None:
         caplog.set_level(logging.INFO)
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Circulação de Elites",
                 "Resumo conceitual da teoria das elites e oligarquias organizadas.",
@@ -54,7 +54,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
         )
 
@@ -111,14 +111,12 @@ class TestIndexRawTranscriptsUseCase:
     ) -> None:
         caplog.set_level(logging.INFO)
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
-            responses=["Conceito", "Resumo.", _SAMPLE_VALID_SYNTHESIS]
-        )
+        llm = MockLlmSynthesisAdapter(responses=["Conceito", "Resumo.", _SAMPLE_VALID_SYNTHESIS])
         prompt_provider = JsonPromptProvider()
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
         )
 
@@ -151,7 +149,7 @@ class TestIndexRawTranscriptsUseCase:
 
     def test_index_single_transcript_handles_legacy_comma_format(self) -> None:
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Teoria dos Jogos, Equilíbrios de Nash",
                 "Resumo sobre equilíbrio de Nash e estratégias interdependentes.",
@@ -162,7 +160,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
         )
 
@@ -189,12 +187,12 @@ class TestIndexRawTranscriptsUseCase:
         caplog.set_level(logging.WARNING)
         vault = InMemoryVaultAdapter()
         mock_llm = MagicMock()
-        mock_llm.transform.side_effect = RuntimeError("Ollama connection failed")
+        mock_llm.synthesize.side_effect = RuntimeError("Ollama connection failed")
         prompt_provider = JsonPromptProvider()
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             prompt_provider=prompt_provider,
         )
 
@@ -229,11 +227,11 @@ class TestIndexRawTranscriptsUseCase:
     def test_index_raw_rejects_raw_transcript(self) -> None:
         """ADR-028: IndexRawTranscriptsUseCase strictly rejects non-StageTranscript."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter()
+        llm = MockLlmSynthesisAdapter()
         prompt_provider = JsonPromptProvider()
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
         )
         with pytest.raises(
@@ -251,7 +249,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_self_healing_rewrite_loop_triggered_when_forbidden_prefix_returned(self) -> None:
         """Verify that when LLM returns forbidden prefix on concepts, a rewrite is requested."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Key concepts: Circulação de Elites",
                 "Circulação de Elites, Teoria das Elites",
@@ -263,7 +261,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             temperature=0.2,
             language="Português do Brasil",
@@ -295,7 +293,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_self_healing_rewrite_loop_exhausts_retries_and_defensively_cleans(self) -> None:
         """Verify that when LLM keeps returning forbidden prefix, retries stop at max_rewrites and cleans."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Palavras-chave: Conceito Teórico",
                 "Palavras-chave: Conceito Teórico",
@@ -308,7 +306,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             max_rewrites=2,
         )
@@ -338,7 +336,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_summary_judge_triggers_regeneration_on_false(self) -> None:
         """Verify that when summary judge returns false, summary is regenerated and re-judged."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Conceito Fiel",
                 "Resumo superficial com alucinação.",
@@ -366,7 +364,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             max_rewrites=2,
             llm_judge_port=mock_judge,
@@ -398,7 +396,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_concepts_judge_triggers_rewrite_on_false(self) -> None:
         """Verify that when concepts pass regex but judge returns false, rewrite is triggered."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Conceito Desconexo",
                 "Conceito Conexo, Teoria Central",
@@ -426,7 +424,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             max_rewrites=2,
             llm_judge_port=mock_judge,
@@ -458,7 +456,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_synthesis_judge_triggers_regeneration_on_false(self) -> None:
         """Verify that when synthesis judge returns false, synthesis is regenerated and re-judged."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Conceito Sólido",
                 "Resumo bem estruturado.",
@@ -486,7 +484,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             max_rewrites=2,
             llm_judge_port=mock_judge,
@@ -522,7 +520,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_synthesis_size_invalidation_triggers_retry(self) -> None:
         """Verify that when synthesis fails sizing heuristic (e.g. too few words), judge is skipped and retry triggered."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Conceito",
                 "Resumo completo.",
@@ -534,7 +532,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             max_rewrites=2,
         )
@@ -560,7 +558,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_infinite_retry_loop_when_max_rewrites_is_zero(self) -> None:
         """Verify that max_rewrites=0 allows unconstrained retries without aborting early."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Conceito Central",
                 "Resumo inicial.",
@@ -599,7 +597,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             max_rewrites=0,  # Unbounded / infinite loop mode
             llm_judge_port=mock_judge,
@@ -659,7 +657,7 @@ class TestIndexRawTranscriptsUseCase:
         """Verify that configured temperature is passed to generative transformations."""
         vault = InMemoryVaultAdapter()
         mock_llm = MagicMock()
-        mock_llm.transform.side_effect = [
+        mock_llm.synthesize.side_effect = [
             "Conceito",
             "Resumo explicativo.",
             _SAMPLE_VALID_SYNTHESIS,
@@ -668,7 +666,7 @@ class TestIndexRawTranscriptsUseCase:
 
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             prompt_provider=prompt_provider,
             temperature=0.35,
             language="Português do Brasil",
@@ -687,8 +685,8 @@ class TestIndexRawTranscriptsUseCase:
         entry = use_case.execute(transcript)
 
         assert entry is not None
-        assert mock_llm.transform.call_count == 3
-        calls = mock_llm.transform.call_args_list
+        assert mock_llm.synthesize.call_count == 3
+        calls = mock_llm.synthesize.call_args_list
         assert calls[0][1]["temperature"] == 0.35
         assert calls[1][1]["temperature"] == 0.35
         assert calls[2][1]["temperature"] == 0.35
@@ -700,7 +698,7 @@ class TestIndexRawTranscriptsUseCase:
         from cresmo.domain.value_objects import JudgeEvaluation
 
         mock_llm = MagicMock()
-        mock_llm.transform.return_value = "Conceito Extraído"
+        mock_llm.synthesize.return_value = "Conceito Extraído"
         mock_judge = MagicMock(spec=LlmJudgePort)
         mock_judge.evaluate.return_value = JudgeEvaluation(
             target_stage="raw_indexing_concepts",
@@ -712,7 +710,7 @@ class TestIndexRawTranscriptsUseCase:
         prompt_provider = JsonPromptProvider()
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             prompt_provider=prompt_provider,
             llm_judge_port=mock_judge,
             max_rewrites=1,
@@ -732,15 +730,15 @@ class TestIndexRawTranscriptsUseCase:
     def test_init_defaults_and_attributes(self) -> None:
         """Verify default configuration attributes and alias properties."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter()
+        llm = MockLlmSynthesisAdapter()
         prompt_provider = JsonPromptProvider()
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
         )
         assert use_case.vault_port is vault
-        assert use_case.llm_indexing_port is llm
+        assert use_case.llm_synthesis_port is llm
         assert use_case.prompt_provider is prompt_provider
         assert use_case.max_chars == 0
         assert use_case.temperature == 0.2
@@ -754,7 +752,7 @@ class TestIndexRawTranscriptsUseCase:
         mock_judge = MagicMock()
         use_case_with_judge = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             llm_judge_port=mock_judge,
             language="English",
@@ -767,13 +765,13 @@ class TestIndexRawTranscriptsUseCase:
     def test_init_raises_value_error_on_missing_required_ports(self) -> None:
         """Verify fail-fast validation on required ports and prompt provider."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter()
+        llm = MockLlmSynthesisAdapter()
         prompt_provider = JsonPromptProvider()
 
         with pytest.raises(ValueError) as exc1:
             IndexRawTranscriptsUseCase(
                 vault_port=None,
-                llm_indexing_port=llm,
+                llm_synthesis_port=llm,
                 prompt_provider=prompt_provider,
             )
         assert str(exc1.value) == "vault_port is required."
@@ -781,15 +779,15 @@ class TestIndexRawTranscriptsUseCase:
         with pytest.raises(ValueError) as exc2:
             IndexRawTranscriptsUseCase(
                 vault_port=vault,
-                llm_indexing_port=None,
+                llm_synthesis_port=None,
                 prompt_provider=prompt_provider,
             )
-        assert str(exc2.value) == "llm_indexing_port is required."
+        assert str(exc2.value) == "llm_synthesis_port is required."
 
         with pytest.raises(ValueError) as exc3:
             IndexRawTranscriptsUseCase(
                 vault_port=vault,
-                llm_indexing_port=llm,
+                llm_synthesis_port=llm,
                 prompt_provider=None,
             )
         assert str(exc3.value) == "prompt_provider is required."
@@ -797,7 +795,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_index_single_transcript_excerpt_slicing_and_fallback_title(self) -> None:
         """Verify max_chars excerpt slicing and fallback to video_id when title is empty."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Concept",
                 "Summary.",
@@ -807,7 +805,7 @@ class TestIndexRawTranscriptsUseCase:
         prompt_provider = JsonPromptProvider()
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             max_chars=1,
         )
@@ -834,7 +832,7 @@ class TestIndexRawTranscriptsUseCase:
         prompt_provider = JsonPromptProvider()
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=MockLLMAdapter(),
+            llm_synthesis_port=MockLlmSynthesisAdapter(),
             prompt_provider=prompt_provider,
         )
 
@@ -887,7 +885,7 @@ class TestIndexRawTranscriptsUseCase:
     def test_category_explicit_vs_classified_taxonomy(self) -> None:
         """Verify explicit category preservation and deterministic fallback taxonomy."""
         vault = InMemoryVaultAdapter()
-        llm = MockLLMAdapter(
+        llm = MockLlmSynthesisAdapter(
             responses=[
                 "Concept",
                 "Summary.",
@@ -907,7 +905,7 @@ class TestIndexRawTranscriptsUseCase:
         prompt_provider = JsonPromptProvider()
         use_case = IndexRawTranscriptsUseCase(
             vault_port=vault,
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompt_provider,
             taxonomy_port=_StubTaxonomy(),
         )

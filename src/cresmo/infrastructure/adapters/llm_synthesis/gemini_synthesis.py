@@ -21,21 +21,21 @@ import structlog
 from google.genai import types
 
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpTelemetryPort,
     SpanKind,
     TelemetryPort,
     resolve_llm_generation_span_name,
 )
 from cresmo.domain.value_objects import ChatPrompt, MessageRole
-from cresmo.infrastructure.adapters.llm.gemini_common import (
+from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
     build_thinking_config,
     execute_with_model_failover,
     generate_content_with_retry,
     is_transient_genai_error,
     resolve_effective_thinking_level,
 )
-from cresmo.infrastructure.adapters.llm.gemini_pool import GeminiCredentialPool
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 from cresmo.infrastructure.adapters.telemetry.genai import build_genai_attributes
 from cresmo.infrastructure.config import (
     DEFAULT_GEMINI_FALLBACK_MODEL,
@@ -45,14 +45,14 @@ from cresmo.infrastructure.config import (
     DEFAULT_GEMINI_TIMEOUT_SECONDS,
 )
 
-__all__ = ["GeminiLLMAdapter"]
+__all__ = ["GeminiLlmSynthesisAdapter"]
 
 logger = structlog.get_logger(__name__)
 
 _GEMINI_MODEL_PREFIX: Final[str] = "gemini:"
 _MOCK_CREDENTIAL_KEY: Final[str] = "mock-key"
 _API_KEY_LIST_SEPARATOR: Final[str] = ","
-_GEMINI_ADAPTER_LABEL: Final[str] = "GeminiLLMAdapter"
+_GEMINI_ADAPTER_LABEL: Final[str] = "GeminiLlmSynthesisAdapter"
 _GENAI_ROLE_MODEL: Final[str] = "model"
 _GENAI_ROLE_USER: Final[str] = "user"
 _GENAI_SYSTEM_GOOGLE: Final[str] = "google"
@@ -60,10 +60,10 @@ _GENAI_SYSTEM_GOOGLE: Final[str] = "google"
 _is_transient_genai_error = is_transient_genai_error
 
 
-class GeminiLLMAdapter(LLMTransformationPort):
-    """Production LLM adapter with Google Gemini API and injected TelemetryPort.
+class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
+    """Production LLM synthesis adapter with Google Gemini API and injected TelemetryPort.
 
-    Implements LLMTransformationPort as an Anti-Corruption Layer (ACL), wrapping
+    Implements LlmSynthesisPort as an Anti-Corruption Layer (ACL), wrapping
     Google GenAI client calls with bounded retries, model failover, thinking_level
     control, and detailed token usage tracking recorded through TelemetryPort.
 
@@ -87,7 +87,7 @@ class GeminiLLMAdapter(LLMTransformationPort):
         api_keys: list[str] | None = None,
         timeout_seconds: float = DEFAULT_GEMINI_TIMEOUT_SECONDS,
     ) -> None:
-        """Initialize GeminiLLMAdapter with model configuration and injected TelemetryPort.
+        """Initialize GeminiLlmSynthesisAdapter with model configuration and injected TelemetryPort.
 
         Args:
             api_key: Optional Gemini API key string. If None, SDK looks for GEMINI_API_KEY env.
@@ -132,7 +132,7 @@ class GeminiLLMAdapter(LLMTransformationPort):
                 )
             self._pool = GeminiCredentialPool(keys=parts, timeout=timeout_seconds)
 
-    def transform(
+    def synthesize(
         self,
         prompt: ChatPrompt,
         temperature: float | None = None,
@@ -141,7 +141,7 @@ class GeminiLLMAdapter(LLMTransformationPort):
         session_id: str | None = None,
         user_id: str | None = None,
     ) -> str:
-        """Execute text transformation contract with primary/fallback failover and TelemetryPort.
+        """Execute text synthesis contract with primary/fallback failover and TelemetryPort.
 
         Args:
             prompt: Domain ChatPrompt containing sequential messages and optional system instruction.

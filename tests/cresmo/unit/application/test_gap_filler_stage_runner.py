@@ -18,7 +18,7 @@ from cresmo.application.pipeline.stage_descriptor import StageConfig
 from cresmo.application.pipeline.stage_factory import StageFactory
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpMetricsPort,
     NoOpPromptProviderPort,
     NoOpTelemetryPort,
@@ -42,9 +42,7 @@ def sample_context() -> PipelineExecutionContext:
     return PipelineExecutionContext(
         user_identity=UserIdentity.worker(),
         channel=Channel(name="Historia", id=ChannelId("UC_hist")),
-        content=Content(
-            id=ContentId("vid_hist1"), title="Fundação", session_id="sess:gap_filler"
-        ),
+        content=Content(id=ContentId("vid_hist1"), title="Fundação", session_id="sess:gap_filler"),
     )
 
 
@@ -66,8 +64,8 @@ def test_gap_filler_execution_single_pass_override(
     sample_fluid_transcript: StageTranscript,
 ) -> None:
     """Verify gap_filler transforms StageTranscript into StageTranscript when max_passes=1 override is provided."""
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.return_value = (
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.return_value = (
         "## Fundação de Portugal\n\n"
         "Em 1096, o conde **Henrique de Borgonha** assumiu o governo.\n\n"
         "### Extra Info\n\n"
@@ -81,7 +79,7 @@ def test_gap_filler_execution_single_pass_override(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=stage_factory,
         )
     )
@@ -97,7 +95,7 @@ def test_gap_filler_execution_single_pass_override(
     assert result.content.id == ContentId("vid_hist1")
     assert "Henrique de Borgonha" in result.content.text
     assert "1066-1112" in result.content.text
-    assert mock_llm.transform.call_count == 1
+    assert mock_llm.synthesize.call_count == 1
 
 
 def test_gap_filler_execution_multi_pass_to_completion(
@@ -127,8 +125,8 @@ def test_gap_filler_execution_multi_pass_to_completion(
         "3. **Teresa de Leão** (1080-1130) governou como regente."
     )
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = [pass1_text, pass2_text, pass3_text]
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = [pass1_text, pass2_text, pass3_text]
 
     stage_factory = StageFactory(policy=StageExecutionPolicy(expansion_max_passes=3))
 
@@ -137,7 +135,7 @@ def test_gap_filler_execution_multi_pass_to_completion(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=stage_factory,
         )
     )
@@ -154,7 +152,7 @@ def test_gap_filler_execution_multi_pass_to_completion(
     assert "Henrique de Borgonha" in result.content.text
     assert "Teresa de Leão" in result.content.text
     # Proves all 3 passes were executed as declared by domain intelligence
-    assert mock_llm.transform.call_count == 3
+    assert mock_llm.synthesize.call_count == 3
 
 
 def test_gap_filler_execution_early_stopping_on_saturation(
@@ -171,8 +169,8 @@ def test_gap_filler_execution_early_stopping_on_saturation(
     # Pass 2 returns identical content -> triggers Layer 1 lexical identity saturation
     pass2_text = pass1_text
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = [pass1_text, pass2_text, "pass 3 should not be called"]
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = [pass1_text, pass2_text, "pass 3 should not be called"]
 
     policy = StageExecutionPolicy(expansion_max_passes=3)
     stage_factory = StageFactory(policy=policy)
@@ -182,7 +180,7 @@ def test_gap_filler_execution_early_stopping_on_saturation(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=stage_factory,
         )
     )
@@ -195,7 +193,7 @@ def test_gap_filler_execution_early_stopping_on_saturation(
 
     assert isinstance(result, StageTranscript)
     # Proves early stopping occurred at pass 2 (pass 3 was never called)
-    assert mock_llm.transform.call_count == 2
+    assert mock_llm.synthesize.call_count == 2
 
 
 def test_gap_filler_multi_pass_chains_previous_output_and_emits_pass_telemetry(
@@ -246,8 +244,8 @@ def test_gap_filler_multi_pass_chains_previous_output_and_emits_pass_telemetry(
         call_idx += 1
         return out
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = _spy_transform
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = _spy_transform
 
     stage_factory = StageFactory(policy=StageExecutionPolicy(expansion_max_passes=3))
     runner = PipelineStageRunner(
@@ -255,7 +253,7 @@ def test_gap_filler_multi_pass_chains_previous_output_and_emits_pass_telemetry(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=JsonPromptProvider(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=stage_factory,
         )
     )
@@ -306,15 +304,15 @@ def test_gap_filler_single_pass_omits_telemetry_pass_suffix(
         captured.append((get_active_telemetry_pass(), resolve_llm_generation_span_name()))
         return "## Title\n\nBody.\n\n### Extra Info\n\n1. Item."
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = _spy_transform
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = _spy_transform
 
     runner = PipelineStageRunner(
         PipelineDependencies(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=StageFactory(policy=StageExecutionPolicy()),
         )
     )
@@ -354,8 +352,8 @@ def test_multi_pass_injects_critique_only_on_final_pass(
         call_idx += 1
         return out
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = _spy_transform
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = _spy_transform
 
     cfg = StageConfig[StageTranscript, StageTranscript](
         stage_name="gap_filler",
@@ -367,7 +365,7 @@ def test_multi_pass_injects_critique_only_on_final_pass(
         sample_fluid_transcript,
         context=sample_context,
         prompt_provider=JsonPromptProvider(),
-        llm_port=mock_llm,
+        llm_synthesis_port=mock_llm,
         attempt=2,
         active_trace_id="trace_critique_3",
         critique="Add competing hypotheses and Big-Endian dates.",
@@ -387,7 +385,7 @@ def test_multi_pass_injects_critique_only_on_final_pass(
     assert candidate.metadata["passes_executed"] == 3
     assert candidate.metadata["is_saturated"] is False
     assert candidate.text == outputs[2]
-    assert [c.kwargs["trace_id"] for c in mock_llm.transform.call_args_list] == [
+    assert [c.kwargs["trace_id"] for c in mock_llm.synthesize.call_args_list] == [
         "trace_critique_3_pass_1",
         "trace_critique_3_pass_2",
         "trace_critique_3_pass_3",
@@ -426,8 +424,8 @@ def test_multi_pass_early_saturation_with_critique_runs_terminal_critique_pass(
         call_idx += 1
         return out
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = _spy_transform
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = _spy_transform
 
     cfg = StageConfig[StageTranscript, StageTranscript](
         stage_name="gap_filler",
@@ -441,7 +439,7 @@ def test_multi_pass_early_saturation_with_critique_runs_terminal_critique_pass(
             sample_fluid_transcript,
             context=sample_context,
             prompt_provider=JsonPromptProvider(),
-            llm_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             attempt=2,
             active_trace_id="trace_critique_sat",
             critique="Fix grounding defect.",
@@ -479,8 +477,8 @@ def test_saturation_policy_can_halt_immediately_on_pass_1(
     from cresmo.domain.value_objects.convergence import SaturationReason, SaturationVerdict
     from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = ["Pass 1 already SATURATED.", "Should never execute pass 2."]
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = ["Pass 1 already SATURATED.", "Should never execute pass 2."]
 
     recorded_calls: list[tuple[str, str, int]] = []
 
@@ -513,7 +511,7 @@ def test_saturation_policy_can_halt_immediately_on_pass_1(
             sample_fluid_transcript,
             context=sample_context,
             prompt_provider=JsonPromptProvider(),
-            llm_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             attempt=1,
             active_trace_id="trace_pass1_sat",
         )
@@ -526,7 +524,7 @@ def test_saturation_policy_can_halt_immediately_on_pass_1(
     assert recorded_calls == [
         (sample_fluid_transcript.content.text, "Pass 1 already SATURATED.", 1)
     ]
-    assert mock_llm.transform.call_count == 1
+    assert mock_llm.synthesize.call_count == 1
     assert candidate.metadata["passes_executed"] == 1
     assert candidate.metadata["is_saturated"] is True
     assert candidate.text == "Pass 1 already SATURATED."
@@ -561,8 +559,8 @@ def test_single_pass_with_critique_applies_critique_on_pass_1(
         prompts_seen.append(prompt.messages[-1].content)  # type: ignore[attr-defined]
         return "## Title\n\nClean prose."
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = _spy_transform
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = _spy_transform
 
     cfg = StageConfig[StageTranscript, StageTranscript](
         stage_name="fluid_prose",
@@ -574,7 +572,7 @@ def test_single_pass_with_critique_applies_critique_on_pass_1(
         sample_fluid_transcript,
         context=sample_context,
         prompt_provider=JsonPromptProvider(),
-        llm_port=mock_llm,
+        llm_synthesis_port=mock_llm,
         attempt=2,
         active_trace_id="trace_single_critique",
         critique="Remove colloquialism.",
@@ -604,8 +602,8 @@ def test_preserve_baseline_rollback_and_saturation_history_on_explicit_sentinel_
         "### Extra Info\n\n"
         "1. **Henrique de Borgonha** casou com **Teresa de Leão** em 1093."
     )
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = [
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = [
         pass1_text,
         NO_NEW_GAPS_SENTINEL,
         "should not execute pass 3",
@@ -622,12 +620,12 @@ def test_preserve_baseline_rollback_and_saturation_history_on_explicit_sentinel_
         sample_fluid_transcript,
         context=sample_context,
         prompt_provider=JsonPromptProvider(),
-        llm_port=mock_llm,
+        llm_synthesis_port=mock_llm,
         attempt=1,
         active_trace_id="trace_rollback",
     )
 
-    assert mock_llm.transform.call_count == 2
+    assert mock_llm.synthesize.call_count == 2
     assert candidate.metadata["passes_executed"] == 2
     assert candidate.metadata["is_saturated"] is True
     assert candidate.text == pass1_text
@@ -679,8 +677,8 @@ def test_generate_stage_candidate_invokes_saturation_span_per_pass(
         "### Extra Info\n\n"
         "1. **Henrique de Borgonha** casou com **Teresa de Leão** em 1093."
     )
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = [pass1_text, NO_NEW_GAPS_SENTINEL]
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = [pass1_text, NO_NEW_GAPS_SENTINEL]
 
     spy_telemetry = InMemoryTelemetryPort()
 
@@ -695,7 +693,7 @@ def test_generate_stage_candidate_invokes_saturation_span_per_pass(
         sample_fluid_transcript,
         context=sample_context,
         prompt_provider=JsonPromptProvider(),
-        llm_port=mock_llm,
+        llm_synthesis_port=mock_llm,
         attempt=1,
         active_trace_id="trace_sat_spans",
         telemetry_port=spy_telemetry,
@@ -760,8 +758,8 @@ def test_pass1_semantic_plateau_keeps_current_text_instead_of_reverting_to_sourc
         "1. First grounded historical note.\n"
         "2. Second grounded historical note."
     )
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.return_value = pass1_gap_output
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.return_value = pass1_gap_output
 
     # Return identical unit vectors so Layer 2 returns SEMANTIC_PLATEAU on Pass 1
     mock_emb = MagicMock(spec=TextEmbeddingPort)
@@ -779,12 +777,12 @@ def test_pass1_semantic_plateau_keeps_current_text_instead_of_reverting_to_sourc
         sample_fluid_transcript,
         context=sample_context,
         prompt_provider=JsonPromptProvider(),
-        llm_port=mock_llm,
+        llm_synthesis_port=mock_llm,
         attempt=1,
         active_trace_id="trace_pass1_plateau",
     )
 
-    assert mock_llm.transform.call_count == 1
+    assert mock_llm.synthesize.call_count == 1
     assert candidate.metadata["passes_executed"] == 1
     assert candidate.metadata["is_saturated"] is True
     assert (
@@ -841,8 +839,8 @@ def test_generate_stage_candidate_rejects_non_verdict_saturation_policy_return(
     from cresmo.domain.value_objects import PromptKey
     from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.return_value = "## Draft\n\nCandidate text."
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.return_value = "## Draft\n\nCandidate text."
 
     cfg = StageConfig[StageTranscript, StageTranscript](
         stage_name="gap_filler",
@@ -860,7 +858,7 @@ def test_generate_stage_candidate_rejects_non_verdict_saturation_policy_return(
             sample_fluid_transcript,
             context=sample_context,
             prompt_provider=JsonPromptProvider(),
-            llm_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             attempt=1,
             active_trace_id="trace_bad_verdict",
         )
@@ -901,18 +899,18 @@ def test_stage_execution_pass_context_and_boundary_contracts(
         max_passes=1,
     )
 
-    mock_llm_default = MagicMock(spec=LLMTransformationPort)
-    mock_llm_default.transform.return_value = "Single pass default."
+    mock_llm_default = MagicMock(spec=LlmSynthesisPort)
+    mock_llm_default.synthesize.return_value = "Single pass default."
     cand_default = generate_stage_candidate(
         cfg_single,
         sample_fluid_transcript,
         context=sample_context,
         prompt_provider=NoOpPromptProviderPort(),
-        llm_port=mock_llm_default,
+        llm_synthesis_port=mock_llm_default,
         attempt=1,
         active_trace_id="trace_single_attr",
     )
-    assert mock_llm_default.transform.call_count == 1
+    assert mock_llm_default.synthesize.call_count == 1
     assert "passes_executed" not in cand_default.metadata
 
     # 3. max_passes=0 fails fast during StageConfig validation
@@ -957,19 +955,19 @@ def test_stage_execution_pass_context_and_boundary_contracts(
                 provider="test",
             )
 
-    mock_llm_two = MagicMock(spec=LLMTransformationPort)
-    mock_llm_two.transform.side_effect = ["Pass 1 text.", "Pass 2 saturated text."]
+    mock_llm_two = MagicMock(spec=LlmSynthesisPort)
+    mock_llm_two.synthesize.side_effect = ["Pass 1 text.", "Pass 2 saturated text."]
     cand_two = generate_stage_candidate(
         SpyTwoPassConfig(),  # type: ignore[arg-type]
         sample_fluid_transcript,
         context=sample_context,
         prompt_provider=JsonPromptProvider(),
-        llm_port=mock_llm_two,
+        llm_synthesis_port=mock_llm_two,
         attempt=2,
         active_trace_id="trace_two_passes",
         critique="Address residual gaps.",
     )
-    assert mock_llm_two.transform.call_count == 2
+    assert mock_llm_two.synthesize.call_count == 2
     assert observed_prompt_kwargs[0]["pass_num"] == 1
     assert observed_prompt_kwargs[0]["total_passes"] == 2
     assert observed_prompt_kwargs[1]["pass_num"] == 2
@@ -1017,8 +1015,8 @@ def test_long_expander_reuses_stage_agnostic_build_refine_and_sentinel_stop(
         "2. O porto do Porto integrava rotas marítimas desde a antiguidade tardia."
     )
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = [pass1_long, pass2_long, "<NO_NEW_GAPS/>"]
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = [pass1_long, pass2_long, "<NO_NEW_GAPS/>"]
 
     stage_factory = StageFactory(policy=StageExecutionPolicy(long_expander_max_passes=7))
     long_descriptor: StageConfig[StageTranscript, StageTranscript] = stage_factory.build_stage(
@@ -1032,7 +1030,7 @@ def test_long_expander_reuses_stage_agnostic_build_refine_and_sentinel_stop(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=JsonPromptProvider(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=stage_factory,
         )
     )
@@ -1044,12 +1042,12 @@ def test_long_expander_reuses_stage_agnostic_build_refine_and_sentinel_stop(
     )
 
     assert isinstance(result, StageTranscript)
-    assert mock_llm.transform.call_count == 3
+    assert mock_llm.synthesize.call_count == 3
     assert result.pass_count == 3
     assert "circuitos atlânticos" in result.content.text
     assert "antiguidade tardia" in result.content.text
-    pass1_call_user = mock_llm.transform.call_args_list[0].kwargs["prompt"].messages[-1].content
-    pass2_call_user = mock_llm.transform.call_args_list[1].kwargs["prompt"].messages[-1].content
+    pass1_call_user = mock_llm.synthesize.call_args_list[0].kwargs["prompt"].messages[-1].content
+    pass2_call_user = mock_llm.synthesize.call_args_list[1].kwargs["prompt"].messages[-1].content
     assert "<draft" not in pass1_call_user
     assert '<draft pass="1">' in pass2_call_user
 
@@ -1092,8 +1090,8 @@ def test_wide_expander_reuses_stage_agnostic_build_refine_and_sentinel_stop(
         "2. No Japão Tokugawa, o decreto Sakoku de 1639 coincidiu com reordenação fiscal autônoma."
     )
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = [pass1_wide, pass2_wide, "<NO_NEW_GAPS/>"]
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.side_effect = [pass1_wide, pass2_wide, "<NO_NEW_GAPS/>"]
 
     stage_factory = StageFactory(policy=StageExecutionPolicy(expansion_max_passes=5))
     wide_descriptor: StageConfig[StageTranscript, StageTranscript] = stage_factory.build_stage(
@@ -1107,7 +1105,7 @@ def test_wide_expander_reuses_stage_agnostic_build_refine_and_sentinel_stop(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=JsonPromptProvider(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
             stage_factory=stage_factory,
         )
     )
@@ -1119,11 +1117,11 @@ def test_wide_expander_reuses_stage_agnostic_build_refine_and_sentinel_stop(
     )
 
     assert isinstance(result, StageTranscript)
-    assert mock_llm.transform.call_count == 3
+    assert mock_llm.synthesize.call_count == 3
     assert result.pass_count == 3
     assert "Sakoku" in result.content.text
     assert "Potosí" in result.content.text
-    pass1_call_user = mock_llm.transform.call_args_list[0].kwargs["prompt"].messages[-1].content
-    pass2_call_user = mock_llm.transform.call_args_list[1].kwargs["prompt"].messages[-1].content
+    pass1_call_user = mock_llm.synthesize.call_args_list[0].kwargs["prompt"].messages[-1].content
+    pass2_call_user = mock_llm.synthesize.call_args_list[1].kwargs["prompt"].messages[-1].content
     assert "<draft" not in pass1_call_user
     assert '<draft pass="1">' in pass2_call_user

@@ -77,9 +77,9 @@ class OllamaEmbeddingAdapter(TextEmbeddingPort):
             return []
 
         endpoint = f"{self.base_url}{_OLLAMA_EMBED_PATH}"
-        request_body = json.dumps(
-            {_KEY_MODEL: self.model, _KEY_INPUT: text_list}
-        ).encode(_UTF8_ENCODING)
+        request_body = json.dumps({_KEY_MODEL: self.model, _KEY_INPUT: text_list}).encode(
+            _UTF8_ENCODING
+        )
         req = urllib.request.Request(
             endpoint,
             data=request_body,

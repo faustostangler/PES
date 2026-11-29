@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 from cresmo.application.ports import (
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     PromptProviderPort,
 )
 from cresmo.application.use_cases.indexing.distiller import (
@@ -31,12 +31,12 @@ from cresmo.domain.value_objects import (
 )
 
 
-class DummyTransformationPort(LLMTransformationPort):
+class DummySynthesisPort(LlmSynthesisPort):
     def __init__(self, responses: list[str]) -> None:
         self.responses = list(responses)
         self.calls: list[dict[str, object]] = []
 
-    def transform(
+    def synthesize(
         self,
         prompt: str,
         temperature: float | None = 0.2,
@@ -98,12 +98,12 @@ class TestRetryIndices:
 
 class TestLLMTranscriptDistillerExtractConcepts:
     def test_extract_concepts_success_on_first_attempt(self) -> None:
-        llm = DummyTransformationPort(responses=["Domain-Driven Design, Hexagonal Architecture"])
+        llm = DummySynthesisPort(responses=["Domain-Driven Design, Hexagonal Architecture"])
         prompts = DummyPromptProvider()
         judge = DummyJudgePort(verdicts=[True])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=2,
             llm_judge_port=judge,
@@ -122,7 +122,7 @@ class TestLLMTranscriptDistillerExtractConcepts:
         assert len(judge.evaluated_contexts) == 1
 
     def test_extract_concepts_retry_on_judge_rejection(self) -> None:
-        llm = DummyTransformationPort(
+        llm = DummySynthesisPort(
             responses=[
                 "First Non Compliant Concepts",
                 "Second Valid Concepts, Clean Architecture",
@@ -132,7 +132,7 @@ class TestLLMTranscriptDistillerExtractConcepts:
         judge = DummyJudgePort(verdicts=[False, True])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=2,
             llm_judge_port=judge,
@@ -154,7 +154,7 @@ class TestLLMTranscriptDistillerExtractConcepts:
 
     def test_extract_concepts_without_judge_port_accepts_structurally_valid_output(self) -> None:
         # Without llm_judge_port, structurally valid concepts pass directly with no transitional boolean judge call
-        llm = DummyTransformationPort(
+        llm = DummySynthesisPort(
             responses=[
                 "Valid Concept Line",
             ]
@@ -162,7 +162,7 @@ class TestLLMTranscriptDistillerExtractConcepts:
         prompts = DummyPromptProvider()
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=1,
             llm_judge_port=None,
@@ -179,12 +179,12 @@ class TestLLMTranscriptDistillerExtractConcepts:
         assert len(llm.calls) == 1
 
     def test_extract_concepts_exhausted_retries_returns_cleaned_or_fallback(self) -> None:
-        llm = DummyTransformationPort(responses=["", "", ""])
+        llm = DummySynthesisPort(responses=["", "", ""])
         prompts = DummyPromptProvider()
         judge = DummyJudgePort(verdicts=[False, False, False])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=2,
             llm_judge_port=judge,
@@ -202,12 +202,12 @@ class TestLLMTranscriptDistillerExtractConcepts:
 
 class TestLLMTranscriptDistillerExtractSummary:
     def test_extract_summary_success_first_attempt(self) -> None:
-        llm = DummyTransformationPort(responses=["Structured conceptual summary text."])
+        llm = DummySynthesisPort(responses=["Structured conceptual summary text."])
         prompts = DummyPromptProvider()
         judge = DummyJudgePort(verdicts=[True])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=1,
             llm_judge_port=judge,
@@ -225,7 +225,7 @@ class TestLLMTranscriptDistillerExtractSummary:
         assert llm.calls[0]["trace_id"] == "dQw4w9WgXcQ_summary"
 
     def test_extract_summary_retry_with_judge_port(self) -> None:
-        llm = DummyTransformationPort(
+        llm = DummySynthesisPort(
             responses=[
                 "First summary attempt",
                 "Second summary attempt",
@@ -235,7 +235,7 @@ class TestLLMTranscriptDistillerExtractSummary:
         judge = DummyJudgePort(verdicts=[False, True])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=2,
             llm_judge_port=judge,
@@ -253,12 +253,12 @@ class TestLLMTranscriptDistillerExtractSummary:
         assert len(judge.evaluated_contexts) == 2
 
     def test_extract_summary_exhausted_retries_falls_back_to_title(self) -> None:
-        llm = DummyTransformationPort(responses=["", ""])
+        llm = DummySynthesisPort(responses=["", ""])
         prompts = DummyPromptProvider()
         judge = DummyJudgePort(verdicts=[False, False])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=1,
             llm_judge_port=judge,
@@ -282,12 +282,12 @@ class TestLLMTranscriptDistillerExtractSynthesis:
     )
 
     def test_extract_synthesis_success_first_attempt(self) -> None:
-        llm = DummyTransformationPort(responses=[self._VALID_PARAGRAPH])
+        llm = DummySynthesisPort(responses=[self._VALID_PARAGRAPH])
         prompts = DummyPromptProvider()
         judge = DummyJudgePort(verdicts=[True])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=1,
             llm_judge_port=judge,
@@ -308,12 +308,12 @@ class TestLLMTranscriptDistillerExtractSynthesis:
     def test_extract_synthesis_rejects_invalid_paragraph_formatting(self) -> None:
         # First output is bullet list (invalid formatting, skips judge)
         bullet_list = "Intro line\n- Bullet 1\n- Bullet 2\n" + ("word " * 20)
-        llm = DummyTransformationPort(responses=[bullet_list, self._VALID_PARAGRAPH])
+        llm = DummySynthesisPort(responses=[bullet_list, self._VALID_PARAGRAPH])
         prompts = DummyPromptProvider()
         judge = DummyJudgePort(verdicts=[True])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=2,
             llm_judge_port=judge,
@@ -333,12 +333,12 @@ class TestLLMTranscriptDistillerExtractSynthesis:
         assert len(judge.evaluated_contexts) == 1
 
     def test_extract_synthesis_exhausted_retries_falls_back_to_summary_or_title(self) -> None:
-        llm = DummyTransformationPort(responses=["", ""])
+        llm = DummySynthesisPort(responses=["", ""])
         prompts = DummyPromptProvider()
         judge = DummyJudgePort(verdicts=[False, False])
 
         distiller = LLMTranscriptDistiller(
-            llm_indexing_port=llm,
+            llm_synthesis_port=llm,
             prompt_provider=prompts,
             max_rewrites=1,
             llm_judge_port=judge,

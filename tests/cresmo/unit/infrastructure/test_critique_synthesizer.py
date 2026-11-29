@@ -1,21 +1,29 @@
-"""Unit tests for OllamaCritiqueAdapter and CritiqueSynthesizerPort (ADR-031)."""
+"""Unit tests for LlmCritiqueAdapter and CritiqueSynthesizerPort (ADR-031, ADR-079)."""
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
-from cresmo.application.ports import LLMTransformationPort
+from cresmo.application.ports import LlmSynthesisPort
 from cresmo.domain.value_objects import (
     CriterionScore,
     JudgeCriterion,
     JudgeEvaluation,
 )
-from cresmo.infrastructure.adapters.llm.ollama_critique_adapter import OllamaCritiqueAdapter
+from cresmo.infrastructure.adapters.llm_synthesis.critique_adapter import LlmCritiqueAdapter
+
+
+def test_critique_synthesizer_warmup_forwards_only_when_configured() -> None:
+    """Verify warmup forwards to llm_synthesis_port when configured and is safe when None."""
+    LlmCritiqueAdapter(llm_synthesis_port=None).warmup()
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    LlmCritiqueAdapter(llm_synthesis_port=mock_llm).warmup()
+    mock_llm.warmup.assert_called_once_with()
 
 
 def test_critique_synthesizer_passed_evaluation_returns_empty() -> None:
     """Verify that an evaluation that passed returns an empty critique string."""
-    adapter = OllamaCritiqueAdapter()
+    adapter = LlmCritiqueAdapter()
     evaluation = JudgeEvaluation(
         target_stage="fluid_prose",
         passed=True,
@@ -36,7 +44,7 @@ def test_critique_synthesizer_passed_evaluation_returns_empty() -> None:
 
 def test_critique_synthesizer_fallback_when_no_llm_port() -> None:
     """Verify fallback to rule-based critique when no LLM transformation port is wired."""
-    adapter = OllamaCritiqueAdapter(llm_transformation_port=None)
+    adapter = LlmCritiqueAdapter(llm_synthesis_port=None)
     evaluation = JudgeEvaluation(
         target_stage="fluid_prose",
         passed=False,
@@ -57,12 +65,12 @@ def test_critique_synthesizer_fallback_when_no_llm_port() -> None:
     assert "Remove filler words." in result
 
 
-def test_critique_synthesizer_invokes_llm_transformation_port() -> None:
-    """Verify that OllamaCritiqueAdapter formats prompt and invokes LLM transformation port."""
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.return_value = "1. Delete all speech fillers.\n2. Ensure neutral tone."
+def test_critique_synthesizer_invokes_llm_port() -> None:
+    """Verify that LlmCritiqueAdapter formats prompt and invokes LlmSynthesisPort."""
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.return_value = "1. Delete all speech fillers.\n2. Ensure neutral tone."
 
-    adapter = OllamaCritiqueAdapter(llm_transformation_port=mock_llm)
+    adapter = LlmCritiqueAdapter(llm_synthesis_port=mock_llm)
     evaluation = JudgeEvaluation(
         target_stage="fluid_prose",
         passed=False,
@@ -80,17 +88,18 @@ def test_critique_synthesizer_invokes_llm_transformation_port() -> None:
 
     result = adapter.synthesize(evaluation, "fluid_prose")
     assert result == "1. Delete all speech fillers.\n2. Ensure neutral tone."
-    mock_llm.transform.assert_called_once()
-    _, kwargs = mock_llm.transform.call_args
+    mock_llm.synthesize.assert_called_once()
+    _, kwargs = mock_llm.synthesize.call_args
     assert kwargs["temperature"] == adapter.temperature
 
 
 def test_critique_synthesizer_resilient_fallback_on_exception() -> None:
-    """Verify graceful fallback to rule-based critique when LLM transformation port raises error."""
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.side_effect = RuntimeError("Ollama socket connection refused")
+    """Verify graceful fallback to rule-based critique when LlmSynthesisPort raises error."""
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    err = RuntimeError("Ollama socket connection refused")
+    mock_llm.synthesize.side_effect = err
 
-    adapter = OllamaCritiqueAdapter(llm_transformation_port=mock_llm)
+    adapter = LlmCritiqueAdapter(llm_synthesis_port=mock_llm)
     evaluation = JudgeEvaluation(
         target_stage="fluid_prose",
         passed=False,
@@ -106,24 +115,35 @@ def test_critique_synthesizer_resilient_fallback_on_exception() -> None:
         ),
     )
 
-    result = adapter.synthesize(evaluation, "fluid_prose")
+    with patch(
+        "cresmo.infrastructure.adapters.llm_synthesis.critique_adapter.logger"
+    ) as mock_logger:
+        result = adapter.synthesize(evaluation, "fluid_prose")
+
     assert "semantic_faithfulness" in result
     assert "Hallucinated statements." in result
+    mock_logger.warning.assert_called_once_with(
+        "Critique synthesis failed for stage '%s': %s. Falling back to rule-based critique.",
+        "fluid_prose",
+        err,
+    )
 
 
 def test_critique_synthesizer_uses_custom_prompt_provider() -> None:
-    """Verify that OllamaCritiqueAdapter delegates prompt resolution to PromptProviderPort."""
+    """Verify that LlmCritiqueAdapter delegates prompt resolution to PromptProviderPort."""
     from cresmo.domain.value_objects import PromptKey
     from cresmo.domain.value_objects.prompt import ChatPrompt
 
-    mock_llm = MagicMock(spec=LLMTransformationPort)
-    mock_llm.transform.return_value = "1. Direct instruction."
+    mock_llm = MagicMock(spec=LlmSynthesisPort)
+    mock_llm.synthesize.return_value = "1. Direct instruction."
     mock_prompt_provider = MagicMock()
-    custom_chat_prompt = ChatPrompt.single_turn(user_prompt="CUSTOM PROMPT", system_prompt="CUSTOM SYS")
+    custom_chat_prompt = ChatPrompt.single_turn(
+        user_prompt="CUSTOM PROMPT", system_prompt="CUSTOM SYS"
+    )
     mock_prompt_provider.get_prompt.return_value = custom_chat_prompt
 
-    adapter = OllamaCritiqueAdapter(
-        llm_transformation_port=mock_llm,
+    adapter = LlmCritiqueAdapter(
+        llm_synthesis_port=mock_llm,
         prompt_provider=mock_prompt_provider,
     )
     evaluation = JudgeEvaluation(
@@ -145,12 +165,12 @@ def test_critique_synthesizer_uses_custom_prompt_provider() -> None:
     assert result == "1. Direct instruction."
     mock_prompt_provider.get_prompt.assert_called_once()
     args, kwargs = mock_prompt_provider.get_prompt.call_args
-    assert args[0] == PromptKey.OLLAMA_CRITIQUE
+    assert args[0] == PromptKey.CRITIQUE_SYNTHESIS
     assert kwargs["stage_name"] == "fluid_prose"
     assert kwargs["overall_score"] == "0.40"
     assert "orality_removal" in kwargs["criteria_failures"]
 
-    mock_llm.transform.assert_called_once_with(
+    mock_llm.synthesize.assert_called_once_with(
         prompt=custom_chat_prompt,
         temperature=0.1,
     )

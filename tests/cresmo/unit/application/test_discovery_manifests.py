@@ -143,7 +143,7 @@ class TestExtractRawFileMetadata:
     def test_strips_nested_quotes_and_preserves_channel_id_urls(self, tmp_path: Path) -> None:
         f_http = tmp_path / "http_chan.md"
         f_http.write_text(
-            '---\nvideo_title: "\'X_Nested_X\'"\nchannel_id: http://youtube.com/@http_chan\n---\n',
+            "---\nvideo_title: \"'X_Nested_X'\"\nchannel_id: http://youtube.com/@http_chan\n---\n",
             encoding="utf-8",
         )
         meta_http = extract_raw_file_metadata(f_http)

@@ -68,13 +68,21 @@ def handle_check_config() -> int:
         sys.stdout.write("Configuration and environment verified successfully:\n")
         sys.stdout.write(f"- Vault Root: {settings.storage.vault_dir}\n")
         sys.stdout.write(f"- SQLite Ledger: {settings.storage.sqlite_ledger_path}\n")
-        sys.stdout.write(f"- Gemini Model: {settings.llm.gemini.model}\n")
-        if settings.llm.gemini.fallback_model:
-            sys.stdout.write(f"- Gemini Fallback Model: {settings.llm.gemini.fallback_model}\n")
-        if settings.llm.gemini.thinking_level:
-            sys.stdout.write(f"- Gemini Thinking Level: {settings.llm.gemini.thinking_level}\n")
-        if settings.judge.gemini.model:
-            sys.stdout.write(f"- Judge Gemini Model: {settings.judge.gemini.model}\n")
+        sys.stdout.write(f"- Synthesis Providers: {', '.join(settings.llm_synthesis.providers)}\n")
+        sys.stdout.write(f"- Judge Providers: {', '.join(settings.llm_judge.providers)}\n")
+        sys.stdout.write(f"- Gemini Model: {settings.llm_synthesis.gemini.model}\n")
+        if settings.llm_providers.gemini.fallback_model:
+            sys.stdout.write(
+                f"- Gemini Fallback Model: {settings.llm_providers.gemini.fallback_model}\n"
+            )
+        if settings.llm_synthesis.gemini.thinking_level:
+            sys.stdout.write(
+                f"- Gemini Thinking Level: {settings.llm_synthesis.gemini.thinking_level}\n"
+            )
+        if settings.llm_judge.gemini.model:
+            sys.stdout.write(f"- Judge Gemini Model: {settings.llm_judge.gemini.model}\n")
+        if settings.llm_judge.ollama.model:
+            sys.stdout.write(f"- Judge Ollama Model: {settings.llm_judge.ollama.model}\n")
         sys.stdout.write(f"- Batch Size: {settings.pipeline.batch_size}\n")
         langfuse_cfg = settings.observability.langfuse
         lf_pk = langfuse_cfg.public_key

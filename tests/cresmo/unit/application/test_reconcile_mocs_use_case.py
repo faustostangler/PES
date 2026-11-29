@@ -16,7 +16,7 @@ from cresmo.application.use_cases.reconcile_mocs import ReconcileMOCsUseCase
 from cresmo.domain.entities import AtomicNote, PipelineSessionId, UserIdentity
 from cresmo.domain.exceptions import DomainValidationError
 from cresmo.domain.value_objects import NoteTitle, NoteType
-from tests.doubles.mock_adapters import InMemoryVaultAdapter, MockLLMAdapter
+from tests.doubles.mock_adapters import InMemoryVaultAdapter, MockLlmSynthesisAdapter
 
 
 class TestReconcileMOCsUseCase:
@@ -24,7 +24,7 @@ class TestReconcileMOCsUseCase:
 
     def test_init_validation_and_attributes(self) -> None:
         """Verify fail-fast parameter validation and attributes initialization."""
-        llm = MockLLMAdapter()
+        llm = MockLlmSynthesisAdapter()
         vault = InMemoryVaultAdapter()
 
         with pytest.raises(ValueError) as exc1:
@@ -75,10 +75,10 @@ class TestReconcileMOCsUseCase:
             ],
             ensure_ascii=False,
         )
-        llm_port = MockLLMAdapter(responses=[moc_payload])
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[moc_payload])
 
         use_case = ReconcileMOCsUseCase(
-            llm_synthesis_port=llm_port,
+            llm_synthesis_port=llm_synthesis_port,
             vault_port=vault_port,
             temperature=0.25,
         )
@@ -96,8 +96,8 @@ class TestReconcileMOCsUseCase:
         assert moc.associated_notes == (NoteTitle("Vilfredo Pareto"),)
         assert vault_port.mocs.get("moc teoria política") == moc
 
-        assert len(llm_port.call_history) == 1
-        call = llm_port.call_history[0]
+        assert len(llm_synthesis_port.call_history) == 1
+        call = llm_synthesis_port.call_history[0]
         assert call["temperature"] == 0.25
         assert call["trace_id"] == "mocs_reconciliation"
         assert call["session_id"] == "system:mocs"
@@ -113,14 +113,14 @@ class TestReconcileMOCsUseCase:
     def test_reconcile_mocs_telemetry_routing_and_overrides(self) -> None:
         """Verify session_id and user_id VO routing."""
         vault_port = InMemoryVaultAdapter()
-        llm_port = MockLLMAdapter(
+        llm_synthesis_port = MockLlmSynthesisAdapter(
             responses=[
                 "[]",
                 "[]",
             ]
         )
         use_case = ReconcileMOCsUseCase(
-            llm_synthesis_port=llm_port,
+            llm_synthesis_port=llm_synthesis_port,
             vault_port=vault_port,
         )
 
@@ -128,19 +128,23 @@ class TestReconcileMOCsUseCase:
         session_vo = PipelineSessionId("chan123:content456")
         user_vo = UserIdentity("user_alice")
         use_case.execute(session_id=session_vo, user_id=user_vo)
-        assert llm_port.call_history[0]["session_id"] == "chan123:content456"
-        assert llm_port.call_history[0]["user_id"] == "user_alice"
+        assert llm_synthesis_port.call_history[0]["session_id"] == "chan123:content456"
+        assert llm_synthesis_port.call_history[0]["user_id"] == "user_alice"
 
         # 2. None session and None user fallback
         use_case.execute(session_id=None, user_id=None)
-        assert llm_port.call_history[1]["session_id"] == "system:mocs"
-        assert llm_port.call_history[1]["user_id"] == UserIdentity.worker().value
+        assert llm_synthesis_port.call_history[1]["session_id"] == "system:mocs"
+        assert llm_synthesis_port.call_history[1]["user_id"] == UserIdentity.worker().value
 
     def test_reconcile_mocs_raises_on_non_list_json(self) -> None:
         """Verify DomainValidationError when extracted JSON is not a list."""
         vault_port = InMemoryVaultAdapter()
-        llm_port = MockLLMAdapter(responses=['{"not": "a list"}', '"just a string"'])
-        use_case = ReconcileMOCsUseCase(llm_synthesis_port=llm_port, vault_port=vault_port)
+        llm_synthesis_port = MockLlmSynthesisAdapter(
+            responses=['{"not": "a list"}', '"just a string"']
+        )
+        use_case = ReconcileMOCsUseCase(
+            llm_synthesis_port=llm_synthesis_port, vault_port=vault_port
+        )
 
         with pytest.raises(DomainValidationError) as exc1:
             use_case.execute()
@@ -184,8 +188,10 @@ class TestReconcileMOCsUseCase:
                 },
             ]
         )
-        llm_port = MockLLMAdapter(responses=[moc_json])
-        use_case = ReconcileMOCsUseCase(llm_synthesis_port=llm_port, vault_port=vault_port)
+        llm_synthesis_port = MockLlmSynthesisAdapter(responses=[moc_json])
+        use_case = ReconcileMOCsUseCase(
+            llm_synthesis_port=llm_synthesis_port, vault_port=vault_port
+        )
         mocs = use_case.execute()
 
         assert len(mocs) == 2

@@ -234,9 +234,7 @@ def _split_kept_block_lines(kept_lines: list[str]) -> list[str]:
     return split_units
 
 
-def is_explicit_stop_sentinel(
-    text: str, pass_index: int = DEFAULT_CONVERGENCE_PASS_INDEX
-) -> bool:
+def is_explicit_stop_sentinel(text: str, pass_index: int = DEFAULT_CONVERGENCE_PASS_INDEX) -> bool:
     """Detect whether text emits the explicit saturation stop sentinel for eligible passes.
 
     Args:
@@ -246,7 +244,11 @@ def is_explicit_stop_sentinel(
     Returns:
         bool: True when pass_index > 1 and the stop sentinel token is present.
     """
-    if isinstance(pass_index, bool) or not isinstance(pass_index, int) or pass_index < FIRST_PASS_INDEX:
+    if (
+        isinstance(pass_index, bool)
+        or not isinstance(pass_index, int)
+        or pass_index < FIRST_PASS_INDEX
+    ):
         raise DomainValidationError(
             f"pass_index must be an integer >= {FIRST_PASS_INDEX}, got {pass_index!r}."
         )
@@ -269,9 +271,7 @@ def compute_ngram_jaccard(
         float: Jaccard similarity coefficient bounded in [0.0, 1.0].
     """
     if isinstance(n, bool) or not isinstance(n, int) or n < MIN_SHINGLE_NGRAM_SIZE:
-        raise DomainValidationError(
-            f"n must be an integer >= {MIN_SHINGLE_NGRAM_SIZE}, got {n!r}."
-        )
+        raise DomainValidationError(f"n must be an integer >= {MIN_SHINGLE_NGRAM_SIZE}, got {n!r}.")
 
     base_tokens = _tokenize_words(baseline_text)
     curr_tokens = _tokenize_words(current_text)

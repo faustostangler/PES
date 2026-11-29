@@ -1,9 +1,11 @@
-"""Adapter factory functions for media ingestion, Obsidian vault, LLM, and preflight health.
+"""Adapter factory functions for media ingestion, Obsidian vault, embeddings, and preflight health.
 
 Conforms to:
 - ADR-001: Modular Monolith Domain Integrity
 - ADR-004: Native Media Ingestion Decommissioning
 - ADR-074: Hierarchical Immutable Settings & Pure Domain Policies (Strict ISP)
+- ADR-079: Unified Two-Role LLM Architecture & Configurable Provider Chains
+- ADR-080: Symmetric LlmSynthesis <-> LlmJudge & LlmProvidersSettings Decoupling
 """
 
 from __future__ import annotations
@@ -15,17 +17,12 @@ import structlog
 
 from cresmo.application.ports import (
     ChannelTaxonomyPort,
-    LLMTransformationPort,
     MetricsPort,
     ProcessRuntimePort,
     PromptProviderPort,
-    TelemetryPort,
     TextEmbeddingPort,
 )
 from cresmo.application.services.preflight import PreflightHealthChecker
-from cresmo.infrastructure.adapters.llm.metrics_decorator import (
-    MetricsLLMTransformationDecorator,
-)
 from cresmo.infrastructure.adapters.media.native_media_ingestion_adapter import (
     NativeMediaIngestionAdapter,
 )
@@ -41,8 +38,7 @@ from cresmo.infrastructure.adapters.system.process_runtime_adapter import (
 from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import JsonTaxonomyCatalogAdapter
 from cresmo.infrastructure.config import (
     CresmoSettings,
-    GeminiSettings,
-    LlmSettings,
+    GeminiProviderSettings,
     StorageSettings,
     resolve_shared_settings,
 )
@@ -50,7 +46,7 @@ from cresmo.infrastructure.environment import discover_cookies_file
 from cresmo.infrastructure.paths import find_workspace_root
 
 if TYPE_CHECKING:
-    from cresmo.infrastructure.adapters.llm.gemini_pool import GeminiCredentialPool
+    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
 logger = structlog.get_logger(__name__)
 
@@ -127,12 +123,18 @@ def build_preflight_checker(
         if prometheus.enabled and prometheus.endpoint.strip():
             service_health_urls["prometheus"] = prometheus.ready_url
 
+    require_gemini_api_key = (
+        PROVIDER_GEMINI in resolved.llm_synthesis.providers
+        or PROVIDER_GEMINI in resolved.llm_judge.providers
+    )
+
     return PreflightHealthChecker(
-        gemini_api_key=resolved.llm.gemini.primary_api_key().get_secret_value(),
+        gemini_api_key=resolved.llm_providers.gemini.primary_api_key().get_secret_value(),
         vault_dir=resolved.storage.vault_dir,
         sqlite_ledger_path=resolved.storage.sqlite_ledger_path,
         probe_port=PreflightProbeAdapter(),
         check_ffmpeg=check_ffmpeg,
+        require_gemini_api_key=require_gemini_api_key,
         service_health_urls=service_health_urls,
         probe_timeout_seconds=resolved.observability.runtime.preflight_probe_timeout_seconds,
     )
@@ -157,12 +159,12 @@ def build_prompt_provider(
 
 
 def build_gemini_credential_pool(
-    gemini: GeminiSettings | None = None,
+    gemini: GeminiProviderSettings | None = None,
 ) -> GeminiCredentialPool | None:
     """Instantiate a shared GeminiCredentialPool from configured API keys and timeout."""
-    from cresmo.infrastructure.adapters.llm.gemini_pool import GeminiCredentialPool
+    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
-    resolved = gemini if gemini is not None else resolve_shared_settings(None).llm.gemini
+    resolved = gemini if gemini is not None else resolve_shared_settings(None).llm_providers.gemini
     api_keys = [
         k.get_secret_value().strip() for k in resolved.api_keys if k.get_secret_value().strip()
     ]
@@ -172,88 +174,6 @@ def build_gemini_credential_pool(
         keys=api_keys,
         timeout=resolved.timeout_seconds,
     )
-
-
-def build_gemini_synthesis_adapter(
-    gemini: GeminiSettings | None = None,
-    telemetry_port: TelemetryPort | None = None,
-    credential_pool: GeminiCredentialPool | None = None,
-    metrics_port: MetricsPort | None = None,
-) -> LLMTransformationPort:
-    """Instantiate and wire GeminiLLMAdapter for core synthesis workflows."""
-    from cresmo.infrastructure.adapters.llm.gemini_adapter import GeminiLLMAdapter
-
-    resolved = gemini if gemini is not None else resolve_shared_settings(None).llm.gemini
-    api_keys = [k.get_secret_value() for k in resolved.api_keys]
-    adapter = GeminiLLMAdapter(
-        api_keys=api_keys,
-        model_name=resolved.model,
-        fallback_model_name=resolved.fallback_model,
-        max_output_tokens=resolved.max_output_tokens,
-        thinking_level=resolved.thinking_level,
-        telemetry_port=telemetry_port,
-        credential_pool=credential_pool,
-        timeout_seconds=resolved.timeout_seconds,
-    )
-    if metrics_port is not None:
-        return MetricsLLMTransformationDecorator(
-            adapter, metrics_port=metrics_port, provider=PROVIDER_GEMINI
-        )
-    return adapter
-
-
-def build_indexing_adapter(
-    llm: LlmSettings | None = None,
-    synthesis_adapter: LLMTransformationPort | None = None,
-    web_index: bool = False,
-    model_override: str | None = None,
-    telemetry_port: TelemetryPort | None = None,
-    credential_pool: GeminiCredentialPool | None = None,
-    metrics_port: MetricsPort | None = None,
-) -> LLMTransformationPort:
-    """Instantiate LLM adapter for indexing, selecting between local Ollama and Gemini API."""
-    from cresmo.infrastructure.adapters.llm.gemini_adapter import GeminiLLMAdapter
-
-    resolved = llm if llm is not None else resolve_shared_settings(None).llm
-    gemini_cfg = resolved.gemini
-    if web_index or resolved.indexing_provider == PROVIDER_GEMINI:
-        if synthesis_adapter is not None and model_override is None:
-            return synthesis_adapter
-        resolved_keys = [k.get_secret_value() for k in gemini_cfg.api_keys]
-        gemini_adapter = GeminiLLMAdapter(
-            api_keys=resolved_keys,
-            model_name=model_override or gemini_cfg.model,
-            fallback_model_name=gemini_cfg.fallback_model,
-            max_output_tokens=gemini_cfg.max_output_tokens,
-            thinking_level=gemini_cfg.thinking_level,
-            telemetry_port=telemetry_port,
-            credential_pool=credential_pool,
-            timeout_seconds=gemini_cfg.timeout_seconds,
-        )
-        if metrics_port is not None:
-            return MetricsLLMTransformationDecorator(
-                gemini_adapter, metrics_port=metrics_port, provider=PROVIDER_GEMINI
-            )
-        return gemini_adapter
-
-    from cresmo.infrastructure.adapters.llm.ollama_llm_adapter import OllamaLLMAdapter
-
-    ollama_cfg = resolved.ollama
-    ollama_adapter = OllamaLLMAdapter(
-        base_url=ollama_cfg.base_url,
-        model=model_override or ollama_cfg.model,
-        timeout_seconds=ollama_cfg.timeout_seconds,
-        default_temperature=ollama_cfg.indexing_temperature,
-        num_predict=ollama_cfg.num_predict,
-        telemetry_port=telemetry_port,
-        keep_alive=ollama_cfg.keep_alive,
-        warmup_timeout_seconds=ollama_cfg.warmup_timeout_seconds,
-    )
-    if metrics_port is not None:
-        return MetricsLLMTransformationDecorator(
-            ollama_adapter, metrics_port=metrics_port, provider=PROVIDER_OLLAMA
-        )
-    return ollama_adapter
 
 
 def build_embedding_adapter(
@@ -283,14 +203,14 @@ def build_embedding_adapter(
 
     if provider == PROVIDER_OLLAMA:
         ollama_adapter = OllamaEmbeddingAdapter(
-            base_url=resolved.llm.ollama.base_url,
+            base_url=resolved.llm_providers.ollama.base_url,
             model=emb_cfg.ollama_model,
-            timeout_seconds=resolved.llm.ollama.timeout_seconds,
+            timeout_seconds=resolved.llm_providers.ollama.timeout_seconds,
         )
         return ResilientEmbeddingAdapter(ollama_adapter, TfidfEmbeddingAdapter())
 
     if provider == PROVIDER_GEMINI:
-        gemini_cfg = resolved.llm.gemini
+        gemini_cfg = resolved.llm_providers.gemini
         api_keys = [
             k.get_secret_value().strip()
             for k in gemini_cfg.api_keys

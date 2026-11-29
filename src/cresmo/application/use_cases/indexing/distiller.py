@@ -15,7 +15,7 @@ import structlog
 
 from cresmo.application.ports import (
     LlmJudgePort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     PromptProviderPort,
 )
 from cresmo.application.use_cases.indexing.validators import (
@@ -74,14 +74,14 @@ class LLMTranscriptDistiller:
 
     def __init__(
         self,
-        llm_indexing_port: LLMTransformationPort,
+        llm_synthesis_port: LlmSynthesisPort,
         prompt_provider: PromptProviderPort,
         temperature: float = DEFAULT_DISTILLER_TEMPERATURE,
         language: str = DEFAULT_LANGUAGE,
         max_rewrites: int = DEFAULT_DISTILLER_MAX_REWRITES,
         llm_judge_port: LlmJudgePort | None = None,
     ) -> None:
-        self.llm_indexing_port = llm_indexing_port
+        self.llm_synthesis_port = llm_synthesis_port
         self.prompt_provider = prompt_provider
         self.temperature = temperature
         self.language = language
@@ -132,7 +132,7 @@ class LLMTranscriptDistiller:
                 trace_id = f"{video_id}{TRACE_SUFFIX_CONCEPTS_REWRITE}{retries}"
                 judge_trace_id = f"{video_id}{TRACE_SUFFIX_CONCEPTS_JUDGE_RETRY}{retries}"
 
-            raw_concepts = self.llm_indexing_port.transform(
+            raw_concepts = self.llm_synthesis_port.synthesize(
                 prompt=prompt,
                 temperature=self.temperature,
                 trace_id=trace_id,
@@ -209,7 +209,7 @@ class LLMTranscriptDistiller:
                     video_id,
                 )
 
-            raw_summary = self.llm_indexing_port.transform(
+            raw_summary = self.llm_synthesis_port.synthesize(
                 prompt=chat_prompt,
                 temperature=self.temperature,
                 trace_id=trace_id,
@@ -287,7 +287,7 @@ class LLMTranscriptDistiller:
                     video_id,
                 )
 
-            raw_synthesis = self.llm_indexing_port.transform(
+            raw_synthesis = self.llm_synthesis_port.synthesize(
                 prompt=chat_prompt,
                 temperature=self.temperature,
                 trace_id=trace_id,

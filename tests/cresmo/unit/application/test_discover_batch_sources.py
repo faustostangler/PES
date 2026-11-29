@@ -1886,13 +1886,11 @@ class TestDiscoverBatchSourcesUseCase:
 
         taxonomy = MagicMock()
         taxonomy.classify.side_effect = lambda target: (
-            ("science", "perennial")
-            if "kept_chan" in str(target)
-            else ("news", "volatile")
+            ("science", "perennial") if "kept_chan" in str(target) else ("news", "volatile")
         )
         mock_ingestion = MagicMock()
-        mock_ingestion.extract_channel_url_from_video.side_effect = (
-            lambda url: "https://www.youtube.com/@remote_kept_chan"
+        mock_ingestion.extract_channel_url_from_video.side_effect = lambda url: (
+            "https://www.youtube.com/@remote_kept_chan"
             if "seedKeep1" in url
             else "https://www.youtube.com/@drop_chan"
         )
@@ -1920,9 +1918,7 @@ class TestDiscoverBatchSourcesUseCase:
                 ]
             if "kept_chan" in url:
                 return [
-                    _create_mock_media_item(
-                        "crawled1", "https://www.youtube.com/watch?v=crawled1"
-                    )
+                    _create_mock_media_item("crawled1", "https://www.youtube.com/watch?v=crawled1")
                 ]
             return [
                 _create_mock_media_item(

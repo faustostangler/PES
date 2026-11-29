@@ -27,22 +27,22 @@ from cresmo.domain.value_objects import (
     LedgerEntry,
     PipelineStatus,
 )
-from cresmo.infrastructure.adapters.judges.preflight_decorator import (
-    MechanicalPreflightJudgeDecorator,
+from cresmo.infrastructure.adapters.llm_judge.preflight_decorator import (
+    MechanicalPreflightLlmJudgeDecorator,
 )
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 from cresmo.infrastructure.config import (
     CresmoSettings,
-    JudgeSettings,
+    LlmJudgeSettings,
     ObservabilitySettings,
     RuntimeTelemetrySettings,
     StorageSettings,
 )
 from cresmo.infrastructure.persistence.sqlite_ledger_adapter import SqliteLedgerAdapter
-from tests.doubles.mock_adapters import MockLLMAdapter, MockMediaIngestionPort
+from tests.doubles.mock_adapters import MockLlmSynthesisAdapter, MockMediaIngestionPort
 
 
-def _make_passing_judge() -> MechanicalPreflightJudgeDecorator:
+def _make_passing_judge() -> MechanicalPreflightLlmJudgeDecorator:
     """Create a mechanical-preflight-guarded judge approving mechanically valid prose."""
 
     def _evaluate(ctx: EvaluationContext) -> JudgeEvaluation:
@@ -65,7 +65,7 @@ def _make_passing_judge() -> MechanicalPreflightJudgeDecorator:
 
     inner = MagicMock(spec=LlmJudgePort)
     inner.evaluate.side_effect = _evaluate
-    return MechanicalPreflightJudgeDecorator(inner_judge=inner)
+    return MechanicalPreflightLlmJudgeDecorator(inner_judge=inner)
 
 
 def _valid_fluid_prose_markdown() -> str:
@@ -129,7 +129,7 @@ def test_sqlite_vault_taxonomy_pipeline_roundtrip_and_idempotency(tmp_path: Path
     settings = CresmoSettings(
         _env_file=None,
         storage=StorageSettings(data_dir=data_dir, vault_dir=vault_dir),
-        judge=JudgeSettings(blocking=True, max_attempts=1),
+        llm_judge=LlmJudgeSettings(blocking=True, max_attempts=1),
         observability=ObservabilitySettings(
             runtime=RuntimeTelemetrySettings(enable_preflight_probes=False)
         ),
@@ -145,7 +145,7 @@ def test_sqlite_vault_taxonomy_pipeline_roundtrip_and_idempotency(tmp_path: Path
         language=settings.pipeline.language,
     )
 
-    llm_adapter = MockLLMAdapter(
+    llm_adapter = MockLlmSynthesisAdapter(
         responses=[
             _valid_fluid_prose_markdown(),
             _valid_gap_filler_markdown(),
@@ -159,11 +159,11 @@ def test_sqlite_vault_taxonomy_pipeline_roundtrip_and_idempotency(tmp_path: Path
         PipelineDependencies(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
-            llm_judge=_make_passing_judge(),
+            llm_judge_port=_make_passing_judge(),
             judge_blocking=True,
             judge_max_attempts=1,
             prompt_provider=prompt_provider,
-            llm_transformation_port=llm_adapter,
+            llm_synthesis_port=llm_adapter,
             stage_factory=StageFactory(policy=settings.to_stage_execution_policy()),
             ledger_port=ledger_adapter,
         )

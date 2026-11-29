@@ -175,7 +175,13 @@ class TestPromptCatalog:
             }
 
         # 1) Non-empty skills without placeholder -> error
-        bad_skills = {**manifest, "judge_fluid_prose": {**manifest["judge_fluid_prose"], "skills": ["cresmo-fluid-prose"]}}
+        bad_skills = {
+            **manifest,
+            "judge_fluid_prose": {
+                **manifest["judge_fluid_prose"],
+                "skills": ["cresmo-fluid-prose"],
+            },
+        }
         bad_file = tmp_path / "prompts.json"
         bad_file.write_text(json.dumps(bad_skills), encoding="utf-8")
         with pytest.raises(PromptCatalogError, match="declares skills"):

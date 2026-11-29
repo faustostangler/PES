@@ -17,8 +17,10 @@ from cresmo.infrastructure.config import (
     CresmoSettings,
     EmbeddingSettings,
     IngestionSettings,
-    JudgeSettings,
-    LlmSettings,
+    LlmJudgeSettings,
+    LlmProvidersSettings,
+    LlmSynthesisOllamaSettings,
+    LlmSynthesisSettings,
     ObservabilitySettings,
     PipelineSettings,
     StorageSettings,
@@ -61,13 +63,16 @@ class TestCresmoSettingsRoot:
     def test_default_tree_structure_and_zero_legacy_shims(self) -> None:
         settings = CresmoSettings(_env_file=None)
 
-        assert isinstance(settings.llm, LlmSettings)
+        assert isinstance(settings.llm_providers, LlmProvidersSettings)
+        assert isinstance(settings.llm_synthesis, LlmSynthesisSettings)
+        assert isinstance(settings.llm_judge, LlmJudgeSettings)
         assert isinstance(settings.embeddings, EmbeddingSettings)
         assert isinstance(settings.pipeline, PipelineSettings)
-        assert isinstance(settings.judge, JudgeSettings)
         assert isinstance(settings.ingestion, IngestionSettings)
         assert isinstance(settings.storage, StorageSettings)
         assert isinstance(settings.observability, ObservabilitySettings)
+        assert not hasattr(settings, "llm")
+        assert not hasattr(settings, "judge")
 
         # Storage defaults anchored to workspace
         assert settings.storage.data_dir.name == "data"
@@ -91,6 +96,8 @@ class TestCresmoSettingsRoot:
             "vault_dir",
             "data_dir",
             "batch_size",
+            "llm",
+            "judge",
         ):
             assert not hasattr(settings, removed)
             assert not hasattr(CresmoSettings, removed)
@@ -101,7 +108,13 @@ class TestCresmoSettingsRoot:
             settings.pipeline = PipelineSettings()  # type: ignore[misc]
 
         with pytest.raises(ValidationError):
-            LlmSettings.model_validate({"unknown_key": "boom"})
+            LlmProvidersSettings.model_validate({"unknown_key": "boom"})
+
+        with pytest.raises(ValidationError):
+            LlmSynthesisSettings.model_validate({"unknown_key": "boom"})
+
+        with pytest.raises(ValidationError):
+            LlmJudgeSettings.model_validate({"unknown_key": "boom"})
 
         with pytest.raises(ValidationError):
             PipelineSettings.model_validate({"unknown_key": 123})
@@ -109,13 +122,15 @@ class TestCresmoSettingsRoot:
     def test_policy_translators_produce_pure_domain_value_objects(self, tmp_path: Path) -> None:
         settings = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(ollama={"indexing_temperature": 0.45}),  # type: ignore[arg-type]
+            llm_synthesis=LlmSynthesisSettings(
+                ollama=LlmSynthesisOllamaSettings(indexing_temperature=0.45)
+            ),
             pipeline=PipelineSettings(
                 concat_max_words=120_000,
                 stages={"expansion_max_passes": 4, "long_expander_max_passes": 9},  # type: ignore[arg-type]
                 saturation={"semantic_threshold": 0.91},  # type: ignore[arg-type]
             ),
-            judge=JudgeSettings(blocking=True, max_attempts=3),
+            llm_judge=LlmJudgeSettings(blocking=True, max_attempts=3),
             ingestion=IngestionSettings(
                 days_lookback=30,
                 enable_channel_crawler=True,
@@ -169,13 +184,16 @@ class TestCresmoSettingsRoot:
     def test_nested_env_override_for_gemini_api_keys_and_workers(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("CRESMO_LLM__GEMINI__API_KEYS", "k-env-1, k-env-2")
+        monkeypatch.setenv("CRESMO_LLM_PROVIDERS__GEMINI__API_KEYS", "k-env-1, k-env-2")
         monkeypatch.setenv("CRESMO_INGESTION__WORKERS__WHISPER", "3")
         monkeypatch.delenv("CRESMO_INGESTION__WORKERS__CHANNEL_DISCOVERY", raising=False)
 
         settings = CresmoSettings(_env_file=None)
-        assert settings.llm.gemini.api_keys == (SecretStr("k-env-1"), SecretStr("k-env-2"))
-        assert settings.llm.gemini.primary_api_key().get_secret_value() == "k-env-1"
+        assert settings.llm_providers.gemini.api_keys == (
+            SecretStr("k-env-1"),
+            SecretStr("k-env-2"),
+        )
+        assert settings.llm_providers.gemini.primary_api_key().get_secret_value() == "k-env-1"
         assert settings.ingestion.workers.whisper == 3
         assert settings.ingestion.workers.channel_discovery == 30
 

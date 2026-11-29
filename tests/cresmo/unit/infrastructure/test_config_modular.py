@@ -11,18 +11,24 @@ import cresmo.infrastructure.config as cresmo_config
 from cresmo.infrastructure.config import (
     CresmoSettings,
     EmbeddingSettings,
-    GeminiSettings,
-    JudgeGeminiSettings,
-    JudgeSettings,
+    GeminiProviderSettings,
+    GeminiWebProviderSettings,
     LangfuseSettings,
-    LlmSettings,
+    LlmJudgeGeminiSettings,
+    LlmJudgeOllamaSettings,
+    LlmJudgeSettings,
+    LlmJudgeTypeSafeSettings,
+    LlmProvidersSettings,
+    LlmSynthesisGeminiSettings,
+    LlmSynthesisOllamaSettings,
+    LlmSynthesisSettings,
     ObservabilitySettings,
-    OllamaSettings,
+    OllamaProviderSettings,
     PipelineSettings,
     SaturationSettings,
     StageBudgetsSettings,
     StorageSettings,
-    TypeSafeSettings,
+    TypeSafeProviderSettings,
     WorkerPoolSettings,
     get_shared_settings,
     reset_shared_settings,
@@ -67,59 +73,135 @@ class TestModularExports:
         assert cresmo_config.GEMINI_THINKING_LEVELS == CATALOG_GEMINI_THINKING_LEVELS
         assert cresmo_config.LANGFUSE_ENVIRONMENT_PATTERN == CATALOG_LANGFUSE_ENVIRONMENT_PATTERN
 
+    def test_catalog_helpers_and_edge_cases(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import importlib.metadata
+
+        from cresmo.infrastructure.config.catalog import (
+            parse_comma_separated_strings,
+            parse_provider_chain,
+            resolve_default_pipeline_version,
+        )
+
+        monkeypatch.setattr(
+            importlib.metadata,
+            "version",
+            lambda name: "9.8.7" if name == "pes" else "0",
+        )
+        assert resolve_default_pipeline_version() == "cresmo:v9.8.7"
+
+        def _not_found(_name: str) -> str:
+            raise importlib.metadata.PackageNotFoundError("pes")
+
+        monkeypatch.setattr(importlib.metadata, "version", _not_found)
+        assert resolve_default_pipeline_version() == "cresmo:v0.0.0-dev"
+
+        assert parse_comma_separated_strings('[" a ", "  ", "", "b"]') == ("a", "b")
+        assert parse_comma_separated_strings([" a ", "   ", "", "b"]) == ("a", "b")
+
+        with pytest.raises(ValueError):
+            parse_comma_separated_strings("[not-valid-json")
+
+        with pytest.raises(ValueError) as empty_chain_exc:
+            parse_provider_chain([" ", ""])
+        assert str(empty_chain_exc.value) == "Provider chain must contain at least one provider."
+
         expected = {
             "CresmoSettings",
             "EmbeddingSettings",
-            "GeminiSettings",
+            "GeminiProviderSettings",
+            "GeminiWebProviderSettings",
             "IngestionSettings",
-            "JudgeGeminiSettings",
-            "JudgeSettings",
             "LangfuseSettings",
-            "LlmSettings",
+            "LlmJudgeGeminiSettings",
+            "LlmJudgeOllamaSettings",
+            "LlmJudgeProviderName",
+            "LlmJudgeSettings",
+            "LlmJudgeTypeSafeSettings",
+            "LlmProvidersSettings",
+            "LlmSynthesisGeminiSettings",
+            "LlmSynthesisOllamaSettings",
+            "LlmSynthesisProviderName",
+            "LlmSynthesisSettings",
             "LoggingSettings",
             "ObservabilitySettings",
-            "OllamaSettings",
+            "OllamaProviderSettings",
             "PipelineSettings",
             "PrometheusSettings",
             "RuntimeTelemetrySettings",
             "SaturationSettings",
             "StageBudgetsSettings",
             "StorageSettings",
-            "TypeSafeSettings",
+            "TypeSafeProviderSettings",
             "WorkerPoolSettings",
             "get_shared_settings",
             "reset_shared_settings",
             "resolve_shared_settings",
         }
         assert expected.issubset(set(cresmo_config.__all__))
+        for removed_export in (
+            "LlmSettings",
+            "JudgeSettings",
+            "GeminiSettings",
+            "OllamaSettings",
+            "GeminiWebSettings",
+            "JudgeGeminiSettings",
+            "JudgeOllamaSettings",
+            "TypeSafeSettings",
+            "SynthesisProviderName",
+            "JudgeProviderName",
+        ):
+            assert not hasattr(cresmo_config, removed_export)
 
 
-class TestLlmAndEmbeddingSettings:
-    """Validate LlmSettings, GeminiSettings, OllamaSettings, and EmbeddingSettings."""
+class TestLlmProvidersAndSynthesisSettings:
+    """Validate LlmProvidersSettings, LlmSynthesisSettings, and EmbeddingSettings."""
 
-    def test_llm_defaults_and_immutability(self) -> None:
-        llm = LlmSettings()
-        assert llm.gemini.api_keys == ()
-        assert llm.gemini.primary_api_key() == SecretStr("")
-        assert llm.gemini.model == "gemini-3.5-flash-lite"
-        assert llm.gemini.fallback_model == "gemini-3.6-flash"
-        assert llm.gemini.thinking_level == "low"
-        assert llm.gemini.max_output_tokens == 32_768
-        assert llm.gemini.timeout_seconds == 300.0
-        assert llm.ollama.base_url == "http://localhost:11434"
-        assert llm.ollama.model == "qwen2.5:7b"
-        assert llm.ollama.timeout_seconds == 300.0
-        assert llm.ollama.warmup_timeout_seconds == 300.0
-        assert llm.ollama.keep_alive == "1h"
-        assert llm.ollama.num_predict == 0
-        assert llm.ollama.indexing_temperature == 0.2
-        assert llm.indexing_provider == "ollama"
+    def test_providers_and_synthesis_defaults_and_immutability(self) -> None:
+        providers = LlmProvidersSettings()
+        assert providers.gemini.api_keys == ()
+        assert providers.gemini.primary_api_key() == SecretStr("")
+        assert providers.gemini.fallback_model == "gemini-3.6-flash"
+        assert providers.gemini.max_output_tokens == 32_768
+        assert providers.gemini.timeout_seconds == 300.0
+        assert providers.ollama.base_url == "http://localhost:11434"
+        assert providers.ollama.timeout_seconds == 300.0
+        assert providers.ollama.warmup_timeout_seconds == 300.0
+        assert providers.ollama.keep_alive == "1h"
+        assert providers.geminiweb.url == "https://gemini.google.com/"
+        assert providers.geminiweb.headless is False
+        assert providers.geminiweb.timeout_seconds == 120.0
+        assert providers.geminiweb.keep_thread is False
+        assert providers.geminiweb.browser_channel == "chrome"
+        assert providers.typesafe.api_key == SecretStr("")
+        assert providers.typesafe.base_url == "https://api.typesafe.ai/v1"
+
+        synthesis = LlmSynthesisSettings()
+        assert synthesis.providers == ("gemini",)
+        assert synthesis.gemini.model == "gemini-3.5-flash-lite"
+        assert synthesis.gemini.thinking_level == "low"
+        assert synthesis.ollama.model == "qwen2.5:7b"
+        assert synthesis.ollama.num_predict == 0
+        assert synthesis.ollama.indexing_temperature == 0.2
+
+        csv_synth = LlmSynthesisSettings(providers=" OLLAMA , GeminiWeb, ollama ")  # type: ignore[arg-type]
+        assert csv_synth.providers == ("ollama", "geminiweb")
 
         with pytest.raises(ValidationError):
-            llm.gemini.model = "other"  # type: ignore[misc]
+            LlmSynthesisSettings.model_validate({"providers": ""})
+        with pytest.raises(ValidationError):
+            LlmSynthesisSettings.model_validate({"providers": ["unknown"]})
+        with pytest.raises(ValidationError):
+            LlmProvidersSettings.model_validate({"unknown_key": "boom"})
+        with pytest.raises(ValidationError):
+            LlmSynthesisSettings.model_validate({"unknown_key": "boom"})
+
+        with pytest.raises(ValidationError):
+            synthesis.gemini.model = "other"  # type: ignore[misc]
+        with pytest.raises(ValidationError):
+            providers.gemini.fallback_model = "other"  # type: ignore[misc]
 
     def test_gemini_api_keys_parsing_modes(self) -> None:
-        from_csv = GeminiSettings(api_keys="key-one, key-two , , key-three")  # type: ignore[arg-type]
+        from_csv = GeminiProviderSettings(api_keys="key-one, key-two , , key-three")  # type: ignore[arg-type]
         assert [k.get_secret_value() for k in from_csv.api_keys] == [
             "key-one",
             "key-two",
@@ -127,33 +209,54 @@ class TestLlmAndEmbeddingSettings:
         ]
         assert from_csv.primary_api_key().get_secret_value() == "key-one"
 
-        from_json = GeminiSettings(api_keys='["j-1", "j-2"]')  # type: ignore[arg-type]
+        from_json = GeminiProviderSettings(api_keys='["j-1", "j-2"]')  # type: ignore[arg-type]
         assert [k.get_secret_value() for k in from_json.api_keys] == ["j-1", "j-2"]
 
-        from_secret = GeminiSettings(api_keys=SecretStr("solo"))  # type: ignore[arg-type]
+        from_secret = GeminiProviderSettings(api_keys=SecretStr("solo"))  # type: ignore[arg-type]
         assert [k.get_secret_value() for k in from_secret.api_keys] == ["solo"]
 
-        with pytest.raises(ValidationError):
-            GeminiSettings.model_validate({"api_keys": [123]})
+        empty_secret = GeminiProviderSettings(api_keys=SecretStr("   "))  # type: ignore[arg-type]
+        assert empty_secret.api_keys == ()
 
-    def test_gemini_thinking_level_and_temperature_bounds(self) -> None:
-        normalized = GeminiSettings(thinking_level=" HIGH ")  # type: ignore[arg-type]
+        from_seq = GeminiProviderSettings(api_keys=(SecretStr("s1"), SecretStr(" "), "s2"))  # type: ignore[arg-type]
+        assert [k.get_secret_value() for k in from_seq.api_keys] == ["s1", "s2"]
+
+        with pytest.raises(ValidationError):
+            GeminiProviderSettings.model_validate({"api_keys": [123]})
+
+    def test_thinking_level_bounds_and_ollama_temperature_bounds(self) -> None:
+        normalized = LlmSynthesisGeminiSettings(thinking_level=" HIGH ")  # type: ignore[arg-type]
         assert normalized.thinking_level == "high"
 
         with pytest.raises(ValidationError):
-            GeminiSettings.model_validate({"thinking_level": "ultra"})
+            LlmSynthesisGeminiSettings.model_validate({"thinking_level": "ultra"})
 
-        low = OllamaSettings(indexing_temperature=0.0)
-        high = OllamaSettings(indexing_temperature=2.0)
+        low = LlmSynthesisOllamaSettings(indexing_temperature=0.0)
+        high = LlmSynthesisOllamaSettings(indexing_temperature=2.0)
         assert low.indexing_temperature == 0.0
         assert high.indexing_temperature == 2.0
 
         for invalid in (
             {"indexing_temperature": -0.1},
             {"indexing_temperature": 2.1},
+            {"num_predict": -1},
         ):
             with pytest.raises(ValidationError):
-                OllamaSettings.model_validate(invalid)
+                LlmSynthesisOllamaSettings.model_validate(invalid)
+
+        for invalid_prov in (
+            {"max_output_tokens": 255},
+            {"timeout_seconds": 0.5},
+        ):
+            with pytest.raises(ValidationError):
+                GeminiProviderSettings.model_validate(invalid_prov)
+
+        with pytest.raises(ValidationError):
+            OllamaProviderSettings.model_validate({"timeout_seconds": 0.5})
+        with pytest.raises(ValidationError):
+            GeminiWebProviderSettings.model_validate({"timeout_seconds": 0.5})
+        with pytest.raises(ValidationError):
+            TypeSafeProviderSettings.model_validate({"unknown_key": "boom"})
 
     def test_embedding_settings_defaults_and_normalization(self) -> None:
         emb = EmbeddingSettings()
@@ -249,8 +352,8 @@ class TestStorageAndIngestionSettings:
         assert IngestionSettings().cookies_file is None
 
 
-class TestPipelineAndJudgeSettings:
-    """Validate StageBudgetsSettings, SaturationSettings, and JudgeSettings."""
+class TestPipelineAndLlmJudgeSettings:
+    """Validate StageBudgetsSettings, SaturationSettings, and LlmJudgeSettings."""
 
     def test_stage_budgets_and_saturation_bounds(self) -> None:
         budgets = StageBudgetsSettings()
@@ -287,11 +390,14 @@ class TestPipelineAndJudgeSettings:
             with pytest.raises(ValidationError):
                 SaturationSettings.model_validate(payload)
 
-    def test_judge_settings_and_benchmark_models(self) -> None:
-        judge = JudgeSettings()
-        assert judge.typesafe == TypeSafeSettings()
-        assert judge.gemini == JudgeGeminiSettings()
-        assert judge.provider == "gemini"
+    def test_llm_judge_settings_and_benchmark_models(self) -> None:
+        judge = LlmJudgeSettings()
+        assert judge.typesafe == LlmJudgeTypeSafeSettings()
+        assert judge.gemini == LlmJudgeGeminiSettings()
+        assert judge.ollama == LlmJudgeOllamaSettings()
+        assert judge.ollama.model == "qwen2.5:7b"
+        assert judge.typesafe.model == "jev-latest"
+        assert judge.providers == ("gemini", "ollama")
         assert judge.blocking is False
         assert judge.max_attempts == 2
         assert judge.pass_threshold == 0.9
@@ -301,42 +407,65 @@ class TestPipelineAndJudgeSettings:
             "gemini:gemini-4-hydrogen",
         )
 
-        custom = JudgeSettings(
+        custom = LlmJudgeSettings(
+            providers="typesafe, ollama, typesafe",  # type: ignore[arg-type]
             benchmark_models="gemini:gemini-3.5-flash-lite, ollama:qwen2.5:14b",  # type: ignore[arg-type]
-            gemini=JudgeGeminiSettings(thinking_level=" XHIGH "),  # type: ignore[arg-type]
+            gemini=LlmJudgeGeminiSettings(thinking_level=" XHIGH "),  # type: ignore[arg-type]
+            ollama=LlmJudgeOllamaSettings(model="deepseek-r1:14b"),
+            typesafe=LlmJudgeTypeSafeSettings(model="jev-v2"),
         )
+        assert custom.providers == ("typesafe", "ollama")
         assert custom.benchmark_models == ("gemini:gemini-3.5-flash-lite", "ollama:qwen2.5:14b")
         assert custom.gemini.thinking_level == "xhigh"
+        assert custom.ollama.model == "deepseek-r1:14b"
+        assert custom.typesafe.model == "jev-v2"
 
         with pytest.raises(ValidationError):
-            JudgeSettings.model_validate({"max_attempts": 0})
+            LlmJudgeOllamaSettings.model_validate({"unknown_key": "boom"})
+        with pytest.raises(ValidationError):
+            LlmJudgeTypeSafeSettings.model_validate({"unknown_key": "boom"})
+        with pytest.raises(ValidationError):
+            custom.ollama.model = "other"  # type: ignore[misc]
+
+        with pytest.raises(ValidationError):
+            LlmJudgeSettings.model_validate({"providers": []})
+        with pytest.raises(ValidationError):
+            LlmJudgeSettings.model_validate({"providers": ["geminiweb"]})
+        with pytest.raises(ValidationError):
+            LlmJudgeSettings.model_validate({"max_attempts": 0})
+        with pytest.raises(ValidationError):
+            LlmJudgeSettings.model_validate({"pass_threshold": 1.1})
 
 
 class TestNestedEnvLoadingAndSharedResolution:
-    """Validate CRESMO_*__* .env loading across all 7 sections and singleton helpers."""
+    """Validate CRESMO_*__* .env loading across all 8 sections and singleton helpers."""
 
-    def test_nested_env_file_loads_all_seven_sections(
+    def test_nested_env_file_loads_all_eight_sections(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        for key in list(monkeypatch._setitem) if hasattr(monkeypatch, "_setitem") else []:
-            _ = key
-
         env_data_dir = tmp_path / "env_data"
         env_vault_dir = tmp_path / "env_vault"
         custom_env = tmp_path / "nested.env"
         custom_env.write_text(
             "\n".join(
                 [
-                    "CRESMO_LLM__GEMINI__API_KEYS=nested-k1,nested-k2",
-                    "CRESMO_LLM__GEMINI__THINKING_LEVEL=medium",
-                    "CRESMO_LLM__OLLAMA__MODEL=deepseek-r1:14b",
+                    "CRESMO_LLM_PROVIDERS__GEMINI__API_KEYS=nested-k1,nested-k2",
+                    "CRESMO_LLM_PROVIDERS__GEMINI__FALLBACK_MODEL=gemini-3.8-flash",
+                    "CRESMO_LLM_PROVIDERS__OLLAMA__BASE_URL=http://localhost:11435",
+                    "CRESMO_LLM_PROVIDERS__TYPESAFE__API_KEY=ts-secret-1",
+                    "CRESMO_LLM_SYNTHESIS__PROVIDERS=ollama,gemini",
+                    "CRESMO_LLM_SYNTHESIS__GEMINI__THINKING_LEVEL=medium",
+                    "CRESMO_LLM_SYNTHESIS__OLLAMA__MODEL=qwen2.5:32b",
                     "CRESMO_EMBEDDINGS__PROVIDER=tfidf",
                     "CRESMO_PIPELINE__BATCH_SIZE=8",
                     "CRESMO_PIPELINE__STAGES__EXPANSION_MAX_PASSES=9",
                     "CRESMO_PIPELINE__SATURATION__SEMANTIC_THRESHOLD=0.92",
-                    "CRESMO_JUDGE__BENCHMARK_MODELS=gemini:gemini-3.5-flash-lite,ollama:qwen2.5:14b",
-                    "CRESMO_JUDGE__BLOCKING=true",
-                    "CRESMO_JUDGE__MAX_ATTEMPTS=4",
+                    "CRESMO_LLM_JUDGE__PROVIDERS=typesafe,ollama",
+                    "CRESMO_LLM_JUDGE__BENCHMARK_MODELS=gemini:gemini-3.5-flash-lite,ollama:qwen2.5:14b",
+                    "CRESMO_LLM_JUDGE__OLLAMA__MODEL=deepseek-r1:14b",
+                    "CRESMO_LLM_JUDGE__TYPESAFE__MODEL=jev-custom",
+                    "CRESMO_LLM_JUDGE__BLOCKING=true",
+                    "CRESMO_LLM_JUDGE__MAX_ATTEMPTS=4",
                     "CRESMO_INGESTION__WORKERS__WHISPER=2",
                     f"CRESMO_STORAGE__DATA_DIR={env_data_dir}",
                     f"CRESMO_STORAGE__VAULT_DIR={env_vault_dir}",
@@ -354,16 +483,23 @@ class TestNestedEnvLoadingAndSharedResolution:
 
         # Clear any ambient CRESMO_* overrides from shell
         for env_key in (
-            "CRESMO_LLM__GEMINI__API_KEYS",
-            "CRESMO_LLM__GEMINI__THINKING_LEVEL",
-            "CRESMO_LLM__OLLAMA__MODEL",
+            "CRESMO_LLM_PROVIDERS__GEMINI__API_KEYS",
+            "CRESMO_LLM_PROVIDERS__GEMINI__FALLBACK_MODEL",
+            "CRESMO_LLM_PROVIDERS__OLLAMA__BASE_URL",
+            "CRESMO_LLM_PROVIDERS__TYPESAFE__API_KEY",
+            "CRESMO_LLM_SYNTHESIS__PROVIDERS",
+            "CRESMO_LLM_SYNTHESIS__GEMINI__THINKING_LEVEL",
+            "CRESMO_LLM_SYNTHESIS__OLLAMA__MODEL",
             "CRESMO_EMBEDDINGS__PROVIDER",
             "CRESMO_PIPELINE__BATCH_SIZE",
             "CRESMO_PIPELINE__STAGES__EXPANSION_MAX_PASSES",
             "CRESMO_PIPELINE__SATURATION__SEMANTIC_THRESHOLD",
-            "CRESMO_JUDGE__BENCHMARK_MODELS",
-            "CRESMO_JUDGE__BLOCKING",
-            "CRESMO_JUDGE__MAX_ATTEMPTS",
+            "CRESMO_LLM_JUDGE__PROVIDERS",
+            "CRESMO_LLM_JUDGE__BENCHMARK_MODELS",
+            "CRESMO_LLM_JUDGE__OLLAMA__MODEL",
+            "CRESMO_LLM_JUDGE__TYPESAFE__MODEL",
+            "CRESMO_LLM_JUDGE__BLOCKING",
+            "CRESMO_LLM_JUDGE__MAX_ATTEMPTS",
             "CRESMO_INGESTION__WORKERS__WHISPER",
             "CRESMO_STORAGE__DATA_DIR",
             "CRESMO_STORAGE__VAULT_DIR",
@@ -378,22 +514,29 @@ class TestNestedEnvLoadingAndSharedResolution:
 
         settings = CresmoSettings(_env_file=custom_env)
 
-        assert [k.get_secret_value() for k in settings.llm.gemini.api_keys] == [
+        assert [k.get_secret_value() for k in settings.llm_providers.gemini.api_keys] == [
             "nested-k1",
             "nested-k2",
         ]
-        assert settings.llm.gemini.thinking_level == "medium"
-        assert settings.llm.ollama.model == "deepseek-r1:14b"
+        assert settings.llm_providers.gemini.fallback_model == "gemini-3.8-flash"
+        assert settings.llm_providers.ollama.base_url == "http://localhost:11435"
+        assert settings.llm_providers.typesafe.api_key == SecretStr("ts-secret-1")
+        assert settings.llm_synthesis.providers == ("ollama", "gemini")
+        assert settings.llm_synthesis.gemini.thinking_level == "medium"
+        assert settings.llm_synthesis.ollama.model == "qwen2.5:32b"
         assert settings.embeddings.provider == "tfidf"
         assert settings.pipeline.batch_size == 8
         assert settings.pipeline.stages.expansion_max_passes == 9
         assert settings.pipeline.saturation.semantic_threshold == 0.92
-        assert settings.judge.benchmark_models == (
+        assert settings.llm_judge.providers == ("typesafe", "ollama")
+        assert settings.llm_judge.benchmark_models == (
             "gemini:gemini-3.5-flash-lite",
             "ollama:qwen2.5:14b",
         )
-        assert settings.judge.blocking is True
-        assert settings.judge.max_attempts == 4
+        assert settings.llm_judge.ollama.model == "deepseek-r1:14b"
+        assert settings.llm_judge.typesafe.model == "jev-custom"
+        assert settings.llm_judge.blocking is True
+        assert settings.llm_judge.max_attempts == 4
         assert settings.ingestion.workers.whisper == 2
         assert settings.ingestion.workers.channel_discovery == 20
         assert settings.storage.data_dir == env_data_dir

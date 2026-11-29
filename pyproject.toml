@@ -29,6 +29,11 @@ dependencies = [
 [project.scripts]
 cresmo = "cresmo.presentation.cli:cli_entrypoint"
 
+[project.optional-dependencies]
+web = [
+    "playwright>=1.45.0",
+]
+
 [tool.mypy]
 strict = true
 ignore_missing_imports = false
@@ -45,6 +50,8 @@ module = [
     "faster_whisper.*",
     "ctranslate2",
     "ctranslate2.*",
+    "playwright",
+    "playwright.*",
 ]
 ignore_missing_imports = true
 
@@ -105,6 +112,29 @@ packages = ["src/cresmo", "src/identity", "src/shared_kernel"]
 
 [tool.mutmut]
 source_paths = ["src"]
+only_mutate = [
+    "src/cresmo/infrastructure/config/llm_providers.py",
+    "src/cresmo/infrastructure/config/llm_synthesis.py",
+    "src/cresmo/infrastructure/config/llm_judge.py",
+    "src/cresmo/infrastructure/adapters/llm_synthesis/fallback_synthesis.py",
+    "src/cresmo/infrastructure/adapters/llm_synthesis/metrics_decorator.py",
+    "src/cresmo/infrastructure/adapters/llm_synthesis/critique_adapter.py",
+    "src/cresmo/infrastructure/adapters/llm_judge/fallback_judge.py",
+    "src/cresmo/infrastructure/adapters/llm_judge/metrics_decorator.py",
+    "src/cresmo/bootstrap/factories/llm_synthesis_factory.py",
+    "src/cresmo/bootstrap/factories/llm_judge_factory.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/cresmo/unit/infrastructure/test_config_modular.py",
+    "tests/cresmo/unit/infrastructure/test_config.py",
+    "tests/cresmo/unit/infrastructure/test_fallback_llm_adapters.py",
+    "tests/cresmo/unit/bootstrap/test_adr077_guardrails.py",
+    "tests/cresmo/unit/infrastructure/test_critique_synthesizer.py",
+    "tests/cresmo/unit/bootstrap/test_bootstrap_factories.py",
+    "tests/cresmo/unit/bootstrap/test_composition.py",
+    "tests/cresmo/unit/infrastructure/test_llm_judge.py",
+    "tests/cresmo/unit/infrastructure/test_metrics_judge_decorator.py",
+]
 also_copy = [
     ".env",
     "evals/datasets",

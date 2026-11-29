@@ -49,6 +49,7 @@ class PreflightHealthChecker:
         sqlite_ledger_path: Path,
         probe_port: PreflightProbePort,
         check_ffmpeg: bool = True,
+        require_gemini_api_key: bool = True,
         service_health_urls: dict[str, str] | None = None,
         probe_timeout_seconds: float = 1.0,
     ) -> None:
@@ -58,6 +59,7 @@ class PreflightHealthChecker:
         self._sqlite_ledger_path = Path(sqlite_ledger_path)
         self._probe_port = probe_port
         self._check_ffmpeg = check_ffmpeg
+        self._require_gemini_api_key = require_gemini_api_key
         self._service_health_urls = dict(service_health_urls) if service_health_urls else {}
         self._probe_timeout_seconds = probe_timeout_seconds
 
@@ -65,8 +67,8 @@ class PreflightHealthChecker:
         """Execute all local diagnostics and return a comprehensive PreflightResult."""
         errors: list[str] = []
 
-        # 1. API credential verification
-        if not (self._gemini_api_key or "").strip():
+        # 1. API credential verification (only when Gemini is present in active provider chains)
+        if self._require_gemini_api_key and not (self._gemini_api_key or "").strip():
             errors.append("Missing required GEMINI_API_KEY credential")
 
         # 2. Vault directory existence and write permissions

@@ -40,7 +40,7 @@ class TestPromptKeyAndMessageRole:
             PromptKey.JUDGE_RAW_INDEX_SYNTHESIS: "judge_raw_index_synthesis",
             PromptKey.JUDGE_FLUID_PROSE: "judge_fluid_prose",
             PromptKey.JUDGE_GAP_FILLER: "judge_gap_filler",
-            PromptKey.OLLAMA_CRITIQUE: "ollama_critique",
+            PromptKey.CRITIQUE_SYNTHESIS: "critique_synthesis",
         }
         for key, val in expected.items():
             assert key.value == val

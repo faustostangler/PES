@@ -59,6 +59,22 @@ DEFAULT_CHANNEL_MAX_VIDEOS: Final[int] = 50
 _UNKNOWN_BATCH_LABEL: Final[str] = "unknown"
 
 
+_PROVIDER_CSV_DELIMITER: Final[str] = ","
+
+
+def _parse_provider_option(raw_values: list[str] | None) -> tuple[str, ...] | None:
+    """Parse repeatable or comma-separated CLI provider flags into a clean tuple or None."""
+    if not raw_values:
+        return None
+    parts: list[str] = []
+    for entry in raw_values:
+        for token in entry.split(_PROVIDER_CSV_DELIMITER):
+            cleaned = token.strip().lower()
+            if cleaned and cleaned not in parts:
+                parts.append(cleaned)
+    return tuple(parts) if parts else None
+
+
 def build_run_synthesis_use_case(*args: Any, **kwargs: Any) -> Any:
     """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
     from cresmo.bootstrap.composition import build_run_synthesis_use_case as _factory
@@ -133,13 +149,20 @@ def run(
             help="Enable crawling remote channel feeds for new uploads (default: False for fast execution)",
         ),
     ] = False,
-    web_index: Annotated[
-        bool,
+    llm_synthesis_provider: Annotated[
+        list[str] | None,
         typer.Option(
-            "--web-index",
-            help="Use Gemini API for raw transcript conceptual indexing instead of local Ollama",
+            "--llm-synthesis-provider",
+            help="Ordered synthesis provider chain override (gemini, ollama, geminiweb; repeatable or comma-separated)",
         ),
-    ] = False,
+    ] = None,
+    llm_judge_provider: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--llm-judge-provider",
+            help="Ordered judge provider chain override (gemini, ollama, typesafe; repeatable or comma-separated)",
+        ),
+    ] = None,
     channels: Annotated[
         list[str] | None,
         typer.Option(
@@ -174,7 +197,8 @@ def run(
         channel_max_videos=channel_max_videos,
         scan_raw=scan_raw,
         crawl=crawl,
-        web_index=web_index,
+        llm_synthesis_providers=_parse_provider_option(llm_synthesis_provider),
+        llm_judge_providers=_parse_provider_option(llm_judge_provider),
         channels=tuple(channels or ()),
         categories=tuple(categories or ()),
         video_ids=tuple(video_ids or ()),
@@ -228,7 +252,8 @@ def handle_run(request: RunSynthesisRequest) -> int:
     try:
         use_case = build_run_synthesis_use_case(
             lookback_override=request.lookback,
-            web_index=request.web_index,
+            llm_synthesis_providers=request.llm_synthesis_providers,
+            llm_judge_providers=request.llm_judge_providers,
             check_ffmpeg=True,
         )
         outcome = use_case.execute(request, on_event=_render_event)

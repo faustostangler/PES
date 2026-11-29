@@ -131,9 +131,7 @@ class StageConfig[TSource, TOutput]:
                 if raw_prev_pass is not None
                 else max(MIN_STAGE_MAX_PASSES, int(raw_pass_num) - 1)
             )
-            draft_section = _DRAFT_XML_TEMPLATE.format(
-                pass_num=prev_pass_val, draft=current_draft
-            )
+            draft_section = _DRAFT_XML_TEMPLATE.format(pass_num=prev_pass_val, draft=current_draft)
             provider_kwargs.setdefault(_CTX_KEY_DRAFT_SECTION, draft_section)
 
         base_prompt: ChatPrompt = prompt_provider.get_prompt(

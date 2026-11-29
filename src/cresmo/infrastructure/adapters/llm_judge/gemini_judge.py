@@ -20,14 +20,14 @@ from cresmo.domain.value_objects import (
     JudgeEvaluation,
     MessageRole,
 )
-from cresmo.infrastructure.adapters.judges.criterion_parser import JudgeResponseOutputSchema
-from cresmo.infrastructure.adapters.judges.prompt_judge_runner import evaluate_prompt_judge
-from cresmo.infrastructure.adapters.llm.gemini_common import (
+from cresmo.infrastructure.adapters.llm_judge.criterion_parser import JudgeResponseOutputSchema
+from cresmo.infrastructure.adapters.llm_judge.prompt_judge_runner import evaluate_prompt_judge
+from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
     build_thinking_config,
     execute_with_model_failover,
     generate_content_with_retry,
 )
-from cresmo.infrastructure.adapters.llm.gemini_pool import GeminiCredentialPool
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 from cresmo.infrastructure.config import (
     DEFAULT_GEMINI_FALLBACK_MODEL,
@@ -46,12 +46,12 @@ _MOCK_CREDENTIAL_KEY: Final[str] = "mock-key"
 _API_KEY_LIST_SEPARATOR: Final[str] = ","
 _GENAI_ROLE_MODEL: Final[str] = "model"
 _GENAI_ROLE_USER: Final[str] = "user"
-_GEMINI_JUDGE_ADAPTER_LABEL: Final[str] = "GeminiJudgeAdapter"
+_GEMINI_JUDGE_ADAPTER_LABEL: Final[str] = "GeminiLlmJudgeAdapter"
 _JSON_RESPONSE_MIME_TYPE: Final[str] = "application/json"
 _EMPTY_JSON_OBJECT_STR: Final[str] = "{}"
 
 
-class GeminiJudgeAdapter(LlmJudgePort):
+class GeminiLlmJudgeAdapter(LlmJudgePort):
     """Quality judge adapter utilizing Google Gemini API with structured outputs."""
 
     def __init__(
@@ -213,5 +213,5 @@ class GeminiJudgeAdapter(LlmJudgePort):
 
 
 __all__ = [
-    "GeminiJudgeAdapter",
+    "GeminiLlmJudgeAdapter",
 ]

@@ -399,7 +399,9 @@ def run_stage_calibration(
                         and short_cooldown_attempts < MAX_SHORT_COOLDOWN_ATTEMPTS
                     ):
                         short_cooldown_attempts += 1
-                        wait_s = max(retry_after, MIN_COOLDOWN_WAIT_SECONDS) + COOLDOWN_BUFFER_SECONDS
+                        wait_s = (
+                            max(retry_after, MIN_COOLDOWN_WAIT_SECONDS) + COOLDOWN_BUFFER_SECONDS
+                        )
                         _emit(
                             on_event,
                             CalibrationEvent(

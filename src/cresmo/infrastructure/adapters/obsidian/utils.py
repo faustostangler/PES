@@ -19,7 +19,9 @@ ISO_DATE_COMPACT_LENGTH: Final[int] = 8
 
 _ILLEGAL_FILENAME_CHARS: Final[re.Pattern[str]] = re.compile(r'[\\/*?:"<>|%]')
 _WHITESPACE_PATTERN: Final[re.Pattern[str]] = re.compile(r"\s+")
-_FRONTMATTER_PATTERN: Final[re.Pattern[str]] = re.compile(r"^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$")
+_FRONTMATTER_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$"
+)
 _ILLEGAL_CHAR_REPLACEMENT: Final[str] = "_"
 _TEMP_FILE_MARKER: Final[str] = ".tmp."
 _UTF8_ENCODING: Final[str] = "utf-8"

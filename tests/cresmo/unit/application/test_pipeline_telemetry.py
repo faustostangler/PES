@@ -27,7 +27,7 @@ from cresmo.domain.value_objects import (
 )
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 from cresmo.infrastructure.adapters.telemetry.opentelemetry_adapter import OpenTelemetryAdapter
-from tests.cresmo.unit.application.test_pipeline import SmartMockLLMAdapter
+from tests.cresmo.unit.application.test_pipeline import SmartMockLlmSynthesisAdapter
 from tests.doubles.mock_adapters import (
     InMemoryLedgerAdapter,
     InMemoryVaultAdapter,
@@ -51,7 +51,7 @@ class TestPipelineTelemetryIntegration:
 
         vault_port = InMemoryVaultAdapter()
         ledger_port = InMemoryLedgerAdapter()
-        llm_port = SmartMockLLMAdapter()
+        llm_synthesis_port = SmartMockLlmSynthesisAdapter()
         media_port = MockMediaIngestionPort()
         prompt_provider = JsonPromptProvider()
 
@@ -65,7 +65,7 @@ class TestPipelineTelemetryIntegration:
             PipelineDependencies(
                 telemetry_port=telemetry_adapter,
                 metrics_port=NoOpMetricsPort(),
-                llm_transformation_port=llm_port,
+                llm_synthesis_port=llm_synthesis_port,
                 prompt_provider=prompt_provider,
                 stage_factory=StageFactory(policy=StageExecutionPolicy()),
             )
@@ -292,7 +292,7 @@ class TestPipelineTelemetryIntegration:
 
         vault_port = InMemoryVaultAdapter()
         ledger_port = InMemoryLedgerAdapter()
-        llm_port = SmartMockLLMAdapter()
+        llm_synthesis_port = SmartMockLlmSynthesisAdapter()
         media_port = MockMediaIngestionPort()
         prompt_provider = JsonPromptProvider()
 
@@ -306,7 +306,7 @@ class TestPipelineTelemetryIntegration:
             PipelineDependencies(
                 telemetry_port=NoOpTelemetryPort(),
                 metrics_port=metrics_adapter,
-                llm_transformation_port=llm_port,
+                llm_synthesis_port=llm_synthesis_port,
                 prompt_provider=prompt_provider,
                 stage_factory=StageFactory(policy=StageExecutionPolicy()),
             )
@@ -418,15 +418,15 @@ class TestPipelineTelemetryIntegration:
         from cresmo.application.ports.telemetry import _get_active_telemetry_stage
 
         pipeline, exporter, _ = telemetry_pipeline
-        observed_stages_during_transform: list[str | None] = []
-        assert pipeline.stage_runner.llm_transformation_port is not None
-        original_transform = pipeline.stage_runner.llm_transformation_port.transform
+        observed_stages_during_synthesize: list[str | None] = []
+        assert pipeline.stage_runner.llm_synthesis_port is not None
+        original_synthesize = pipeline.stage_runner.llm_synthesis_port.synthesize
 
-        def _spy_transform(*args: object, **kwargs: object) -> str:
-            observed_stages_during_transform.append(_get_active_telemetry_stage())
-            return original_transform(*args, **kwargs)  # type: ignore[arg-type]
+        def _spy_synthesize(*args: object, **kwargs: object) -> str:
+            observed_stages_during_synthesize.append(_get_active_telemetry_stage())
+            return original_synthesize(*args, **kwargs)  # type: ignore[arg-type]
 
-        pipeline.stage_runner.llm_transformation_port.transform = _spy_transform  # type: ignore[method-assign]
+        pipeline.stage_runner.llm_synthesis_port.synthesize = _spy_synthesize  # type: ignore[method-assign]
 
         raw = StageTranscript(
             channel=Channel(name=ChannelName("sandeco")),
@@ -443,10 +443,10 @@ class TestPipelineTelemetryIntegration:
         result = pipeline.execute(raw=raw, expansion_max_passes=1)
         assert result.final_transcript is not None
         assert _get_active_telemetry_stage() is None
-        assert "fluid_prose" in observed_stages_during_transform
-        assert "gap_filler" in observed_stages_during_transform
-        assert "long_expander" in observed_stages_during_transform
-        assert "wide_expander" in observed_stages_during_transform
+        assert "fluid_prose" in observed_stages_during_synthesize
+        assert "gap_filler" in observed_stages_during_synthesize
+        assert "long_expander" in observed_stages_during_synthesize
+        assert "wide_expander" in observed_stages_during_synthesize
 
         spans = exporter.get_finished_spans()
         root_span = next(s for s in spans if s.name == "cresmo.coordinator")

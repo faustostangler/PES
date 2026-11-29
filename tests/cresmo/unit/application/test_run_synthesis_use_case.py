@@ -117,7 +117,7 @@ class TestRunSynthesisUseCase:
         preflight_checker.check_all.assert_called_once_with()
         pipeline_factory.assert_not_called()
 
-    def test_warmup_called_regardless_of_web_index_and_skipped_for_dry_run(self) -> None:
+    def test_warmup_called_regardless_of_provider_override_and_skipped_for_dry_run(self) -> None:
         pipeline = MagicMock()
         pipeline.run_for_video.return_value = MagicMock(
             already_processed=True,
@@ -126,7 +126,10 @@ class TestRunSynthesisUseCase:
         use_case, _, _, _ = _make_use_case(pipeline=pipeline)
 
         outcome = use_case.execute(
-            RunSynthesisRequest(url="https://youtube.com/watch?v=dQw4w9WgXcQ", web_index=False),
+            RunSynthesisRequest(
+                url="https://youtube.com/watch?v=dQw4w9WgXcQ",
+                llm_synthesis_providers=("ollama",),
+            ),
         )
 
         assert outcome.status is RunExitStatus.SUCCESS
@@ -138,7 +141,9 @@ class TestRunSynthesisUseCase:
         )
         use_case.execute(
             RunSynthesisRequest(
-                url="https://youtube.com/watch?v=dQw4w9WgXcQ", dry_run=True, web_index=True
+                url="https://youtube.com/watch?v=dQw4w9WgXcQ",
+                dry_run=True,
+                llm_synthesis_providers=("gemini",),
             ),
         )
         pipeline.warmup.assert_not_called()
@@ -744,7 +749,9 @@ class TestRunSynthesisUseCase:
         pipeline.metrics_port.flush.side_effect = RuntimeError("metrics boom")
 
         use_case, _, _, _ = _make_use_case(pipeline=pipeline)
-        outcome = use_case.execute(RunSynthesisRequest(url="https://youtube.com/watch?v=vid11111111"))
+        outcome = use_case.execute(
+            RunSynthesisRequest(url="https://youtube.com/watch?v=vid11111111")
+        )
         assert outcome.status is RunExitStatus.SUCCESS
         assert outcome.completed == 1
         assert outcome.batch_id is not None

@@ -1,7 +1,7 @@
 """Hierarchical Immutable Settings Package for Cresmo Hexagonal Modular Monolith.
 
 Re-exports canonical catalog constants, type aliases, shared singleton helpers,
-composed sub-domain BaseModels, and the CresmoSettings root per ADR-074.
+composed sub-domain BaseModels, and the CresmoSettings root per ADR-074 and ADR-080.
 """
 
 from __future__ import annotations
@@ -14,9 +14,11 @@ from cresmo.infrastructure.config.catalog import (
     DEFAULT_GEMINI_THINKING_LEVEL,
     DEFAULT_GEMINI_TIMEOUT_SECONDS,
     DEFAULT_JUDGE_GEMINI_MODEL,
+    DEFAULT_JUDGE_OLLAMA_MODEL,
     DEFAULT_JUDGE_PASS_THRESHOLD,
     DEFAULT_LANGFUSE_ENVIRONMENT,
     DEFAULT_LANGFUSE_PROMPT_LABEL,
+    DEFAULT_OLLAMA_MODEL,
     DEFAULT_PROMPTS_RESOURCE_NAME,
     DEFAULT_PROMPTS_RESOURCE_PACKAGE,
     DEFAULT_TAXONOMY_RESOURCE_NAME,
@@ -32,15 +34,25 @@ from cresmo.infrastructure.config.ingestion import (
     IngestionSettings,
     WorkerPoolSettings,
 )
-from cresmo.infrastructure.config.judge import (
-    JudgeGeminiSettings,
-    JudgeSettings,
-    TypeSafeSettings,
+from cresmo.infrastructure.config.llm_judge import (
+    LlmJudgeGeminiSettings,
+    LlmJudgeOllamaSettings,
+    LlmJudgeProviderName,
+    LlmJudgeSettings,
+    LlmJudgeTypeSafeSettings,
 )
-from cresmo.infrastructure.config.llm import (
-    GeminiSettings,
-    LlmSettings,
-    OllamaSettings,
+from cresmo.infrastructure.config.llm_providers import (
+    GeminiProviderSettings,
+    GeminiWebProviderSettings,
+    LlmProvidersSettings,
+    OllamaProviderSettings,
+    TypeSafeProviderSettings,
+)
+from cresmo.infrastructure.config.llm_synthesis import (
+    LlmSynthesisGeminiSettings,
+    LlmSynthesisOllamaSettings,
+    LlmSynthesisProviderName,
+    LlmSynthesisSettings,
 )
 from cresmo.infrastructure.config.observability import (
     LangfuseSettings,
@@ -70,9 +82,11 @@ __all__ = [
     "DEFAULT_GEMINI_THINKING_LEVEL",
     "DEFAULT_GEMINI_TIMEOUT_SECONDS",
     "DEFAULT_JUDGE_GEMINI_MODEL",
+    "DEFAULT_JUDGE_OLLAMA_MODEL",
     "DEFAULT_JUDGE_PASS_THRESHOLD",
     "DEFAULT_LANGFUSE_ENVIRONMENT",
     "DEFAULT_LANGFUSE_PROMPT_LABEL",
+    "DEFAULT_OLLAMA_MODEL",
     "DEFAULT_PROMPTS_RESOURCE_NAME",
     "DEFAULT_PROMPTS_RESOURCE_PACKAGE",
     "DEFAULT_TAXONOMY_RESOURCE_NAME",
@@ -82,23 +96,31 @@ __all__ = [
     "LANGFUSE_ENVIRONMENT_PATTERN",
     "CresmoSettings",
     "EmbeddingSettings",
-    "GeminiSettings",
+    "GeminiProviderSettings",
     "GeminiThinkingLevel",
+    "GeminiWebProviderSettings",
     "IngestionSettings",
-    "JudgeGeminiSettings",
-    "JudgeSettings",
     "LangfuseSettings",
-    "LlmSettings",
+    "LlmJudgeGeminiSettings",
+    "LlmJudgeOllamaSettings",
+    "LlmJudgeProviderName",
+    "LlmJudgeSettings",
+    "LlmJudgeTypeSafeSettings",
+    "LlmProvidersSettings",
+    "LlmSynthesisGeminiSettings",
+    "LlmSynthesisOllamaSettings",
+    "LlmSynthesisProviderName",
+    "LlmSynthesisSettings",
     "LoggingSettings",
     "ObservabilitySettings",
-    "OllamaSettings",
+    "OllamaProviderSettings",
     "PipelineSettings",
     "PrometheusSettings",
     "RuntimeTelemetrySettings",
     "SaturationSettings",
     "StageBudgetsSettings",
     "StorageSettings",
-    "TypeSafeSettings",
+    "TypeSafeProviderSettings",
     "WorkerPoolSettings",
     "get_shared_settings",
     "reset_shared_settings",

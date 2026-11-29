@@ -10,7 +10,7 @@ import logging
 from unittest.mock import MagicMock
 
 from cresmo.domain.value_objects import JudgeCriterion
-from cresmo.infrastructure.adapters.judges.criterion_parser import (
+from cresmo.infrastructure.adapters.llm_judge.criterion_parser import (
     JudgeCriterionOutputSchema,
     JudgeResponseOutputSchema,
     parse_criteria_scores,

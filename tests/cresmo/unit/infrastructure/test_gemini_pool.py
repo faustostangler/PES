@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from cresmo.domain.exceptions import QuotaPoolExhaustedError, RateLimitExceededError
-from cresmo.infrastructure.adapters.llm.gemini_pool import (
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
     CredentialPoolExhaustedError,
     GeminiCredentialPool,
 )
@@ -88,39 +88,45 @@ class TestGeminiConfigCredentialParsing:
     """Hermetic unit tests for CresmoSettings multi-key parsing."""
 
     def test_settings_parses_comma_separated_keys(self) -> None:
-        from cresmo.infrastructure.config import GeminiSettings, LlmSettings
+        from cresmo.infrastructure.config import GeminiProviderSettings, LlmProvidersSettings
 
         settings = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(api_keys="key1,key2,key3")),  # type: ignore[arg-type]
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(api_keys="key1,key2,key3")  # type: ignore[arg-type]
+            ),
         )
-        assert len(settings.llm.gemini.api_keys) == 3
-        assert [k.get_secret_value() for k in settings.llm.gemini.api_keys] == [
+        assert len(settings.llm_providers.gemini.api_keys) == 3
+        assert [k.get_secret_value() for k in settings.llm_providers.gemini.api_keys] == [
             "key1",
             "key2",
             "key3",
         ]
-        assert settings.llm.gemini.primary_api_key().get_secret_value() == "key1"
+        assert settings.llm_providers.gemini.primary_api_key().get_secret_value() == "key1"
 
     def test_settings_parses_single_secret_and_json_array(self) -> None:
         from pydantic import SecretStr
 
-        from cresmo.infrastructure.config import GeminiSettings, LlmSettings
+        from cresmo.infrastructure.config import GeminiProviderSettings, LlmProvidersSettings
 
         settings = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(api_keys=SecretStr("single-key"))),  # type: ignore[arg-type]
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(api_keys=SecretStr("single-key"))  # type: ignore[arg-type]
+            ),
         )
-        assert len(settings.llm.gemini.api_keys) == 1
-        assert settings.llm.gemini.api_keys[0].get_secret_value() == "single-key"
-        assert settings.llm.gemini.primary_api_key().get_secret_value() == "single-key"
+        assert len(settings.llm_providers.gemini.api_keys) == 1
+        assert settings.llm_providers.gemini.api_keys[0].get_secret_value() == "single-key"
+        assert settings.llm_providers.gemini.primary_api_key().get_secret_value() == "single-key"
 
 
 class TestGeminiQuotaAndErrorScoping:
     """Hermetic unit tests for 429 quota scoping and retryDelay extraction."""
 
     def test_is_quota_exhausted_identifies_429_variants(self) -> None:
-        from cresmo.infrastructure.adapters.llm.gemini_pool import is_quota_exhausted_error
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
+            is_quota_exhausted_error,
+        )
 
         assert is_quota_exhausted_error(RuntimeError("429 Resource has been exhausted")) is True
         assert (
@@ -130,7 +136,9 @@ class TestGeminiQuotaAndErrorScoping:
         assert is_quota_exhausted_error(RuntimeError("Too Many Requests: rate limit hit")) is True
 
     def test_is_quota_exhausted_rejects_503_and_other_errors(self) -> None:
-        from cresmo.infrastructure.adapters.llm.gemini_pool import is_quota_exhausted_error
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
+            is_quota_exhausted_error,
+        )
 
         # 503 MUST NEVER trigger rotation (ADR-041 §2.3)
         assert (
@@ -148,7 +156,9 @@ class TestGeminiQuotaAndErrorScoping:
         assert is_quota_exhausted_error(ValueError("Invalid argument")) is False
 
     def test_parse_retry_delay_from_error(self) -> None:
-        from cresmo.infrastructure.adapters.llm.gemini_pool import parse_retry_delay_from_error
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
+            parse_retry_delay_from_error,
+        )
 
         msg1 = "ResourceExhausted: 429 Quota exceeded. Please retry in 33968s."
         assert parse_retry_delay_from_error(RuntimeError(msg1)) == 33968.0
@@ -207,7 +217,7 @@ class TestGeminiQuotaAndErrorScoping:
         import json
 
         from cresmo.domain.value_objects import EvaluationContext, JudgeCriterion
-        from cresmo.infrastructure.adapters.judges.gemini_judge import GeminiJudgeAdapter
+        from cresmo.infrastructure.adapters.llm_judge.gemini_judge import GeminiLlmJudgeAdapter
 
         client1 = MagicMock(name="client-1")
         client2 = MagicMock(name="client-2")
@@ -229,7 +239,7 @@ class TestGeminiQuotaAndErrorScoping:
 
         from cresmo.domain.value_objects import PromptKey
 
-        judge = GeminiJudgeAdapter(credential_pool=pool)
+        judge = GeminiLlmJudgeAdapter(credential_pool=pool)
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw sample",

@@ -88,7 +88,9 @@ def resolve_youtube_rss_url(channel_url: str) -> str | None:
             list_id.startswith(_UPLOADS_PLAYLIST_PREFIX)
             and len(list_id) >= MIN_CANONICAL_CHANNEL_ID_LENGTH
         ):
-            canonical_channel_id = f"{_CANONICAL_CHANNEL_ID_PREFIX}{list_id[_UPLOADS_PREFIX_OFFSET:]}"
+            canonical_channel_id = (
+                f"{_CANONICAL_CHANNEL_ID_PREFIX}{list_id[_UPLOADS_PREFIX_OFFSET:]}"
+            )
             return f"{_YOUTUBE_FEED_CHANNEL_URL_PREFIX}{canonical_channel_id}"
         return f"{_YOUTUBE_FEED_PLAYLIST_URL_PREFIX}{list_id}"
 
@@ -132,7 +134,10 @@ def parse_youtube_atom_feed(
 
         media_url = ""
         for link in entry.findall(_ATOM_TAG_LINK):
-            if link.attrib.get(_ATOM_LINK_REL_ATTR, _ATOM_LINK_REL_ALTERNATE) == _ATOM_LINK_REL_ALTERNATE:
+            if (
+                link.attrib.get(_ATOM_LINK_REL_ATTR, _ATOM_LINK_REL_ALTERNATE)
+                == _ATOM_LINK_REL_ALTERNATE
+            ):
                 href = link.attrib.get(_ATOM_LINK_HREF_ATTR, "").strip()
                 if href:
                     media_url = href

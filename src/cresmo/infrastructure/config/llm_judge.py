@@ -1,56 +1,41 @@
-"""Quality judge, TypeSafe evaluator, and benchmark harness settings for Cresmo.
+"""Judge-role LLM model, provider chain, policy, and benchmark settings for Cresmo.
 
 Conforms to:
     - ADR-029: Quality Judge & Decision-Model Evaluator Architecture
     - ADR-060: Gap Filler Judge Criteria v2
     - ADR-064: Gemini Free-Tier Catalog & Thinking Level Governance
     - ADR-074: Hierarchical Immutable Settings & Pure Domain Policies
+    - ADR-079: Unified Two-Role LLM Architecture & Configurable Provider Chains
+    - ADR-080: Symmetric LlmSynthesis <-> LlmJudge & LlmProvidersSettings Decoupling
 """
 
 from __future__ import annotations
 
 from typing import Annotated, Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import NoDecode
 
 from cresmo.infrastructure.config.catalog import (
     DEFAULT_BENCHMARK_MODELS,
     DEFAULT_GEMINI_THINKING_LEVEL,
     DEFAULT_JUDGE_GEMINI_MODEL,
+    DEFAULT_JUDGE_OLLAMA_MODEL,
     DEFAULT_JUDGE_PASS_THRESHOLD,
     GeminiThinkingLevel,
     normalize_str_choice,
     parse_comma_separated_strings,
+    parse_provider_chain,
 )
 
-JudgeProviderName = Literal["gemini", "typesafe", "ollama"]
+LlmJudgeProviderName = Literal["gemini", "ollama", "typesafe"]
 
 DEFAULT_TYPESAFE_MODEL: Final[str] = "jev-latest"
-DEFAULT_TYPESAFE_BASE_URL: Final[str] = "https://api.typesafe.ai/v1"
-DEFAULT_JUDGE_MAX_ATTEMPTS: Final[int] = 2
+DEFAULT_LLM_JUDGE_MAX_ATTEMPTS: Final[int] = 2
+DEFAULT_LLM_JUDGE_PROVIDERS: Final[tuple[LlmJudgeProviderName, ...]] = ("gemini", "ollama")
 
 
-class TypeSafeSettings(BaseModel):
-    """Immutable TypeSafe AI System One Jev evaluator settings."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    api_key: SecretStr = Field(
-        default=SecretStr(""),
-        description="TypeSafe AI API Key for System One Jev decision evaluations.",
-    )
-    model: str = Field(
-        default=DEFAULT_TYPESAFE_MODEL,
-        description="Model identifier for TypeSafe AI System One decision evaluations.",
-    )
-    base_url: str = Field(
-        default=DEFAULT_TYPESAFE_BASE_URL,
-        description="Base URL endpoint for TypeSafe AI API.",
-    )
-
-
-class JudgeGeminiSettings(BaseModel):
+class LlmJudgeGeminiSettings(BaseModel):
     """Immutable Gemini judge model and thinking configuration."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -70,21 +55,43 @@ class JudgeGeminiSettings(BaseModel):
         return normalize_str_choice(value)
 
 
-class JudgeSettings(BaseModel):
-    """Composed quality judge, evaluator provider, and benchmark settings."""
+class LlmJudgeOllamaSettings(BaseModel):
+    """Immutable local Ollama judge model configuration."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    provider: JudgeProviderName = Field(
-        default="gemini",
-        description="Primary quality judge provider ('gemini', 'typesafe', 'ollama').",
+    model: str = Field(
+        default=DEFAULT_JUDGE_OLLAMA_MODEL,
+        description="Local Ollama model variant for quality judge evaluations.",
+    )
+
+
+class LlmJudgeTypeSafeSettings(BaseModel):
+    """Immutable TypeSafe AI System One Jev judge model selection."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    model: str = Field(
+        default=DEFAULT_TYPESAFE_MODEL,
+        description="Model identifier for TypeSafe AI System One decision evaluations.",
+    )
+
+
+class LlmJudgeSettings(BaseModel):
+    """Composed judge-role quality evaluator, provider chain, and benchmark settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    providers: Annotated[tuple[LlmJudgeProviderName, ...], NoDecode] = Field(
+        default=DEFAULT_LLM_JUDGE_PROVIDERS,
+        description="Ordered quality judge provider chain ('gemini', 'ollama', 'typesafe').",
     )
     blocking: bool = Field(
         default=False,
         description="Whether failed quality evaluations raise DomainValidationError or log warnings.",
     )
     max_attempts: int = Field(
-        default=DEFAULT_JUDGE_MAX_ATTEMPTS,
+        default=DEFAULT_LLM_JUDGE_MAX_ATTEMPTS,
         ge=1,
         description="Maximum execution attempts across pipeline stages when quality evaluation fails.",
     )
@@ -98,13 +105,14 @@ class JudgeSettings(BaseModel):
         default=DEFAULT_BENCHMARK_MODELS,
         description="Canonical model specifications sequentially evaluated in calibration and benchmark harnesses.",
     )
-    gemini: JudgeGeminiSettings = Field(default_factory=JudgeGeminiSettings)
-    typesafe: TypeSafeSettings = Field(default_factory=TypeSafeSettings)
+    gemini: LlmJudgeGeminiSettings = Field(default_factory=LlmJudgeGeminiSettings)
+    ollama: LlmJudgeOllamaSettings = Field(default_factory=LlmJudgeOllamaSettings)
+    typesafe: LlmJudgeTypeSafeSettings = Field(default_factory=LlmJudgeTypeSafeSettings)
 
-    @field_validator("provider", mode="before")
+    @field_validator("providers", mode="before")
     @classmethod
-    def _normalize_provider(cls, value: Any) -> Any:
-        return normalize_str_choice(value)
+    def _parse_providers(cls, value: Any) -> Any:
+        return parse_provider_chain(value)
 
     @field_validator("benchmark_models", mode="before")
     @classmethod
@@ -113,8 +121,9 @@ class JudgeSettings(BaseModel):
 
 
 __all__ = [
-    "JudgeGeminiSettings",
-    "JudgeProviderName",
-    "JudgeSettings",
-    "TypeSafeSettings",
+    "LlmJudgeGeminiSettings",
+    "LlmJudgeOllamaSettings",
+    "LlmJudgeProviderName",
+    "LlmJudgeSettings",
+    "LlmJudgeTypeSafeSettings",
 ]

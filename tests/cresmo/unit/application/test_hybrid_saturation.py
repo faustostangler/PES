@@ -441,8 +441,7 @@ def test_custom_thresholds_govern_lexical_segmentation_and_semantic_gates() -> N
         "Delta sentence four. Epsilon sentence five."
     )
     five_sent_curr = (
-        "Zeta clause one. Eta clause two. Theta clause three. "
-        "Iota clause four. Kappa clause five."
+        "Zeta clause one. Eta clause two. Theta clause three. Iota clause four. Kappa clause five."
     )
     seg_verdict = seg_eval.evaluate(five_sent_base, five_sent_curr, pass_index=2)
     assert len(mock_seg_port.embed_batch.call_args.args[0]) == 6

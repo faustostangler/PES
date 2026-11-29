@@ -47,9 +47,7 @@ class VaultRepositoryPort(ABC):
         raise NotImplementedError("Resolve stage directory by stage name.")
 
     @abstractmethod
-    def save_stage_transcript(
-        self, stage_name: StageName, transcript: StageTranscript
-    ) -> None:
+    def save_stage_transcript(self, stage_name: StageName, transcript: StageTranscript) -> None:
         """Persist stage transcript envelope atomically into stage directory (ADR-054, ADR-058, ADR-059).
 
         Args:

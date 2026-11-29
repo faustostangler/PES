@@ -1,4 +1,4 @@
-"""Hexagonal Metrics Decorator for LLMTransformationPort latency instrumentation."""
+"""Hexagonal Metrics Decorator for LlmSynthesisPort latency instrumentation."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import time
 from typing import Final
 
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     MetricName,
     MetricsPort,
     NoOpMetricsPort,
@@ -20,12 +20,12 @@ _LABEL_PROVIDER: Final[str] = "provider"
 _LABEL_STATUS: Final[str] = "status"
 
 
-class MetricsLLMTransformationDecorator(LLMTransformationPort):
-    """Decorator observing ``MetricName.LLM_REQUEST_DURATION`` around LLM calls."""
+class MetricsLlmSynthesisDecorator(LlmSynthesisPort):
+    """Decorator observing ``MetricName.LLM_SYNTHESIS_REQUEST_DURATION`` around LLM synthesis calls."""
 
     def __init__(
         self,
-        inner: LLMTransformationPort,
+        inner: LlmSynthesisPort,
         metrics_port: MetricsPort | None = None,
         provider: str = DEFAULT_LLM_PROVIDER_LABEL,
     ) -> None:
@@ -37,7 +37,7 @@ class MetricsLLMTransformationDecorator(LLMTransformationPort):
         """Delegate model preload to the wrapped LLM adapter."""
         self._inner.warmup()
 
-    def transform(
+    def synthesize(
         self,
         prompt: ChatPrompt,
         temperature: float | None = None,
@@ -46,11 +46,11 @@ class MetricsLLMTransformationDecorator(LLMTransformationPort):
         session_id: str | None = None,
         user_id: str | None = None,
     ) -> str:
-        """Delegate transformation while recording request duration histogram."""
+        """Delegate synthesis while recording request duration histogram."""
         start_time = time.perf_counter()
         status = _STATUS_SUCCESS
         try:
-            return self._inner.transform(
+            return self._inner.synthesize(
                 prompt=prompt,
                 temperature=temperature,
                 trace_id=trace_id,
@@ -62,10 +62,10 @@ class MetricsLLMTransformationDecorator(LLMTransformationPort):
             raise
         finally:
             self._metrics_port.observe_histogram(
-                MetricName.LLM_REQUEST_DURATION,
+                MetricName.LLM_SYNTHESIS_REQUEST_DURATION,
                 time.perf_counter() - start_time,
                 labels={_LABEL_PROVIDER: self._provider, _LABEL_STATUS: status},
             )
 
 
-__all__ = ["MetricsLLMTransformationDecorator"]
+__all__ = ["MetricsLlmSynthesisDecorator"]

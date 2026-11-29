@@ -20,7 +20,8 @@ class MetricName(StrEnum):
 
     PIPELINE_STAGE_DURATION = "cresmo_pipeline_stage_duration_seconds"
     MEDIA_INGESTION_DURATION = "cresmo_media_ingestion_duration_seconds"
-    LLM_REQUEST_DURATION = "cresmo_llm_request_duration_seconds"
+    LLM_SYNTHESIS_REQUEST_DURATION = "cresmo_llm_synthesis_request_duration_seconds"
+    LLM_JUDGE_REQUEST_DURATION = "cresmo_llm_judge_request_duration_seconds"
     TRANSCRIPTS_PROCESSED = "cresmo_transcripts_processed_total"
     BATCH_SOURCES_DISCOVERED = "cresmo_batch_sources_discovered_total"
     PIPELINE_ERRORS = "cresmo_pipeline_errors_total"

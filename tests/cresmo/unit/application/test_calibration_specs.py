@@ -218,6 +218,7 @@ class TestCalibrationSpecs:
         self, tmp_path: Path
     ) -> None:
         import structlog.testing
+
         specs = build_stage_specs(datasets_dir=tmp_path)
         spec = specs["fluid_prose"]
         items: list[dict[str, Any]] = [{"id": "a", "text": "São Paulo — café"}]

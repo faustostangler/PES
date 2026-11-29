@@ -195,7 +195,9 @@ def test_stage_factory_resolves_wide_expander_max_passes_from_policy() -> None:
 def test_stage_config_explicit_eval_spec_and_metadata() -> None:
     """Verify explicit StageConfig & StageEvaluationSpec honor custom criteria and metadata."""
     custom_spec = StageEvaluationSpec(
-        candidate_extractor=lambda c: f"extracted:{c.text}" if isinstance(c, CandidateText) else str(c),
+        candidate_extractor=lambda c: (
+            f"extracted:{c.text}" if isinstance(c, CandidateText) else str(c)
+        ),
         required_criteria=(JudgeCriterion.ORALITY_REMOVAL,),
         max_attempts=5,
         metadata={"tier": "strict", "threshold": 0.85},

@@ -158,9 +158,7 @@ class TestObsidianVaultAdapter:
         )
         assert adapter.get_stage_transcript("gap_filler", ContentId("non_existent")) is None
 
-    def test_save_and_get_atomic_note_with_index(
-        self, storage_paths: tuple[Path, Path]
-    ) -> None:
+    def test_save_and_get_atomic_note_with_index(self, storage_paths: tuple[Path, Path]) -> None:
         vault_dir, raw_dir = storage_paths
         adapter = ObsidianVaultAdapter(
             vault_dir=vault_dir,
@@ -513,9 +511,7 @@ class TestObsidianVaultAdapter:
         self, storage_paths: tuple[Path, Path]
     ) -> None:
         vault_dir, raw_dir = storage_paths
-        adapter = ObsidianVaultAdapter(
-            vault_dir=vault_dir, data_dir=raw_dir.parent
-        )
+        adapter = ObsidianVaultAdapter(vault_dir=vault_dir, data_dir=raw_dir.parent)
         file_path = raw_dir.parent / "gap_filler" / "comp123456.md"
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text("No frontmatter header in compendium.", encoding="utf-8")
@@ -734,9 +730,7 @@ class TestObsidianVaultAdapter:
             in csv_text
         )
 
-    def test_default_derived_paths_initialization(
-        self, storage_paths: tuple[Path, Path]
-    ) -> None:
+    def test_default_derived_paths_initialization(self, storage_paths: tuple[Path, Path]) -> None:
         """Verify deterministic directory derivation from vault_dir and data_dir."""
         vault_dir, raw_dir = storage_paths
 
@@ -1363,9 +1357,7 @@ Only body here, no complementary section.
         assert retrieved is not None
         assert "Only body here, no complementary section." in retrieved.content.text
 
-    def test_save_and_get_fluid_transcript(
-        self, storage_paths: tuple[Path, Path]
-    ) -> None:
+    def test_save_and_get_fluid_transcript(self, storage_paths: tuple[Path, Path]) -> None:
         """Verify save_fluid_transcript and get_fluid_transcript roundtrip per ADR-043 and SPEC-043."""
         vault_dir, raw_dir = storage_paths
         adapter = ObsidianVaultAdapter(

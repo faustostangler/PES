@@ -12,7 +12,7 @@ from typing import Any
 
 from cresmo.application.ports import (
     LedgerRepositoryPort,
-    LLMTransformationPort,
+    LlmSynthesisPort,
     MediaIngestionPort,
     VaultRepositoryPort,
 )
@@ -70,14 +70,14 @@ class MockMediaIngestionPort(MediaIngestionPort):
         return getattr(self, "canned_channel_url", None)
 
 
-class MockLLMAdapter(LLMTransformationPort):
-    """In-memory mock for LLMTransformationPort."""
+class MockLlmSynthesisAdapter(LlmSynthesisPort):
+    """In-memory mock for LlmSynthesisPort."""
 
     def __init__(self, responses: list[str] | None = None) -> None:
         self.responses = list(responses or [])
         self.call_history: list[dict[str, Any]] = []
 
-    def transform(
+    def synthesize(
         self,
         prompt: ChatPrompt,
         temperature: float | None = None,

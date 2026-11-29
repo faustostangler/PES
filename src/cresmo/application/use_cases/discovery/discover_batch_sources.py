@@ -317,9 +317,7 @@ class DiscoverBatchSourcesUseCase:
                 yield item
         finally:
             stop_event.set()
-            self._metrics_port.set_gauge(
-                MetricName.DISCOVERY_QUEUE_SIZE, EMPTY_QUEUE_GAUGE_VALUE
-            )
+            self._metrics_port.set_gauge(MetricName.DISCOVERY_QUEUE_SIZE, EMPTY_QUEUE_GAUGE_VALUE)
 
     def _emit_and_record(self, sources: Iterable[BatchSource]) -> Iterator[BatchSource]:
         for src in sources:

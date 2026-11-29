@@ -16,7 +16,7 @@ from typing import Any, Final
 
 from cresmo.application.ports.embedding import TextEmbeddingPort
 from cresmo.domain.exceptions import EmbeddingInfrastructureError
-from cresmo.infrastructure.adapters.llm.gemini_pool import GeminiCredentialPool
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
 DEFAULT_GEMINI_EMBEDDING_MODEL: Final[str] = "gemini-embedding-001"
 DEFAULT_GEMINI_EMBEDDING_DIMENSIONS: Final[int] = 768

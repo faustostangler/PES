@@ -61,7 +61,8 @@ def parse_metadata_from_content(
     raw_date = str(metadata.get(_META_KEY_VIDEO_DATE, "")).strip()
     sort_date = (
         int(raw_date)
-        if raw_date.isdigit() and MIN_NUMERIC_DATE_LENGTH <= len(raw_date) <= MAX_NUMERIC_DATE_LENGTH
+        if raw_date.isdigit()
+        and MIN_NUMERIC_DATE_LENGTH <= len(raw_date) <= MAX_NUMERIC_DATE_LENGTH
         else SENTINEL_FALLBACK_SORT_DATE
     )
 

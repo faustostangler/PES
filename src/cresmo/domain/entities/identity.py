@@ -41,7 +41,11 @@ class PipelineSessionId:
         if not self.value or not self.value.strip():
             raise ValueError("PipelineSessionId cannot be empty.")
         parts = self.value.split(SESSION_ID_DELIMITER)
-        if len(parts) != _CANONICAL_SESSION_ID_PARTS or not parts[0].strip() or not parts[1].strip():
+        if (
+            len(parts) != _CANONICAL_SESSION_ID_PARTS
+            or not parts[0].strip()
+            or not parts[1].strip()
+        ):
             raise ValueError(
                 f"Invalid PipelineSessionId format: '{self.value}'. "
                 "Expected '{channel_id}:{content_id}'."

@@ -39,7 +39,7 @@ from cresmo.infrastructure.adapters.embeddings.resilient_embedding_adapter impor
     ResilientEmbeddingAdapter,
 )
 from cresmo.infrastructure.adapters.embeddings.tfidf_embedding_adapter import TfidfEmbeddingAdapter
-from cresmo.infrastructure.adapters.llm.gemini_pool import (
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
     CredentialPoolExhaustedError,
     GeminiCredentialPool,
 )

@@ -93,7 +93,10 @@ def validate_fluid_prose_syntax(text: str) -> list[str]:
         for p in stripped.split("\n\n")
         if p.strip() and not p.strip().startswith(MARKDOWN_H2_MARKER)
     ]
-    if len(body_paragraphs) == 1 and len(body_paragraphs[0].split()) > MONOLITHIC_PARAGRAPH_MAX_WORDS:
+    if (
+        len(body_paragraphs) == 1
+        and len(body_paragraphs[0].split()) > MONOLITHIC_PARAGRAPH_MAX_WORDS
+    ):
         violations.append(
             "Text must contain distinct paragraphs separated by blank lines (monolithic wall of text detected)."
         )

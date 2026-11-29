@@ -17,15 +17,19 @@ from cresmo.infrastructure.adapters.metrics.otlp_metrics_adapter import (
 
 
 class TestMetricNameVocabulary:
-    """Verify canonical 13 low-cardinality MetricName StrEnum members."""
+    """Verify canonical 14 low-cardinality MetricName StrEnum members."""
 
-    def test_metric_name_has_thirteen_canonical_members(self) -> None:
-        assert len(MetricName) == 13
+    def test_metric_name_has_fourteen_canonical_members(self) -> None:
+        assert len(MetricName) == 14
         assert MetricName.PIPELINE_STAGE_DURATION == "cresmo_pipeline_stage_duration_seconds"
         assert MetricName.JUDGE_RETRY_COUNT == "cresmo_judge_retry_count_total"
         assert MetricName.STAGE_QUARANTINES == "cresmo_stage_quarantines_total"
         assert MetricName.INGESTION_FAILURES == "cresmo_ingestion_failures_total"
-        assert MetricName.LLM_REQUEST_DURATION == "cresmo_llm_request_duration_seconds"
+        assert (
+            MetricName.LLM_SYNTHESIS_REQUEST_DURATION
+            == "cresmo_llm_synthesis_request_duration_seconds"
+        )
+        assert MetricName.LLM_JUDGE_REQUEST_DURATION == "cresmo_llm_judge_request_duration_seconds"
         assert MetricName.BATCH_SOURCES_DISCOVERED == "cresmo_batch_sources_discovered_total"
         assert MetricName.DISCOVERY_QUEUE_SIZE == "cresmo_discovery_queue_size"
 

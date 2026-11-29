@@ -1,4 +1,4 @@
-"""Unit tests for TelemetryJudgeDecorator (SPEC-070 §3.3)."""
+"""Unit tests for TelemetryLlmJudgeDecorator (SPEC-070 §3.3)."""
 
 from __future__ import annotations
 
@@ -15,11 +15,11 @@ from cresmo.domain.value_objects.quality import (
     JudgeCriterion,
     JudgeEvaluation,
 )
-from cresmo.infrastructure.adapters.judges.telemetry_decorator import TelemetryJudgeDecorator
+from cresmo.infrastructure.adapters.llm_judge.telemetry_decorator import TelemetryLlmJudgeDecorator
 from tests.doubles.telemetry_fake import InMemoryTelemetryPort
 
 
-class TestTelemetryJudgeDecorator:
+class TestTelemetryLlmJudgeDecorator:
     """Verify judge evaluation score emission strictly through TelemetryPort."""
 
     def test_emits_stage_namespaced_scores_with_observation_id_and_zero_flushes(self) -> None:
@@ -48,7 +48,7 @@ class TestTelemetryJudgeDecorator:
         inner.evaluate.return_value = eval_result
         telemetry = InMemoryTelemetryPort()
 
-        decorator = TelemetryJudgeDecorator(inner_judge=inner, telemetry_port=telemetry)
+        decorator = TelemetryLlmJudgeDecorator(inner_judge=inner, telemetry_port=telemetry)
         ctx = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw",
@@ -90,7 +90,7 @@ class TestTelemetryJudgeDecorator:
         )
         inner.evaluate.return_value = eval_result
         telemetry = InMemoryTelemetryPort()
-        decorator = TelemetryJudgeDecorator(inner_judge=inner, telemetry_port=telemetry)
+        decorator = TelemetryLlmJudgeDecorator(inner_judge=inner, telemetry_port=telemetry)
 
         ctx = EvaluationContext(
             stage_name="",
@@ -124,11 +124,11 @@ class TestTelemetryJudgeDecorator:
         )
         inner.evaluate.return_value = eval_result
 
-        decorator = TelemetryJudgeDecorator(inner_judge=inner, telemetry_port=None)
+        decorator = TelemetryLlmJudgeDecorator(inner_judge=inner, telemetry_port=None)
         assert isinstance(decorator._telemetry, NoOpTelemetryPort)
 
         telemetry = InMemoryTelemetryPort()
-        decorator_with_spy = TelemetryJudgeDecorator(inner_judge=inner, telemetry_port=telemetry)
+        decorator_with_spy = TelemetryLlmJudgeDecorator(inner_judge=inner, telemetry_port=telemetry)
         ctx = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw",
@@ -161,7 +161,7 @@ class TestTelemetryJudgeDecorator:
 
         broken_telemetry = MagicMock(spec=TelemetryPort)
         broken_telemetry.record_score.side_effect = RuntimeError("backend down")
-        decorator = TelemetryJudgeDecorator(inner_judge=inner, telemetry_port=broken_telemetry)
+        decorator = TelemetryLlmJudgeDecorator(inner_judge=inner, telemetry_port=broken_telemetry)
 
         ctx = EvaluationContext(
             stage_name="fluid_prose",

@@ -62,7 +62,8 @@ class TestRunHumbleCommand:
         req = RunSynthesisRequest(
             passes=4,
             lookback=14,
-            web_index=True,
+            llm_synthesis_providers=("ollama", "gemini"),
+            llm_judge_providers=("typesafe", "ollama"),
             crawl=True,
         )
         with patch(
@@ -74,7 +75,8 @@ class TestRunHumbleCommand:
         assert code == EXIT_SUCCESS
         mock_builder.assert_called_once_with(
             lookback_override=14,
-            web_index=True,
+            llm_synthesis_providers=("ollama", "gemini"),
+            llm_judge_providers=("typesafe", "ollama"),
             check_ffmpeg=True,
         )
         mock_uc.execute.assert_called_once()
@@ -121,9 +123,7 @@ class TestRunHumbleCommand:
         assert "Found 1 [1/1] [DONE]\n" in captured.out
         assert "Consolidating master compendiums for RAG..." in captured.out
 
-    def test_render_outcome_covers_batch_variants(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_render_outcome_covers_batch_variants(self, capsys: pytest.CaptureFixture[str]) -> None:
         batch_id = BatchId.generate()
         assert (
             _render_outcome(
@@ -182,7 +182,12 @@ class TestRunHumbleCommand:
                     "2",
                     "--scan-raw",
                     "--crawl",
-                    "--web-index",
+                    "--llm-synthesis-provider",
+                    "ollama,geminiweb",
+                    "--llm-synthesis-provider",
+                    "gemini",
+                    "--llm-judge-provider",
+                    "typesafe,ollama",
                     "--channel",
                     "Mises",
                     "--category",
@@ -198,10 +203,18 @@ class TestRunHumbleCommand:
         assert req.passes == 2
         assert req.scan_raw is True
         assert req.crawl is True
-        assert req.web_index is True
+        assert req.llm_synthesis_providers == ("ollama", "geminiweb", "gemini")
+        assert req.llm_judge_providers == ("typesafe", "ollama")
         assert req.channels == ("Mises",)
         assert req.categories == ("Economics",)
         assert req.video_ids == ("dQw4w9WgXcQ",)
+
+    def test_typer_run_rejects_invalid_provider_with_usage_error(self) -> None:
+        code = main(["run", "--llm-synthesis-provider", "unknown_vendor"])
+        assert code == EXIT_CONFIG_OR_USAGE_ERROR
+
+        judge_code = main(["run", "--llm-judge-provider", "geminiweb"])
+        assert judge_code == EXIT_CONFIG_OR_USAGE_ERROR
 
 
 class TestHexagonalPurityAndPurgedDeadFlags:

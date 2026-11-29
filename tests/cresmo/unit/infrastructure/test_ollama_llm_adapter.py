@@ -1,4 +1,4 @@
-"""Unit tests for OllamaLLMAdapter.
+"""Unit tests for OllamaLlmSynthesisAdapter.
 
 Verifies local Ollama HTTP REST communication, payload formatting, error handling,
 actionable warnings when Ollama is offline, and availability healthcheck.
@@ -19,15 +19,15 @@ from cresmo.application.ports import SpanKind
 from cresmo.application.ports.telemetry import active_telemetry_stage
 from cresmo.domain.exceptions import LLMInfrastructureError
 from cresmo.domain.value_objects.prompt import ChatPrompt
-from cresmo.infrastructure.adapters.llm.ollama_llm_adapter import OllamaLLMAdapter
+from cresmo.infrastructure.adapters.llm_synthesis.ollama_synthesis import OllamaLlmSynthesisAdapter
 from tests.doubles.telemetry_fake import InMemoryTelemetryPort
 
 
-class TestOllamaLLMAdapter:
-    """Hermetic unit tests for OllamaLLMAdapter."""
+class TestOllamaLlmSynthesisAdapter:
+    """Hermetic unit tests for OllamaLlmSynthesisAdapter."""
 
     def test_transform_success(self) -> None:
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             timeout_seconds=10.0,
@@ -46,7 +46,7 @@ class TestOllamaLLMAdapter:
             mock_resp.__enter__.return_value = mock_resp
             mock_urlopen.return_value = mock_resp
 
-            result = adapter.transform(
+            result = adapter.synthesize(
                 prompt=ChatPrompt.single_turn(
                     user_prompt="Video Title: Pareto\nTranscript...",
                     system_prompt="Act as a domain expert.",
@@ -68,7 +68,7 @@ class TestOllamaLLMAdapter:
             assert body["options"]["temperature"] == 0.2
 
     def test_transform_connection_refused_raises_actionable_error(self) -> None:
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
         )
@@ -77,10 +77,10 @@ class TestOllamaLLMAdapter:
             mock_urlopen.side_effect = urllib.error.URLError("Connection refused")
 
             with pytest.raises(LLMInfrastructureError, match="ollama serve"):
-                adapter.transform(ChatPrompt.single_turn("Some prompt"))
+                adapter.synthesize(ChatPrompt.single_turn("Some prompt"))
 
     def test_transform_http_error_raises_llm_infrastructure_error(self) -> None:
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="nonexistent:model",
         )
@@ -95,11 +95,11 @@ class TestOllamaLLMAdapter:
             )
 
             with pytest.raises(LLMInfrastructureError, match="404"):
-                adapter.transform(ChatPrompt.single_turn("Some prompt"))
+                adapter.synthesize(ChatPrompt.single_turn("Some prompt"))
 
     def test_transform_uses_configured_default_temperature(self) -> None:
         """Verify that default_temperature passed in constructor is used when temperature is None."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             default_temperature=0.35,
@@ -116,16 +116,16 @@ class TestOllamaLLMAdapter:
             mock_resp.__enter__.return_value = mock_resp
             mock_urlopen.return_value = mock_resp
 
-            adapter.transform(ChatPrompt.single_turn("Some prompt"), temperature=None)
+            adapter.synthesize(ChatPrompt.single_turn("Some prompt"), temperature=None)
 
             req = mock_urlopen.call_args[0][0]
             body = json.loads(req.data.decode("utf-8"))
             assert body["options"]["temperature"] == 0.35
 
     def test_transform_emits_langfuse_generation_telemetry(self) -> None:
-        """Verify that OllamaLLMAdapter emits generation span and GenAI attributes via TelemetryPort."""
+        """Verify that OllamaLlmSynthesisAdapter emits generation span and GenAI attributes via TelemetryPort."""
         telemetry = InMemoryTelemetryPort()
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             telemetry_port=telemetry,
@@ -146,7 +146,7 @@ class TestOllamaLLMAdapter:
             mock_resp.__enter__.return_value = mock_resp
             mock_urlopen.return_value = mock_resp
 
-            result = adapter.transform(
+            result = adapter.synthesize(
                 ChatPrompt.single_turn("Telemetry test prompt"),
                 trace_id="cresmo-trace-1",
                 session_id="session-42",
@@ -168,7 +168,7 @@ class TestOllamaLLMAdapter:
 
     def test_transform_omits_num_predict_when_zero_or_negative(self) -> None:
         """Verify that when num_predict is 0 (default), num_predict is omitted from options."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             num_predict=0,
@@ -181,14 +181,14 @@ class TestOllamaLLMAdapter:
             mock_resp.__enter__.return_value = mock_resp
             mock_urlopen.return_value = mock_resp
 
-            adapter.transform(ChatPrompt.single_turn("Test prompt"))
+            adapter.synthesize(ChatPrompt.single_turn("Test prompt"))
             req = mock_urlopen.call_args[0][0]
             body = json.loads(req.data.decode("utf-8"))
             assert "num_predict" not in body["options"]
 
     def test_transform_includes_num_predict_when_positive(self) -> None:
         """Verify that when num_predict > 0, it is explicitly included in options."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             num_predict=500,
@@ -201,14 +201,14 @@ class TestOllamaLLMAdapter:
             mock_resp.__enter__.return_value = mock_resp
             mock_urlopen.return_value = mock_resp
 
-            adapter.transform(ChatPrompt.single_turn("Test prompt"))
+            adapter.synthesize(ChatPrompt.single_turn("Test prompt"))
             req = mock_urlopen.call_args[0][0]
             body = json.loads(req.data.decode("utf-8"))
             assert body["options"]["num_predict"] == 500
 
     def test_warmup_success(self) -> None:
         """Verify that warmup asynchronously sends model and keep_alive to /api/generate."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             keep_alive="2h",
@@ -241,7 +241,7 @@ class TestOllamaLLMAdapter:
 
     def test_warmup_model_not_found_raises_actionable_error(self) -> None:
         """Verify that warmup failure on missing model raises LLMInfrastructureError with pull command."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="nonexistent:model",
         )
@@ -261,7 +261,7 @@ class TestOllamaLLMAdapter:
 
     def test_warmup_timeout_raises_actionable_error(self) -> None:
         """Verify that warmup timeout raises LLMInfrastructureError."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             warmup_timeout_seconds=5.0,
@@ -276,7 +276,7 @@ class TestOllamaLLMAdapter:
 
     def test_transform_propagates_keep_alive(self) -> None:
         """Verify that transform includes configured keep_alive in every generate request."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             keep_alive="1h",
@@ -291,14 +291,14 @@ class TestOllamaLLMAdapter:
             mock_resp.__enter__.return_value = mock_resp
             mock_urlopen.return_value = mock_resp
 
-            adapter.transform(ChatPrompt.single_turn("Test keepalive prompt"))
+            adapter.synthesize(ChatPrompt.single_turn("Test keepalive prompt"))
             req = mock_urlopen.call_args[0][0]
             body = json.loads(req.data.decode("utf-8"))
             assert body["keep_alive"] == "1h"
 
     def test_async_warmup_and_rendezvous_barrier_success(self) -> None:
         """Verify non-blocking early background warmup and lazy rendezvous barrier synchronization."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
         )
@@ -327,7 +327,7 @@ class TestOllamaLLMAdapter:
 
     def test_warmup_concurrent_calls_prevent_duplicate_threads(self) -> None:
         """Verify multiple calls to warmup() do not spawn duplicate threads or cause race conditions."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
         )
@@ -355,7 +355,7 @@ class TestOllamaLLMAdapter:
 
     def test_wait_for_warmup_reraises_background_exception(self) -> None:
         """Verify that an exception raised in background warmup is re-raised at rendezvous barrier."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="nonexistent:model",
         )
@@ -375,7 +375,7 @@ class TestOllamaLLMAdapter:
 
     def test_transform_rendezvous_barrier_triggers_warmup_when_cold(self) -> None:
         """Verify that transform automatically invokes rendezvous barrier when adapter is cold."""
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
         )
@@ -403,7 +403,7 @@ class TestOllamaLLMAdapter:
 
             mock_urlopen.side_effect = [mock_preload_resp, mock_ps_resp, mock_gen_resp]
 
-            result = adapter.transform(ChatPrompt.single_turn("Hello from cold start"))
+            result = adapter.synthesize(ChatPrompt.single_turn("Hello from cold start"))
             assert result == "Transformed text"
             assert bool(adapter.is_warmed_up) is True
             assert mock_urlopen.call_count == 3
@@ -412,7 +412,7 @@ class TestOllamaLLMAdapter:
         """Verify multiple concurrent threads block cleanly at barrier with zero race conditions."""
         import concurrent.futures
 
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
         )
@@ -441,9 +441,9 @@ class TestOllamaLLMAdapter:
             assert mock_urlopen.call_count == 2
 
     def test_transform_emits_stage_scoped_and_standalone_langfuse_names(self) -> None:
-        """Verify OllamaLLMAdapter resolves cresmo.{stage}.generate inside stage and cresmo.llm.generate outside."""
+        """Verify OllamaLlmSynthesisAdapter resolves cresmo.{stage}.generate inside stage and cresmo.llm.generate outside."""
         telemetry = InMemoryTelemetryPort()
-        adapter = OllamaLLMAdapter(
+        adapter = OllamaLlmSynthesisAdapter(
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
             telemetry_port=telemetry,
@@ -458,11 +458,11 @@ class TestOllamaLLMAdapter:
             mock_urlopen.return_value = mock_resp
 
             assert (
-                adapter.transform(ChatPrompt.single_turn("Standalone")) == "Observed stage output"
+                adapter.synthesize(ChatPrompt.single_turn("Standalone")) == "Observed stage output"
             )
             with active_telemetry_stage("gap_filler"):
                 assert (
-                    adapter.transform(ChatPrompt.single_turn("GapFiller"))
+                    adapter.synthesize(ChatPrompt.single_turn("GapFiller"))
                     == "Observed stage output"
                 )
 

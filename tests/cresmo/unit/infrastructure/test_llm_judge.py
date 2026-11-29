@@ -22,14 +22,14 @@ from cresmo.domain.value_objects.quality import (
     JudgeCriterion,
     JudgeEvaluation,
 )
-from cresmo.infrastructure.adapters.judges.composite_judge import ResilientCompositeJudgeAdapter
-from cresmo.infrastructure.adapters.judges.gemini_judge import GeminiJudgeAdapter
-from cresmo.infrastructure.adapters.judges.ollama_judge import OllamaJudgeAdapter
-from cresmo.infrastructure.adapters.judges.preflight_decorator import (
-    MechanicalPreflightJudgeDecorator,
+from cresmo.infrastructure.adapters.llm_judge.fallback_judge import FallbackLlmJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.gemini_judge import GeminiLlmJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.ollama_judge import OllamaLlmJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.preflight_decorator import (
+    MechanicalPreflightLlmJudgeDecorator,
 )
-from cresmo.infrastructure.adapters.judges.telemetry_decorator import TelemetryJudgeDecorator
-from cresmo.infrastructure.adapters.judges.typesafe_judge import TypeSafeJudgeAdapter
+from cresmo.infrastructure.adapters.llm_judge.telemetry_decorator import TelemetryLlmJudgeDecorator
+from cresmo.infrastructure.adapters.llm_judge.typesafe_judge import TypeSafeLlmJudgeAdapter
 from tests.doubles.telemetry_fake import InMemoryTelemetryPort
 
 
@@ -86,7 +86,7 @@ class TestQualityValueObjects:
         assert ctx.required_criteria == (JudgeCriterion.ORALITY_REMOVAL,)
 
 
-class TestGeminiJudgeAdapter:
+class TestGeminiLlmJudgeAdapter:
     """Test suite for Gemini-based LLM-as-a-judge adapter."""
 
     def test_evaluate_parses_structured_json_response(self) -> None:
@@ -114,7 +114,7 @@ class TestGeminiJudgeAdapter:
         )
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiJudgeAdapter(client=mock_genai_client, model="gemini-3.5-flash-lite")
+        adapter = GeminiLlmJudgeAdapter(client=mock_genai_client, model="gemini-3.5-flash-lite")
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="uh so we went there you know",
@@ -161,7 +161,7 @@ class TestGeminiJudgeAdapter:
             system_prompt="CUSTOM GEMINI SYS",
         )
 
-        adapter = GeminiJudgeAdapter(
+        adapter = GeminiLlmJudgeAdapter(
             client=mock_genai_client,
             prompt_provider=mock_prompt_provider,
         )
@@ -184,7 +184,7 @@ class TestGeminiJudgeAdapter:
 
     def test_gemini_judge_raises_value_error_without_api_key_or_client(self) -> None:
         """Verify fail-fast when attempting to access unconfigured client (ADR-026 Rule 9)."""
-        adapter = GeminiJudgeAdapter()
+        adapter = GeminiLlmJudgeAdapter()
         with pytest.raises(ValueError, match="Gemini API key must be provided explicitly"):
             _ = adapter.client
 
@@ -206,7 +206,7 @@ class TestGeminiJudgeAdapter:
         mock_genai_client.models.generate_content.return_value = mock_response
 
         # Default threshold 0.8 fails
-        adapter_default = GeminiJudgeAdapter(client=mock_genai_client)
+        adapter_default = GeminiLlmJudgeAdapter(client=mock_genai_client)
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw",
@@ -219,7 +219,7 @@ class TestGeminiJudgeAdapter:
         assert eval_default.criteria_scores[0].passed is False
 
         # Custom threshold 0.70 passes
-        adapter_lenient = GeminiJudgeAdapter(client=mock_genai_client, pass_threshold=0.70)
+        adapter_lenient = GeminiLlmJudgeAdapter(client=mock_genai_client, pass_threshold=0.70)
         eval_lenient = adapter_lenient.evaluate(context)
         assert eval_lenient.passed is True
         assert eval_lenient.criteria_scores[0].passed is True
@@ -238,7 +238,7 @@ class TestGeminiJudgeAdapter:
         )
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiJudgeAdapter(client=mock_genai_client, thinking_level="minimal")
+        adapter = GeminiLlmJudgeAdapter(client=mock_genai_client, thinking_level="minimal")
         assert adapter.thinking_level == "minimal"
         assert not hasattr(adapter, "temperature")
         from cresmo.infrastructure.config import (
@@ -290,7 +290,7 @@ class TestGeminiJudgeAdapter:
             system_prompt="SYSTEM INSTRUCTION FOR GAP FILLER",
         )
 
-        adapter = GeminiJudgeAdapter(
+        adapter = GeminiLlmJudgeAdapter(
             client=mock_genai_client,
             prompt_provider=mock_prompt_provider,
         )
@@ -329,7 +329,7 @@ class TestGeminiJudgeAdapter:
         )
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiJudgeAdapter(client=mock_genai_client)
+        adapter = GeminiLlmJudgeAdapter(client=mock_genai_client)
         context = EvaluationContext(
             stage_name="gap_filler",
             raw_text="source",
@@ -342,7 +342,7 @@ class TestGeminiJudgeAdapter:
         mock_genai_client.models.generate_content.assert_called_once()
         _, kwargs = mock_genai_client.models.generate_content.call_args
         config = kwargs["config"]
-        from cresmo.infrastructure.adapters.judges.criterion_parser import (
+        from cresmo.infrastructure.adapters.llm_judge.criterion_parser import (
             JudgeResponseOutputSchema,
         )
 
@@ -378,7 +378,7 @@ class TestGeminiJudgeAdapter:
         )
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiJudgeAdapter(client=mock_genai_client, pass_threshold=0.80)
+        adapter = GeminiLlmJudgeAdapter(client=mock_genai_client, pass_threshold=0.80)
         context = EvaluationContext(
             stage_name="gap_filler",
             raw_text="source",
@@ -455,7 +455,7 @@ class TestGeminiJudgeAdapter:
         )
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiJudgeAdapter(client=mock_genai_client, pass_threshold=0.80)
+        adapter = GeminiLlmJudgeAdapter(client=mock_genai_client, pass_threshold=0.80)
         context = EvaluationContext(
             stage_name="gap_filler",
             raw_text="source",
@@ -479,7 +479,7 @@ class TestGeminiJudgeAdapter:
         assert evaluation.passed is False
 
     def test_transient_network_and_disconnect_error_detection(self) -> None:
-        from cresmo.infrastructure.adapters.llm.gemini_common import (
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
             is_transient_cluster_error,
             is_transient_genai_error,
         )
@@ -502,28 +502,32 @@ class TestGeminiJudgeAdapter:
         assert is_transient_cluster_error(quota_err) is False
 
     def test_gemini_judge_adapter_accepts_timeout_seconds(self) -> None:
-        """Verify GeminiJudgeAdapter accepts timeout_seconds and passes it to pool."""
-        judge = GeminiJudgeAdapter(api_key="mock-key", timeout_seconds=45.0)
+        """Verify GeminiLlmJudgeAdapter accepts timeout_seconds and passes it to pool."""
+        judge = GeminiLlmJudgeAdapter(api_key="mock-key", timeout_seconds=45.0)
         assert judge._pool is not None
         assert judge._pool.timeout == 45.0
 
     def test_gemini_judge_normalizes_provider_prefix_on_model(self) -> None:
         """Verify ACL strips leading 'gemini:' provider prefix from judge model."""
         mock_client = MagicMock()
-        judge = GeminiJudgeAdapter(model="gemini:gemini-3.8-flash", client=mock_client)
+        judge = GeminiLlmJudgeAdapter(model="gemini:gemini-3.8-flash", client=mock_client)
         assert judge.model == "gemini-3.8-flash"
 
     def test_transient_504_deadline_exceeded_returns_true(self) -> None:
         """Verify 504 DEADLINE_EXCEEDED error string is classified as transient."""
-        from cresmo.infrastructure.adapters.llm.gemini_common import is_transient_genai_error
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+            is_transient_genai_error,
+        )
 
         assert is_transient_genai_error(RuntimeError("504 DEADLINE_EXCEEDED")) is True
 
     def test_gemini_judge_and_llm_adapter_share_common_retry_helper(self) -> None:
-        """Verify GeminiJudgeAdapter and GeminiLLMAdapter share gemini_common.generate_content_with_retry."""
-        import cresmo.infrastructure.adapters.judges.gemini_judge as gemini_judge_mod
-        import cresmo.infrastructure.adapters.llm.gemini_adapter as gemini_adapter_mod
-        from cresmo.infrastructure.adapters.llm.gemini_common import generate_content_with_retry
+        """Verify GeminiLlmJudgeAdapter and GeminiLlmSynthesisAdapter share gemini_common.generate_content_with_retry."""
+        import cresmo.infrastructure.adapters.llm_judge.gemini_judge as gemini_judge_mod
+        import cresmo.infrastructure.adapters.llm_synthesis.gemini_synthesis as gemini_adapter_mod
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+            generate_content_with_retry,
+        )
 
         assert callable(generate_content_with_retry)
         assert not hasattr(gemini_judge_mod, "_generate_content_with_retry")
@@ -532,8 +536,10 @@ class TestGeminiJudgeAdapter:
     def test_gemini_judge_retries_transient_503_then_succeeds(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Verify GeminiJudgeAdapter retries transient 503 via shared retry helper."""
-        from cresmo.infrastructure.adapters.llm.gemini_common import generate_content_with_retry
+        """Verify GeminiLlmJudgeAdapter retries transient 503 via shared retry helper."""
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+            generate_content_with_retry,
+        )
 
         retry_controller = cast(Any, generate_content_with_retry).retry
         monkeypatch.setattr(retry_controller, "sleep", lambda _: None)
@@ -542,9 +548,7 @@ class TestGeminiJudgeAdapter:
         valid_resp = MagicMock(
             text=json.dumps(
                 {
-                    "criteria": [
-                        {"criterion": "orality_removal", "score": 0.95, "passed": True}
-                    ],
+                    "criteria": [{"criterion": "orality_removal", "score": 0.95, "passed": True}],
                     "overall_score": 0.95,
                     "passed": True,
                 }
@@ -555,7 +559,7 @@ class TestGeminiJudgeAdapter:
             valid_resp,
         ]
 
-        judge = GeminiJudgeAdapter(client=mock_client, model="gemini-3.5-flash-lite")
+        judge = GeminiLlmJudgeAdapter(client=mock_client, model="gemini-3.5-flash-lite")
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw",
@@ -571,8 +575,10 @@ class TestGeminiJudgeAdapter:
     def test_gemini_judge_fails_over_to_fallback_model_after_exhausting_3_retries(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Verify GeminiJudgeAdapter fails over to fallback_model after exhausting 3 primary retries."""
-        from cresmo.infrastructure.adapters.llm.gemini_common import generate_content_with_retry
+        """Verify GeminiLlmJudgeAdapter fails over to fallback_model after exhausting 3 primary retries."""
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+            generate_content_with_retry,
+        )
 
         retry_controller = cast(Any, generate_content_with_retry).retry
         monkeypatch.setattr(retry_controller, "sleep", lambda _: None)
@@ -581,9 +587,7 @@ class TestGeminiJudgeAdapter:
         valid_resp = MagicMock(
             text=json.dumps(
                 {
-                    "criteria": [
-                        {"criterion": "orality_removal", "score": 0.95, "passed": True}
-                    ],
+                    "criteria": [{"criterion": "orality_removal", "score": 0.95, "passed": True}],
                     "overall_score": 0.95,
                     "passed": True,
                 }
@@ -596,7 +600,7 @@ class TestGeminiJudgeAdapter:
             valid_resp,
         ]
 
-        judge = GeminiJudgeAdapter(
+        judge = GeminiLlmJudgeAdapter(
             client=mock_client,
             model="gemini-3.5-flash-lite",
             fallback_model="gemini-3.6-flash",
@@ -622,7 +626,9 @@ class TestGeminiJudgeAdapter:
         """Verify fallback call clamps thinking_level appropriately for the fallback judge model."""
         from google.genai import types
 
-        from cresmo.infrastructure.adapters.llm.gemini_common import generate_content_with_retry
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+            generate_content_with_retry,
+        )
 
         retry_controller = cast(Any, generate_content_with_retry).retry
         monkeypatch.setattr(retry_controller, "sleep", lambda _: None)
@@ -631,9 +637,7 @@ class TestGeminiJudgeAdapter:
         valid_resp = MagicMock(
             text=json.dumps(
                 {
-                    "criteria": [
-                        {"criterion": "orality_removal", "score": 0.95, "passed": True}
-                    ],
+                    "criteria": [{"criterion": "orality_removal", "score": 0.95, "passed": True}],
                     "overall_score": 0.95,
                     "passed": True,
                 }
@@ -644,7 +648,7 @@ class TestGeminiJudgeAdapter:
             valid_resp,
         ]
 
-        judge = GeminiJudgeAdapter(
+        judge = GeminiLlmJudgeAdapter(
             client=mock_client,
             model="gemini-4-hydrogen",
             fallback_model="gemini-3.6-flash",
@@ -668,7 +672,7 @@ class TestGeminiJudgeAdapter:
 
     def test_gemini_judge_does_not_failover_model_when_credential_pool_exhausted(self) -> None:
         """Verify 429 pool exhaustion raises immediately without failing over to secondary model."""
-        from cresmo.infrastructure.adapters.llm.gemini_pool import (
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
             CredentialPoolExhaustedError,
             GeminiCredentialPool,
         )
@@ -678,7 +682,7 @@ class TestGeminiJudgeAdapter:
             "429 RESOURCE_EXHAUSTED: retry in 60s"
         )
         pool = GeminiCredentialPool(keys=["k1"], client_factory=lambda _: client1)
-        judge = GeminiJudgeAdapter(
+        judge = GeminiLlmJudgeAdapter(
             credential_pool=pool,
             model="gemini-3.5-flash-lite",
             fallback_model="gemini-3.6-flash",
@@ -705,7 +709,7 @@ class TestGeminiJudgeAdapter:
         mock_client = MagicMock()
         mock_client.models.generate_content.side_effect = ValueError("Fatal error")
 
-        judge = GeminiJudgeAdapter(
+        judge = GeminiLlmJudgeAdapter(
             client=mock_client,
             model="gemini-3.5-flash-lite",
             fallback_model=fallback_model,
@@ -726,7 +730,7 @@ class TestGeminiJudgeAdapter:
     def test_gemini_judge_normalizes_provider_prefix_on_fallback_model(self) -> None:
         """Verify ACL strips leading 'gemini:' provider prefix from fallback_model."""
         mock_client = MagicMock()
-        judge = GeminiJudgeAdapter(
+        judge = GeminiLlmJudgeAdapter(
             model="gemini:gemini-3.8-flash",
             fallback_model="gemini:gemini-3.6-flash",
             client=mock_client,
@@ -736,21 +740,21 @@ class TestGeminiJudgeAdapter:
 
     def test_gemini_judge_credential_pool_init_variants_and_timeout(self) -> None:
         """Verify api_keys, CSV api_key, client timeout propagation, and unconfigured evaluate."""
-        single_key_judge = GeminiJudgeAdapter(api_keys=["single-key"], timeout_seconds=42.5)
+        single_key_judge = GeminiLlmJudgeAdapter(api_keys=["single-key"], timeout_seconds=42.5)
         assert single_key_judge._pool is not None
         assert single_key_judge._pool.key_count == 1
         assert single_key_judge._pool.timeout == 42.5
 
-        csv_key_judge = GeminiJudgeAdapter(api_key=" key-a , , key-b ", timeout_seconds=19.0)
+        csv_key_judge = GeminiLlmJudgeAdapter(api_key=" key-a , , key-b ", timeout_seconds=19.0)
         assert csv_key_judge._pool is not None
         assert csv_key_judge._pool.key_count == 2
         assert csv_key_judge._pool.timeout == 19.0
 
-        client_judge = GeminiJudgeAdapter(client=MagicMock(), timeout_seconds=17.5)
+        client_judge = GeminiLlmJudgeAdapter(client=MagicMock(), timeout_seconds=17.5)
         assert client_judge._pool is not None
         assert client_judge._pool.timeout == 17.5
 
-        unconfigured = GeminiJudgeAdapter()
+        unconfigured = GeminiLlmJudgeAdapter()
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw",
@@ -775,7 +779,7 @@ class TestGeminiJudgeAdapter:
             ),
         )
 
-        judge = GeminiJudgeAdapter(client=mock_client, prompt_provider=mock_prompt_provider)
+        judge = GeminiLlmJudgeAdapter(client=mock_client, prompt_provider=mock_prompt_provider)
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw",
@@ -802,7 +806,9 @@ class TestGeminiJudgeAdapter:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Verify failover logs canonical adapter label and empty response.text falls back to '{}'."""
-        from cresmo.infrastructure.adapters.llm.gemini_common import generate_content_with_retry
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+            generate_content_with_retry,
+        )
 
         retry_controller = cast(Any, generate_content_with_retry).retry
         monkeypatch.setattr(retry_controller, "sleep", lambda _: None)
@@ -815,7 +821,7 @@ class TestGeminiJudgeAdapter:
             MagicMock(text=""),
         ]
 
-        judge = GeminiJudgeAdapter(
+        judge = GeminiLlmJudgeAdapter(
             client=mock_client,
             model="gemini-3.5-flash-lite",
             fallback_model="gemini-3.6-flash",
@@ -836,12 +842,12 @@ class TestGeminiJudgeAdapter:
         assert any(
             entry.get("log_level") == "warning"
             and "Primary model" in str(entry.get("event", ""))
-            and entry.get("positional_args", (None,))[0] == "GeminiJudgeAdapter"
+            and entry.get("positional_args", (None,))[0] == "GeminiLlmJudgeAdapter"
             for entry in logs
         )
 
 
-class TestOllamaJudgeAdapter:
+class TestOllamaLlmJudgeAdapter:
     """Test suite for local Ollama fallback judge adapter."""
 
     def test_evaluate_parses_ollama_json_response(self) -> None:
@@ -868,7 +874,7 @@ class TestOllamaJudgeAdapter:
         }
         mock_http_client.post.return_value = mock_post_resp
 
-        adapter = OllamaJudgeAdapter(
+        adapter = OllamaLlmJudgeAdapter(
             http_client=mock_http_client,
             base_url="http://localhost:11434",
             model="qwen2.5:7b",
@@ -920,7 +926,7 @@ class TestOllamaJudgeAdapter:
             system_prompt="CUSTOM OLLAMA SYS",
         )
 
-        adapter = OllamaJudgeAdapter(
+        adapter = OllamaLlmJudgeAdapter(
             http_client=mock_http_client,
             prompt_provider=mock_prompt_provider,
         )
@@ -977,7 +983,7 @@ class TestOllamaJudgeAdapter:
             system_prompt="OLLAMA GAP FILLER SYS",
         )
 
-        adapter = OllamaJudgeAdapter(
+        adapter = OllamaLlmJudgeAdapter(
             http_client=mock_http_client,
             prompt_provider=mock_prompt_provider,
         )
@@ -998,15 +1004,15 @@ class TestOllamaJudgeAdapter:
         assert kwargs["stage_name"] == "gap_filler"
 
     def test_ollama_judge_default_http_client_and_timeout(self) -> None:
-        """Verify OllamaJudgeAdapter constructs httpx.Client with default and custom timeouts."""
-        default_adapter = OllamaJudgeAdapter()
+        """Verify OllamaLlmJudgeAdapter constructs httpx.Client with default and custom timeouts."""
+        default_adapter = OllamaLlmJudgeAdapter()
         try:
             assert isinstance(default_adapter._client, httpx.Client)
             assert default_adapter._client.timeout == httpx.Timeout(120.0)
         finally:
             default_adapter._client.close()
 
-        custom_adapter = OllamaJudgeAdapter(timeout_seconds=45.0)
+        custom_adapter = OllamaLlmJudgeAdapter(timeout_seconds=45.0)
         try:
             assert isinstance(custom_adapter._client, httpx.Client)
             assert custom_adapter._client.timeout == httpx.Timeout(45.0)
@@ -1034,7 +1040,7 @@ class TestOllamaJudgeAdapter:
             judge_prompt_key=PromptKey.JUDGE_FLUID_PROSE,
         )
 
-        default_adapter = OllamaJudgeAdapter(
+        default_adapter = OllamaLlmJudgeAdapter(
             http_client=mock_http_client,
             prompt_provider=mock_prompt_provider,
         )
@@ -1051,7 +1057,7 @@ class TestOllamaJudgeAdapter:
         }
 
         mock_http_client.post.reset_mock()
-        custom_adapter = OllamaJudgeAdapter(
+        custom_adapter = OllamaLlmJudgeAdapter(
             http_client=mock_http_client,
             base_url="http://127.0.0.1:11434///",
             model="llama3.2",
@@ -1063,7 +1069,7 @@ class TestOllamaJudgeAdapter:
         assert mock_http_client.post.call_args.kwargs["json"]["model"] == "llama3.2"
 
         mock_http_client.post.reset_mock()
-        non_slash_suffix_adapter = OllamaJudgeAdapter(
+        non_slash_suffix_adapter = OllamaLlmJudgeAdapter(
             http_client=mock_http_client,
             base_url="http://127.0.0.1:11434/X",
             prompt_provider=mock_prompt_provider,
@@ -1076,7 +1082,7 @@ class TestOllamaJudgeAdapter:
         mock_http_client = MagicMock()
         mock_prompt_provider = MagicMock()
         mock_prompt_provider.get_prompt.return_value = ChatPrompt.single_turn(user_prompt="U")
-        adapter = OllamaJudgeAdapter(
+        adapter = OllamaLlmJudgeAdapter(
             http_client=mock_http_client,
             prompt_provider=mock_prompt_provider,
         )
@@ -1103,7 +1109,7 @@ class TestOllamaJudgeAdapter:
         assert eval_non_dict.passed is False
 
 
-class TestTypeSafeJudgeAdapter:
+class TestTypeSafeLlmJudgeAdapter:
     """Test suite for TypeSafe AI (System One Jev) decision-model evaluator."""
 
     def test_evaluate_with_mock_typesafe_http_response(self) -> None:
@@ -1122,7 +1128,7 @@ class TestTypeSafeJudgeAdapter:
         }
         mock_http_client.post.return_value = mock_post_resp
 
-        adapter = TypeSafeJudgeAdapter(
+        adapter = TypeSafeLlmJudgeAdapter(
             http_client=mock_http_client,
             api_key="ts-test-key",
             model="jev-latest",
@@ -1169,7 +1175,7 @@ class TestTypeSafeJudgeAdapter:
         }
         mock_http_client.post.return_value = mock_post_resp
 
-        adapter = TypeSafeJudgeAdapter(
+        adapter = TypeSafeLlmJudgeAdapter(
             api_key="sk-test",
             http_client=mock_http_client,
             pass_threshold=0.80,
@@ -1198,7 +1204,7 @@ class TestTypeSafeJudgeAdapter:
         assert score_eg.passed is True
 
 
-class TestResilientCompositeJudgeAdapter:
+class TestFallbackLlmJudgeAdapter:
     """Test suite for fallback resilience chain (Primary -> Fallback)."""
 
     def test_primary_succeeds_without_calling_fallback(self) -> None:
@@ -1213,7 +1219,7 @@ class TestResilientCompositeJudgeAdapter:
         )
         primary.evaluate.return_value = expected_eval
 
-        composite = ResilientCompositeJudgeAdapter(primary=primary, fallback=fallback)
+        composite = FallbackLlmJudgeAdapter(providers=[primary, fallback])
         context = EvaluationContext(stage_name="fluid_prose", raw_text="r", candidate_text="c")
 
         result = composite.evaluate(context)
@@ -1235,7 +1241,7 @@ class TestResilientCompositeJudgeAdapter:
         )
         fallback.evaluate.return_value = fallback_eval
 
-        composite = ResilientCompositeJudgeAdapter(primary=primary, fallback=fallback)
+        composite = FallbackLlmJudgeAdapter(providers=[primary, fallback])
         context = EvaluationContext(stage_name="fluid_prose", raw_text="r", candidate_text="c")
 
         result = composite.evaluate(context)
@@ -1245,8 +1251,8 @@ class TestResilientCompositeJudgeAdapter:
         fallback.evaluate.assert_called_once_with(context)
 
 
-class TestTelemetryJudgeDecoratorWiring:
-    """Test suite for TelemetryJudgeDecorator emission and factory wiring (ADR-070)."""
+class TestTelemetryLlmJudgeDecoratorWiring:
+    """Test suite for TelemetryLlmJudgeDecorator emission and factory wiring (ADR-070)."""
 
     def test_emits_scores_for_each_criterion_when_telemetry_port_present(self) -> None:
         mock_judge = MagicMock()
@@ -1264,7 +1270,7 @@ class TestTelemetryJudgeDecoratorWiring:
         )
         mock_judge.evaluate.return_value = mock_eval
 
-        decorator = TelemetryJudgeDecorator(inner_judge=mock_judge, telemetry_port=telemetry)
+        decorator = TelemetryLlmJudgeDecorator(inner_judge=mock_judge, telemetry_port=telemetry)
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="r",
@@ -1310,7 +1316,7 @@ class TestTelemetryJudgeDecoratorWiring:
         )
         mock_judge.evaluate.return_value = mock_eval
 
-        decorator = TelemetryJudgeDecorator(inner_judge=mock_judge, telemetry_port=telemetry)
+        decorator = TelemetryLlmJudgeDecorator(inner_judge=mock_judge, telemetry_port=telemetry)
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="r",
@@ -1339,7 +1345,7 @@ class TestTelemetryJudgeDecoratorWiring:
         )
         mock_judge.evaluate.return_value = mock_eval
 
-        decorator = TelemetryJudgeDecorator(inner_judge=mock_judge, telemetry_port=None)
+        decorator = TelemetryLlmJudgeDecorator(inner_judge=mock_judge, telemetry_port=None)
         context = EvaluationContext(stage_name="fluid_prose", raw_text="r", candidate_text="c")
 
         result = decorator.evaluate(context)
@@ -1349,59 +1355,63 @@ class TestTelemetryJudgeDecoratorWiring:
 class TestLlmJudgeFactory:
     """Test suite for build_llm_judge_adapter DI factory."""
 
-    def test_build_llm_judge_adapter_creates_composite_decorator(self) -> None:
-        from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
-        from cresmo.infrastructure.config import CresmoSettings, JudgeSettings
+    def test_build_judge_adapter_creates_composite_decorator(self) -> None:
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
+        from cresmo.infrastructure.config import CresmoSettings, LlmJudgeSettings
 
-        settings = CresmoSettings(_env_file=None, judge=JudgeSettings(provider="gemini"))
+        settings = CresmoSettings(
+            _env_file=None, llm_judge=LlmJudgeSettings(providers=("gemini", "ollama"))
+        )
         judge = build_llm_judge_adapter(settings, telemetry_port=None)
 
-        assert isinstance(judge, TelemetryJudgeDecorator)
-        assert isinstance(judge._inner_judge, MechanicalPreflightJudgeDecorator)
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
         composite = judge._inner_judge._inner_judge
-        assert isinstance(composite, ResilientCompositeJudgeAdapter)
-        assert isinstance(composite._primary, GeminiJudgeAdapter)
-        assert isinstance(composite._fallback, OllamaJudgeAdapter)
+        assert isinstance(composite, FallbackLlmJudgeAdapter)
+        assert isinstance(composite.providers[0], GeminiLlmJudgeAdapter)
+        assert isinstance(composite.providers[1], OllamaLlmJudgeAdapter)
 
-    def test_build_llm_judge_adapter_typesafe_provider(self) -> None:
-        from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
-        from cresmo.infrastructure.config import CresmoSettings, JudgeSettings
+    def test_build_judge_adapter_typesafe_provider_chain(self) -> None:
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
+        from cresmo.infrastructure.config import CresmoSettings, LlmJudgeSettings
 
-        settings = CresmoSettings(_env_file=None, judge=JudgeSettings(provider="typesafe"))
+        settings = CresmoSettings(
+            _env_file=None, llm_judge=LlmJudgeSettings(providers=("typesafe", "ollama"))
+        )
         judge = build_llm_judge_adapter(settings, telemetry_port=None)
 
-        assert isinstance(judge, TelemetryJudgeDecorator)
-        assert isinstance(judge._inner_judge, MechanicalPreflightJudgeDecorator)
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
         composite = judge._inner_judge._inner_judge
-        assert isinstance(composite, ResilientCompositeJudgeAdapter)
-        assert isinstance(composite._primary, TypeSafeJudgeAdapter)
-        assert isinstance(composite._fallback, OllamaJudgeAdapter)
+        assert isinstance(composite, FallbackLlmJudgeAdapter)
+        assert isinstance(composite.providers[0], TypeSafeLlmJudgeAdapter)
+        assert isinstance(composite.providers[1], OllamaLlmJudgeAdapter)
 
-    def test_build_llm_judge_adapter_ollama_provider(self) -> None:
-        from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
-        from cresmo.infrastructure.config import CresmoSettings, JudgeSettings
+    def test_build_judge_adapter_ollama_provider(self) -> None:
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
+        from cresmo.infrastructure.config import CresmoSettings, LlmJudgeSettings
 
-        settings = CresmoSettings(_env_file=None, judge=JudgeSettings(provider="ollama"))
+        settings = CresmoSettings(_env_file=None, llm_judge=LlmJudgeSettings(providers=("ollama",)))
         judge = build_llm_judge_adapter(settings, telemetry_port=None)
 
-        assert isinstance(judge, TelemetryJudgeDecorator)
-        assert isinstance(judge._inner_judge, MechanicalPreflightJudgeDecorator)
-        assert isinstance(judge._inner_judge._inner_judge, OllamaJudgeAdapter)
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge._inner_judge, OllamaLlmJudgeAdapter)
 
-    def test_build_llm_judge_adapter_injects_configured_tunables(self) -> None:
-        from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
+    def test_build_judge_adapter_injects_configured_tunables(self) -> None:
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
         from cresmo.infrastructure.config import (
             CresmoSettings,
-            JudgeGeminiSettings,
-            JudgeSettings,
+            LlmJudgeGeminiSettings,
+            LlmJudgeSettings,
         )
 
         settings = CresmoSettings(
             _env_file=None,
-            judge=JudgeSettings(
-                provider="gemini",
+            llm_judge=LlmJudgeSettings(
+                providers=("gemini", "ollama"),
                 pass_threshold=0.88,
-                gemini=JudgeGeminiSettings(
+                gemini=LlmJudgeGeminiSettings(
                     model="gemini-custom-judge",
                     thinking_level="medium",
                 ),
@@ -1409,83 +1419,128 @@ class TestLlmJudgeFactory:
         )
         judge = build_llm_judge_adapter(settings, telemetry_port=None)
 
-        assert isinstance(judge, TelemetryJudgeDecorator)
-        assert isinstance(judge._inner_judge, MechanicalPreflightJudgeDecorator)
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
         inner = judge._inner_judge._inner_judge
-        assert isinstance(inner, ResilientCompositeJudgeAdapter)
-        primary = inner._primary
-        assert isinstance(primary, GeminiJudgeAdapter)
+        assert isinstance(inner, FallbackLlmJudgeAdapter)
+        primary = inner.providers[0]
+        assert isinstance(primary, GeminiLlmJudgeAdapter)
         assert primary.pass_threshold == 0.88
         assert primary.model == "gemini-custom-judge"
         assert primary.thinking_level == "medium"
         assert not hasattr(primary, "temperature")
 
-        fallback = inner._fallback
-        assert isinstance(fallback, OllamaJudgeAdapter)
+        fallback = inner.providers[1]
+        assert isinstance(fallback, OllamaLlmJudgeAdapter)
         assert fallback.pass_threshold == 0.88
 
-    def test_build_llm_judge_adapter_without_fallback_bypasses_composite(self) -> None:
+    def test_build_judge_adapter_without_fallback_bypasses_composite(self) -> None:
         """Verify build_llm_judge_adapter with enable_fallback=False returns primary adapter directly."""
-        from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
-        from cresmo.infrastructure.config import CresmoSettings, JudgeSettings
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
+        from cresmo.infrastructure.config import CresmoSettings, LlmJudgeSettings
 
-        settings = CresmoSettings(_env_file=None, judge=JudgeSettings(provider="gemini"))
+        settings = CresmoSettings(
+            _env_file=None, llm_judge=LlmJudgeSettings(providers=("gemini", "ollama"))
+        )
         judge = build_llm_judge_adapter(settings, telemetry_port=None, enable_fallback=False)
 
-        assert isinstance(judge, TelemetryJudgeDecorator)
-        assert isinstance(judge._inner_judge, MechanicalPreflightJudgeDecorator)
-        assert isinstance(judge._inner_judge._inner_judge, GeminiJudgeAdapter)
-        assert not isinstance(judge._inner_judge._inner_judge, ResilientCompositeJudgeAdapter)
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge._inner_judge, GeminiLlmJudgeAdapter)
+        assert not isinstance(judge._inner_judge._inner_judge, FallbackLlmJudgeAdapter)
 
-    def test_build_llm_judge_adapter_propagates_fallback_model_when_enabled(self) -> None:
-        """Verify build_llm_judge_adapter propagates llm.gemini.fallback_model when fallback is enabled."""
-        from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
+    def test_build_judge_adapter_propagates_fallback_model_when_enabled(self) -> None:
+        """Verify build_llm_judge_adapter propagates llm_providers.gemini.fallback_model when fallback is enabled."""
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
         from cresmo.infrastructure.config import (
             CresmoSettings,
-            GeminiSettings,
-            JudgeSettings,
-            LlmSettings,
+            GeminiProviderSettings,
+            LlmJudgeSettings,
+            LlmProvidersSettings,
         )
 
         settings = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(fallback_model="gemini-3.6-flash")),
-            judge=JudgeSettings(provider="gemini"),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(fallback_model="gemini-3.6-flash")
+            ),
+            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
         )
         judge = build_llm_judge_adapter(settings, telemetry_port=None, enable_fallback=True)
 
-        assert isinstance(judge, TelemetryJudgeDecorator)
-        assert isinstance(judge._inner_judge, MechanicalPreflightJudgeDecorator)
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
         composite = judge._inner_judge._inner_judge
-        assert isinstance(composite, ResilientCompositeJudgeAdapter)
-        primary = composite._primary
-        assert isinstance(primary, GeminiJudgeAdapter)
+        assert isinstance(composite, FallbackLlmJudgeAdapter)
+        primary = composite.providers[0]
+        assert isinstance(primary, GeminiLlmJudgeAdapter)
         assert primary.fallback_model == "gemini-3.6-flash"
 
-    def test_build_llm_judge_adapter_disables_fallback_model_when_enable_fallback_false(
+    def test_build_judge_adapter_disables_fallback_model_when_enable_fallback_false(
         self,
     ) -> None:
         """Verify enable_fallback=False disables secondary Gemini model failover for calibration."""
-        from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
         from cresmo.infrastructure.config import (
             CresmoSettings,
-            GeminiSettings,
-            JudgeSettings,
-            LlmSettings,
+            GeminiProviderSettings,
+            LlmJudgeSettings,
+            LlmProvidersSettings,
         )
 
         settings = CresmoSettings(
             _env_file=None,
-            llm=LlmSettings(gemini=GeminiSettings(fallback_model="gemini-3.6-flash")),
-            judge=JudgeSettings(provider="gemini"),
+            llm_providers=LlmProvidersSettings(
+                gemini=GeminiProviderSettings(fallback_model="gemini-3.6-flash")
+            ),
+            llm_judge=LlmJudgeSettings(providers=("gemini", "ollama")),
         )
         judge = build_llm_judge_adapter(settings, telemetry_port=None, enable_fallback=False)
 
-        assert isinstance(judge, TelemetryJudgeDecorator)
-        assert isinstance(judge._inner_judge, MechanicalPreflightJudgeDecorator)
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
         primary = judge._inner_judge._inner_judge
-        assert isinstance(primary, GeminiJudgeAdapter)
+        assert isinstance(primary, GeminiLlmJudgeAdapter)
         assert primary.fallback_model is None
+
+    def test_build_judge_adapter_uses_distinct_judge_ollama_model(self) -> None:
+        """Verify build_llm_judge_adapter uses llm_judge.ollama.model independently of llm_synthesis.ollama.model."""
+        from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
+        from cresmo.infrastructure.config import (
+            CresmoSettings,
+            LlmJudgeOllamaSettings,
+            LlmJudgeSettings,
+            LlmProvidersSettings,
+            LlmSynthesisOllamaSettings,
+            LlmSynthesisSettings,
+            OllamaProviderSettings,
+        )
+
+        settings = CresmoSettings(
+            _env_file=None,
+            llm_providers=LlmProvidersSettings(
+                ollama=OllamaProviderSettings(
+                    base_url="http://ollama.local:11434",
+                    timeout_seconds=90.0,
+                )
+            ),
+            llm_synthesis=LlmSynthesisSettings(
+                ollama=LlmSynthesisOllamaSettings(model="qwen2.5:32b")
+            ),
+            llm_judge=LlmJudgeSettings(
+                providers=("ollama",),
+                ollama=LlmJudgeOllamaSettings(model="deepseek-r1:14b"),
+            ),
+        )
+        judge = build_llm_judge_adapter(settings, telemetry_port=None)
+
+        assert isinstance(judge, TelemetryLlmJudgeDecorator)
+        assert isinstance(judge._inner_judge, MechanicalPreflightLlmJudgeDecorator)
+        ollama_judge = judge._inner_judge._inner_judge
+        assert isinstance(ollama_judge, OllamaLlmJudgeAdapter)
+        assert ollama_judge._model == "deepseek-r1:14b"
+        assert ollama_judge._base_url == "http://ollama.local:11434"
+        assert ollama_judge._client.timeout.read == 90.0
 
 
 class TestCoordinatorLlmJudgeIntegration:
@@ -1500,7 +1555,7 @@ class TestCoordinatorLlmJudgeIntegration:
             MediaProvenance,
             StageExecutionPolicy,
         )
-        from tests.cresmo.unit.application.test_pipeline import SmartMockLLMAdapter
+        from tests.cresmo.unit.application.test_pipeline import SmartMockLlmSynthesisAdapter
         from tests.doubles.mock_adapters import (
             InMemoryLedgerAdapter,
             InMemoryVaultAdapter,
@@ -1513,7 +1568,7 @@ class TestCoordinatorLlmJudgeIntegration:
             provenance=MediaProvenance.create(url="https://youtube.com/watch?v=vid_coord_1"),
             content=Content(id=cid, title="Test", text="Raw audio text with uh and um."),
         )
-        mock_llm = SmartMockLLMAdapter()
+        mock_llm = SmartMockLlmSynthesisAdapter()
         mock_ingestion = MockMediaIngestionPort(canned_transcript=canned_raw)
         vault_port = InMemoryVaultAdapter()
         vault_port.save_stage_transcript("raw", canned_raw)
@@ -1544,10 +1599,10 @@ class TestCoordinatorLlmJudgeIntegration:
             PipelineDependencies(
                 telemetry_port=NoOpTelemetryPort(),
                 metrics_port=NoOpMetricsPort(),
-                llm_judge=mock_judge,
+                llm_judge_port=mock_judge,
                 judge_blocking=False,
                 prompt_provider=NoOpPromptProviderPort(),
-                llm_transformation_port=mock_llm,
+                llm_synthesis_port=mock_llm,
                 stage_factory=StageFactory(policy=policy),
                 ledger_port=ledger_port,
             )
@@ -1587,7 +1642,7 @@ class TestCoordinatorLlmJudgeIntegration:
             MediaProvenance,
             StageExecutionPolicy,
         )
-        from tests.cresmo.unit.application.test_pipeline import SmartMockLLMAdapter
+        from tests.cresmo.unit.application.test_pipeline import SmartMockLlmSynthesisAdapter
         from tests.doubles.mock_adapters import (
             InMemoryLedgerAdapter,
             InMemoryVaultAdapter,
@@ -1600,7 +1655,7 @@ class TestCoordinatorLlmJudgeIntegration:
             provenance=MediaProvenance.create(url="https://youtube.com/watch?v=vid_coord_2"),
             content=Content(id=cid, title="Test", text="Raw audio."),
         )
-        mock_llm = SmartMockLLMAdapter()
+        mock_llm = SmartMockLlmSynthesisAdapter()
         mock_ingestion = MockMediaIngestionPort(canned_transcript=canned_raw)
         vault_port = InMemoryVaultAdapter()
         vault_port.save_stage_transcript("raw", canned_raw)
@@ -1630,10 +1685,10 @@ class TestCoordinatorLlmJudgeIntegration:
             PipelineDependencies(
                 telemetry_port=NoOpTelemetryPort(),
                 metrics_port=NoOpMetricsPort(),
-                llm_judge=mock_judge,
+                llm_judge_port=mock_judge,
                 judge_blocking=True,
                 prompt_provider=NoOpPromptProviderPort(),
-                llm_transformation_port=mock_llm,
+                llm_synthesis_port=mock_llm,
                 stage_factory=StageFactory(policy=policy),
                 ledger_port=ledger_port,
             )
@@ -1659,7 +1714,7 @@ class TestCoordinatorLlmJudgeIntegration:
             MediaProvenance,
             StageExecutionPolicy,
         )
-        from tests.cresmo.unit.application.test_pipeline import SmartMockLLMAdapter
+        from tests.cresmo.unit.application.test_pipeline import SmartMockLlmSynthesisAdapter
         from tests.doubles.mock_adapters import (
             InMemoryLedgerAdapter,
             InMemoryVaultAdapter,
@@ -1674,7 +1729,7 @@ class TestCoordinatorLlmJudgeIntegration:
             ),
             content=Content(id=cid, title="Test", text="Raw audio text with speech noise."),
         )
-        mock_llm = SmartMockLLMAdapter()
+        mock_llm = SmartMockLlmSynthesisAdapter()
         mock_ingestion = MockMediaIngestionPort(canned_transcript=canned_raw)
         vault_port = InMemoryVaultAdapter()
         vault_port.save_stage_transcript("raw", canned_raw)
@@ -1694,7 +1749,7 @@ class TestCoordinatorLlmJudgeIntegration:
                 metrics_port=NoOpMetricsPort(),
                 judge_blocking=False,
                 prompt_provider=NoOpPromptProviderPort(),
-                llm_transformation_port=mock_llm,
+                llm_synthesis_port=mock_llm,
                 stage_factory=StageFactory(policy=policy),
                 ledger_port=ledger_port,
             )

@@ -36,7 +36,7 @@ from cresmo.application.evals.specs import (  # noqa: E402
 )
 from cresmo.application.evals.suite import run_calibration_suite  # noqa: E402
 from cresmo.application.ports.llm_judge_port import LlmJudgePort  # noqa: E402
-from cresmo.bootstrap.factories.judge_factory import build_llm_judge_adapter  # noqa: E402
+from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter  # noqa: E402
 from cresmo.domain.value_objects.prompt import PromptKey  # noqa: E402
 from cresmo.infrastructure.adapters.evals.file_report_writer import (  # noqa: E402
     FileCalibrationReportWriter,
@@ -47,7 +47,9 @@ from cresmo.infrastructure.adapters.evals.json_checkpoint_store import (  # noqa
 from cresmo.infrastructure.adapters.evals.json_dataset_loader import (  # noqa: E402
     JsonCalibrationDatasetLoader,
 )
-from cresmo.infrastructure.adapters.llm.gemini_pool import is_quota_exhausted_error  # noqa: E402
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (  # noqa: E402
+    is_quota_exhausted_error,
+)
 from cresmo.infrastructure.adapters.prompts.catalog import load_prompt_catalog  # noqa: E402
 from cresmo.infrastructure.config import CresmoSettings  # noqa: E402
 from cresmo.presentation.formatters.calibration_report import (  # noqa: E402
@@ -188,13 +190,13 @@ def run_cli(
         models,
         model,
         default_provider=provider,
-        default_models=base_settings.judge.benchmark_models,
+        default_models=base_settings.llm_judge.benchmark_models,
     )
     if dataset_path is not None and len(selected_stages) > 1:
         raise typer.BadParameter("--dataset-path can only be used with a single --stage.")
 
     resolved_threshold = (
-        threshold if threshold is not None else base_settings.judge.pass_threshold
+        threshold if threshold is not None else base_settings.llm_judge.pass_threshold
     )
     stage_thresholds = {
         "fluid_prose": resolved_threshold,
@@ -211,24 +213,24 @@ def run_cli(
         enable_fallback: bool,
     ) -> LlmJudgePort:
         judge_updates: dict[str, object] = {
-            "provider": provider,
+            "providers": (provider,),
             "pass_threshold": threshold,
         }
-        llm_updates: dict[str, object] = {}
         if provider == "gemini":
-            judge_updates["gemini"] = base_settings.judge.gemini.model_copy(update={"model": model})
-        elif provider == "ollama":
-            llm_updates["ollama"] = base_settings.llm.ollama.model_copy(update={"model": model})
-        elif provider == "typesafe":
-            judge_updates["typesafe"] = base_settings.judge.typesafe.model_copy(
+            judge_updates["gemini"] = base_settings.llm_judge.gemini.model_copy(
                 update={"model": model}
             )
-        root_updates: dict[str, object] = {
-            "judge": base_settings.judge.model_copy(update=judge_updates),
-        }
-        if llm_updates:
-            root_updates["llm"] = base_settings.llm.model_copy(update=llm_updates)
-        stage_settings = base_settings.model_copy(update=root_updates)
+        elif provider == "ollama":
+            judge_updates["ollama"] = base_settings.llm_judge.ollama.model_copy(
+                update={"model": model}
+            )
+        elif provider == "typesafe":
+            judge_updates["typesafe"] = base_settings.llm_judge.typesafe.model_copy(
+                update={"model": model}
+            )
+        stage_settings = base_settings.model_copy(
+            update={"llm_judge": base_settings.llm_judge.model_copy(update=judge_updates)}
+        )
         return build_llm_judge_adapter(settings=stage_settings, enable_fallback=enable_fallback)
 
     outcome = run_calibration_suite(

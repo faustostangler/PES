@@ -82,7 +82,8 @@ class SessionTelemetrySpec:
         if isinstance(self.raw_words, bool) or self.raw_words < 0:
             raise ValueError("raw_words must be >= 0")
         if self.expansion_max_passes is not None and (
-            isinstance(self.expansion_max_passes, bool) or self.expansion_max_passes < MIN_PASS_NUMBER
+            isinstance(self.expansion_max_passes, bool)
+            or self.expansion_max_passes < MIN_PASS_NUMBER
         ):
             raise ValueError(f"expansion_max_passes must be >= {MIN_PASS_NUMBER} when provided")
 

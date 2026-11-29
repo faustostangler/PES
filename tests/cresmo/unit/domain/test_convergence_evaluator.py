@@ -297,7 +297,11 @@ def test_saturation_verdict_invariants_and_metadata_serialization() -> None:
             "is_saturated must be a bool, got 'yes'.",
         ),
         (
-            {"is_saturated": False, "reason": SaturationReason.NOVEL_CONTENT, "preserve_baseline": 1},
+            {
+                "is_saturated": False,
+                "reason": SaturationReason.NOVEL_CONTENT,
+                "preserve_baseline": 1,
+            },
             "preserve_baseline must be a bool, got 1.",
         ),
         (

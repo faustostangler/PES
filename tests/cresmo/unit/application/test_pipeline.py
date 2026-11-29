@@ -42,7 +42,7 @@ from cresmo.domain.value_objects import (
 from tests.doubles.mock_adapters import (
     InMemoryLedgerAdapter,
     InMemoryVaultAdapter,
-    MockLLMAdapter,
+    MockLlmSynthesisAdapter,
     MockMediaIngestionPort,
 )
 
@@ -59,7 +59,7 @@ def _make_pipeline(
         PipelineDependencies(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
-            llm_transformation_port=llm_synthesis_port,
+            llm_synthesis_port=llm_synthesis_port,
             prompt_provider=prompt_provider or NoOpPromptProviderPort(),
             stage_factory=StageFactory(policy=StageExecutionPolicy()),
         )
@@ -72,10 +72,10 @@ def _make_pipeline(
     )
 
 
-class SmartMockLLMAdapter(MockLLMAdapter):
+class SmartMockLlmSynthesisAdapter(MockLlmSynthesisAdapter):
     """Context-aware mock LLM adapter returning valid stage outputs based on prompt intent."""
 
-    def transform(
+    def synthesize(
         self,
         prompt: Any,
         temperature: float | None = None,
@@ -159,7 +159,7 @@ class TestCresmoPipelineOrchestration:
             body="Raw spoken audio transcript regarding Vilfredo Pareto and elites.",
         )
 
-        mock_llm = SmartMockLLMAdapter()
+        mock_llm = SmartMockLlmSynthesisAdapter()
         mock_ingestion = MockMediaIngestionPort(canned_transcript=canned_raw)
         vault_port = InMemoryVaultAdapter()
         ledger_port = InMemoryLedgerAdapter()
@@ -198,7 +198,7 @@ class TestCresmoPipelineOrchestration:
             ),
         )
 
-        mock_llm = SmartMockLLMAdapter()
+        mock_llm = SmartMockLlmSynthesisAdapter()
         mock_ingestion = MockMediaIngestionPort(canned_transcript=canned_source)
         vault_port = InMemoryVaultAdapter()
         ledger_port = InMemoryLedgerAdapter()
@@ -226,7 +226,7 @@ class TestCresmoPipelineOrchestration:
         assert "A teoria da circulação das elites postula" in fluid_res.content.text
 
     def test_run_for_video_ingestion_failure_raises_domain_error(self) -> None:
-        mock_llm = SmartMockLLMAdapter()
+        mock_llm = SmartMockLlmSynthesisAdapter()
         mock_ingestion = MockMediaIngestionPort(canned_transcript=None)
         pipeline = _make_pipeline(
             media_ingestion_port=mock_ingestion,
@@ -261,7 +261,7 @@ class TestCresmoPipelineOrchestration:
 
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=ledger,
         )
@@ -292,7 +292,7 @@ class TestCresmoPipelineOrchestration:
 
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=ledger,
         )
@@ -325,7 +325,7 @@ class TestCresmoPipelineOrchestration:
         )
         vault.save_stage_transcript("gap_filler", compendium)
 
-        llm = SmartMockLLMAdapter()
+        llm = SmartMockLlmSynthesisAdapter()
 
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
@@ -352,7 +352,7 @@ class TestCresmoPipelineOrchestration:
     def test_run_for_text_file_missing_raises_error(self, tmp_path: Path) -> None:
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
         )
         missing = tmp_path / "non_existent.md"
@@ -362,7 +362,7 @@ class TestCresmoPipelineOrchestration:
     def test_run_for_text_file_empty_raises_error(self, tmp_path: Path) -> None:
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
         )
         empty_file = tmp_path / "empty_transcript.txt"
@@ -373,7 +373,7 @@ class TestCresmoPipelineOrchestration:
     def test_run_for_text_file_rejects_internal_system_artifacts(self, tmp_path: Path) -> None:
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
         )
         canal_file = tmp_path / "_canal.md"
@@ -402,7 +402,7 @@ class TestCresmoPipelineOrchestration:
         ledger = InMemoryLedgerAdapter()
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
             ledger_port=ledger,
         )
@@ -431,7 +431,7 @@ class TestCresmoPipelineOrchestration:
         vault = InMemoryVaultAdapter()
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
             ledger_port=InMemoryLedgerAdapter(),
         )
@@ -464,7 +464,7 @@ class TestCresmoPipelineOrchestration:
 
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
             ledger_port=InMemoryLedgerAdapter(),
         )
@@ -500,7 +500,7 @@ class TestCresmoPipelineOrchestration:
 
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=InMemoryLedgerAdapter(),
         )
@@ -528,7 +528,7 @@ class TestCresmoPipelineOrchestration:
 
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=ledger,
         )
@@ -554,7 +554,7 @@ class TestCresmoPipelineOrchestration:
 
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=ledger,
         )
@@ -564,12 +564,12 @@ class TestCresmoPipelineOrchestration:
 
     def test_pipeline_init_with_directly_injected_stage_runner(self) -> None:
         """Verify CresmoPipeline accepts a directly injected PipelineStageRunner instance."""
-        mock_llm = SmartMockLLMAdapter()
+        mock_llm = SmartMockLlmSynthesisAdapter()
         deps = PipelineDependencies(
             telemetry_port=NoOpTelemetryPort(),
             metrics_port=NoOpMetricsPort(),
             prompt_provider=NoOpPromptProviderPort(),
-            llm_transformation_port=mock_llm,
+            llm_synthesis_port=mock_llm,
         )
         stage_runner = PipelineStageRunner(dependencies=deps)
 
@@ -582,7 +582,7 @@ class TestCresmoPipelineOrchestration:
         assert pipeline.stage_runner is stage_runner
         assert pipeline.telemetry_port is stage_runner.telemetry_port
         assert pipeline.metrics_port is stage_runner.metrics_port
-        assert pipeline.stage_runner.llm_transformation_port is mock_llm
+        assert pipeline.stage_runner.llm_synthesis_port is mock_llm
 
     @pytest.mark.skip(
         reason="Downstream stages 2-8 quarantined pending StageConfig refactoring per ADR-031"
@@ -598,7 +598,7 @@ class TestCresmoPipelineOrchestration:
         ledger = InMemoryLedgerAdapter()
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
             ledger_port=ledger,
         )
@@ -622,7 +622,7 @@ class TestCresmoPipelineOrchestration:
     def test_run_for_text_file_content_id_derivation_boundaries(self, tmp_path: Path) -> None:
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=InMemoryLedgerAdapter(),
         )
@@ -672,7 +672,7 @@ class TestCresmoPipelineOrchestration:
         ledger = InMemoryLedgerAdapter()
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
             ledger_port=ledger,
         )
@@ -709,7 +709,7 @@ class TestCresmoPipelineOrchestration:
         vault = InMemoryVaultAdapter()
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
         )
 
@@ -768,7 +768,7 @@ class TestCresmoPipelineOrchestration:
         ledger = InMemoryLedgerAdapter()
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
             ledger_port=ledger,
         )
@@ -802,7 +802,7 @@ class TestCresmoPipelineOrchestration:
         vault = InMemoryVaultAdapter()
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
         )
 
@@ -838,7 +838,7 @@ class TestCresmoPipelineOrchestration:
         vault = InMemoryVaultAdapter()
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
             ledger_port=ledger,
         )
@@ -867,7 +867,7 @@ class TestCresmoPipelineOrchestration:
         ledger = InMemoryLedgerAdapter()
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=ledger,
         )
@@ -890,7 +890,7 @@ class TestCresmoPipelineOrchestration:
         ledger = InMemoryLedgerAdapter()
         pipeline = _make_pipeline(
             media_ingestion_port=MockMediaIngestionPort(),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=InMemoryVaultAdapter(),
             ledger_port=ledger,
         )
@@ -952,7 +952,7 @@ class TestCresmoPipelineOrchestration:
         vault = InMemoryVaultAdapter()
         pipeline = CresmoPipeline(
             media_ingestion_port=MockMediaIngestionPort(canned_transcript=canned_raw),
-            llm_synthesis_port=SmartMockLLMAdapter(),
+            llm_synthesis_port=SmartMockLlmSynthesisAdapter(),
             vault_port=vault,
         )
 

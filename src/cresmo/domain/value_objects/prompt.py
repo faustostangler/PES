@@ -39,7 +39,7 @@ class PromptKey(StrEnum):
     JUDGE_GAP_FILLER = "judge_gap_filler"
     JUDGE_LONG_EXPANDER = "judge_long_expander"
     JUDGE_WIDE_EXPANDER = "judge_wide_expander"
-    OLLAMA_CRITIQUE = "ollama_critique"
+    CRITIQUE_SYNTHESIS = "critique_synthesis"
 
 
 class MessageRole(StrEnum):

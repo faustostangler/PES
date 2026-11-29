@@ -15,7 +15,7 @@ import json
 from typing import Any, Final
 
 from cresmo.application.ports import (
-    LLMTransformationPort,
+    LlmSynthesisPort,
     NoOpPromptProviderPort,
     PromptProviderPort,
     VaultRepositoryPort,
@@ -168,7 +168,7 @@ class SynthesizeAtomicBatchUseCase:
 
     def __init__(
         self,
-        llm_synthesis_port: LLMTransformationPort,
+        llm_synthesis_port: LlmSynthesisPort,
         vault_port: VaultRepositoryPort,
         batch_size: int = DEFAULT_ATOMIC_BATCH_SIZE,
         prompt_provider: PromptProviderPort | None = None,
@@ -212,7 +212,7 @@ class SynthesizeAtomicBatchUseCase:
             compendium_body=compendium.content.text,
             targets_json=json.dumps(targets_summary, ensure_ascii=False),
         )
-        response = self.llm_synthesis_port.transform(
+        response = self.llm_synthesis_port.synthesize(
             prompt=chat_prompt,
             temperature=self.temperature,
             trace_id=f"{compendium.content.id.value}{TRACE_SUFFIX_ATOMIC_BATCH}",

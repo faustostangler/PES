@@ -1,4 +1,4 @@
-"""Unit tests for GeminiLLMAdapter with injected Hexagonal TelemetryPort.
+"""Unit tests for GeminiLlmSynthesisAdapter with injected Hexagonal TelemetryPort.
 
 Ensures proper delegation to google-genai client, transient error classification,
 retry behavior, fallback model execution, and TelemetryPort generation spans (ADR-065, ADR-070).
@@ -20,13 +20,15 @@ from cresmo.application.ports.telemetry import (
     active_telemetry_stage,
 )
 from cresmo.domain.value_objects.prompt import ChatPrompt
-from cresmo.infrastructure.adapters.llm.gemini_adapter import GeminiLLMAdapter
-from cresmo.infrastructure.adapters.llm.gemini_common import (
+from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
     build_thinking_config,
     resolve_effective_thinking_level,
 )
-from cresmo.infrastructure.adapters.llm.gemini_common import (
+from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
     is_transient_genai_error as _is_transient_genai_error,
+)
+from cresmo.infrastructure.adapters.llm_synthesis.gemini_synthesis import (
+    GeminiLlmSynthesisAdapter,
 )
 from tests.doubles.telemetry_fake import InMemoryTelemetryPort
 
@@ -98,8 +100,8 @@ class TestTransientErrorClassification:
         assert _is_transient_genai_error(RuntimeError(msg)) is True
 
 
-class TestGeminiLLMAdapter:
-    """Hermetic unit tests for GeminiLLMAdapter."""
+class TestGeminiLlmSynthesisAdapter:
+    """Hermetic unit tests for GeminiLlmSynthesisAdapter."""
 
     def test_transform_delegates_to_genai_client(self) -> None:
         mock_response = MagicMock()
@@ -110,7 +112,7 @@ class TestGeminiLLMAdapter:
         mock_genai_client.models.generate_content.return_value = mock_response
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             api_key="test-api-key",
             model_name="gemini-2.5-flash",
             max_output_tokens=4096,
@@ -118,7 +120,7 @@ class TestGeminiLLMAdapter:
             telemetry_port=telemetry,
         )
 
-        result = adapter.transform(
+        result = adapter.synthesize(
             prompt=ChatPrompt.single_turn(
                 user_prompt="Analyze the circulation of elites.",
                 system_prompt="Act as a political scientist.",
@@ -149,11 +151,11 @@ class TestGeminiLLMAdapter:
         mock_genai_client = MagicMock()
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             genai_client=mock_genai_client,
         )
-        adapter.transform(prompt=ChatPrompt.single_turn("Default test"))
+        adapter.synthesize(prompt=ChatPrompt.single_turn("Default test"))
 
         default_call_kwargs = mock_genai_client.models.generate_content.call_args[1]
         assert default_call_kwargs["config"].temperature is None
@@ -162,12 +164,12 @@ class TestGeminiLLMAdapter:
             default_call_kwargs["config"].thinking_config.thinking_level == types.ThinkingLevel.LOW
         )
 
-        minimal_adapter = GeminiLLMAdapter(
+        minimal_adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             thinking_level="minimal",
             genai_client=mock_genai_client,
         )
-        minimal_adapter.transform(prompt=ChatPrompt.single_turn("Minimal test"))
+        minimal_adapter.synthesize(prompt=ChatPrompt.single_turn("Minimal test"))
         override_call_kwargs = mock_genai_client.models.generate_content.call_args[1]
         assert override_call_kwargs["config"].temperature is None
         assert override_call_kwargs["config"].thinking_config is not None
@@ -182,12 +184,12 @@ class TestGeminiLLMAdapter:
         mock_genai_client.models.generate_content.return_value = mock_response
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             genai_client=mock_genai_client,
             telemetry_port=telemetry,
         )
 
-        adapter.transform(
+        adapter.synthesize(
             prompt=ChatPrompt.single_turn("Test prompt"),
             trace_id="vid123_concepts",
             session_id="raw_index_Philosophy",
@@ -222,8 +224,10 @@ class TestGeminiLLMAdapter:
         mock_genai_client.models.generate_content.return_value = mock_response
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLLMAdapter(genai_client=mock_genai_client, telemetry_port=telemetry)
-        adapter.transform(prompt=ChatPrompt.single_turn("Reasoned prompt"))
+        adapter = GeminiLlmSynthesisAdapter(
+            genai_client=mock_genai_client, telemetry_port=telemetry
+        )
+        adapter.synthesize(prompt=ChatPrompt.single_turn("Reasoned prompt"))
 
         attrs = telemetry.spans[0].attributes
         assert attrs["gen_ai.usage.input_tokens"] == 120
@@ -239,12 +243,12 @@ class TestGeminiLLMAdapter:
             mock_response,
         ]
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-2.5-flash",
             genai_client=mock_genai_client,
         )
 
-        result = adapter.transform(prompt=ChatPrompt.single_turn("Test retry"))
+        result = adapter.synthesize(prompt=ChatPrompt.single_turn("Test retry"))
         assert result == "Success after retry"
         assert mock_genai_client.models.generate_content.call_count == 2
 
@@ -256,13 +260,13 @@ class TestGeminiLLMAdapter:
             mock_fallback_response,
         ]
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             fallback_model_name="gemini-3.1-flash-lite",
             genai_client=mock_genai_client,
         )
 
-        result = adapter.transform(prompt=ChatPrompt.single_turn("Test fallback"))
+        result = adapter.synthesize(prompt=ChatPrompt.single_turn("Test fallback"))
         assert result == "Fallback model response"
         assert mock_genai_client.models.generate_content.call_count == 2
         first_call = mock_genai_client.models.generate_content.call_args_list[0][1]
@@ -274,27 +278,27 @@ class TestGeminiLLMAdapter:
         mock_genai_client = MagicMock()
         mock_genai_client.models.generate_content.side_effect = ValueError("Fatal model error")
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             fallback_model_name=None,
             genai_client=mock_genai_client,
         )
 
         with pytest.raises(ValueError, match="Fatal model error"):
-            adapter.transform(prompt=ChatPrompt.single_turn("Test no fallback"))
+            adapter.synthesize(prompt=ChatPrompt.single_turn("Test no fallback"))
 
     def test_transform_reraises_when_fallback_same_as_primary(self) -> None:
         mock_genai_client = MagicMock()
         mock_genai_client.models.generate_content.side_effect = ValueError("Same model error")
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             fallback_model_name="gemini-3.5-flash-lite",
             genai_client=mock_genai_client,
         )
 
         with pytest.raises(ValueError, match="Same model error"):
-            adapter.transform(prompt=ChatPrompt.single_turn("Test same fallback"))
+            adapter.synthesize(prompt=ChatPrompt.single_turn("Test same fallback"))
 
     def test_transform_token_fallback_when_usage_metadata_none(self) -> None:
         mock_response = MagicMock(text="Three words text", usage_metadata=None)
@@ -302,11 +306,11 @@ class TestGeminiLLMAdapter:
         mock_genai_client.models.generate_content.return_value = mock_response
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             genai_client=mock_genai_client,
             telemetry_port=telemetry,
         )
-        adapter.transform(prompt=ChatPrompt.single_turn("One two three four five"))
+        adapter.synthesize(prompt=ChatPrompt.single_turn("One two three four five"))
 
         attrs = telemetry.spans[0].attributes
         assert attrs["gen_ai.usage.input_tokens"] == 5
@@ -317,13 +321,13 @@ class TestGeminiLLMAdapter:
         mock_genai_client = MagicMock()
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiLLMAdapter(genai_client=mock_genai_client)
+        adapter = GeminiLlmSynthesisAdapter(genai_client=mock_genai_client)
         assert isinstance(adapter._telemetry, NoOpTelemetryPort)
-        assert adapter.transform(prompt=ChatPrompt.single_turn("NoOp test")) == "Output text"
+        assert adapter.synthesize(prompt=ChatPrompt.single_turn("NoOp test")) == "Output text"
 
     def test_init_creates_genai_client_when_none(self) -> None:
         with patch("google.genai.Client") as mock_client_cls:
-            adapter = GeminiLLMAdapter(
+            adapter = GeminiLlmSynthesisAdapter(
                 api_key="secret-key",
                 genai_client=None,
             )
@@ -335,7 +339,7 @@ class TestGeminiLLMAdapter:
 
     def test_default_initialization_attributes(self) -> None:
         mock_client = MagicMock()
-        adapter = GeminiLLMAdapter(genai_client=mock_client)
+        adapter = GeminiLlmSynthesisAdapter(genai_client=mock_client)
         assert adapter.model_name == "gemini-3.5-flash-lite"
         assert adapter.fallback_model_name == "gemini-3.6-flash"
         assert adapter.max_output_tokens == 32_768
@@ -356,13 +360,13 @@ class TestGeminiLLMAdapter:
             mock_response,
         ]
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             genai_client=mock_client,
             model_name="gemini-3.5-flash-lite",
             fallback_model_name="gemini-3.1-flash-lite",
         )
 
-        res = adapter.transform(ChatPrompt.single_turn("trigger fallback"))
+        res = adapter.synthesize(ChatPrompt.single_turn("trigger fallback"))
         assert res == "Fallback output"
         assert mock_client.models.generate_content.call_count == 2
         calls = mock_client.models.generate_content.call_args_list
@@ -370,7 +374,7 @@ class TestGeminiLLMAdapter:
         assert calls[1].kwargs["model"] == "gemini-3.1-flash-lite"
 
     def test_transform_rotates_api_key_on_429(self) -> None:
-        from cresmo.infrastructure.adapters.llm.gemini_pool import GeminiCredentialPool
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
         client1 = MagicMock(name="client-1")
         client2 = MagicMock(name="client-2")
@@ -383,8 +387,8 @@ class TestGeminiLLMAdapter:
         clients = {"k1": client1, "k2": client2}
         pool = GeminiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
-        adapter = GeminiLLMAdapter(credential_pool=pool)
-        result = adapter.transform(ChatPrompt.single_turn("Testing 429 failover"))
+        adapter = GeminiLlmSynthesisAdapter(credential_pool=pool)
+        result = adapter.synthesize(ChatPrompt.single_turn("Testing 429 failover"))
 
         assert result == "Success from secondary key"
         assert client1.models.generate_content.call_count == 1
@@ -392,7 +396,7 @@ class TestGeminiLLMAdapter:
         assert pool.lease()[0] == "k2"
 
     def test_transform_does_not_rotate_key_on_503(self) -> None:
-        from cresmo.infrastructure.adapters.llm.gemini_pool import GeminiCredentialPool
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
 
         client1 = MagicMock(name="client-1")
         client2 = MagicMock(name="client-2")
@@ -405,8 +409,8 @@ class TestGeminiLLMAdapter:
         clients = {"k1": client1, "k2": client2}
         pool = GeminiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
-        adapter = GeminiLLMAdapter(credential_pool=pool)
-        result = adapter.transform(ChatPrompt.single_turn("Testing 503 retention"))
+        adapter = GeminiLlmSynthesisAdapter(credential_pool=pool)
+        result = adapter.synthesize(ChatPrompt.single_turn("Testing 503 retention"))
 
         assert result == "Recovered from 503"
         assert client1.models.generate_content.call_count == 2
@@ -419,7 +423,7 @@ class TestGeminiLLMAdapter:
         mock_client = MagicMock()
         mock_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini:gemini-3.8-flash",
             fallback_model_name="gemini:gemini-3.8-flash",
             genai_client=mock_client,
@@ -428,7 +432,7 @@ class TestGeminiLLMAdapter:
         assert adapter.model_name == "gemini-3.8-flash"
         assert adapter.fallback_model_name == "gemini-3.8-flash"
 
-        result = adapter.transform(prompt=ChatPrompt.single_turn("Normalize model name"))
+        result = adapter.synthesize(prompt=ChatPrompt.single_turn("Normalize model name"))
         assert result == "Normalized output"
         call_kwargs = mock_client.models.generate_content.call_args.kwargs
         assert call_kwargs["model"] == "gemini-3.8-flash"
@@ -442,13 +446,13 @@ class TestGeminiLLMAdapter:
             mock_fallback_response,
         ]
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-4-hydrogen",
             fallback_model_name="gemini-3.6-flash",
             thinking_level="xhigh",
             genai_client=mock_client,
         )
-        result = adapter.transform(prompt=ChatPrompt.single_turn("Fallback clamping test"))
+        result = adapter.synthesize(prompt=ChatPrompt.single_turn("Fallback clamping test"))
         assert result == "Fallback clamped"
         assert mock_client.models.generate_content.call_count == 2
         fallback_kwargs = mock_client.models.generate_content.call_args_list[1].kwargs
@@ -512,11 +516,11 @@ class TestAdr065StageScopedGenerationTelemetry:
         mock_client.models.generate_content.return_value = mock_response
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLLMAdapter(genai_client=mock_client, telemetry_port=telemetry)
+        adapter = GeminiLlmSynthesisAdapter(genai_client=mock_client, telemetry_port=telemetry)
 
-        assert adapter.transform(ChatPrompt.single_turn("Standalone call")) == "Stage output"
+        assert adapter.synthesize(ChatPrompt.single_turn("Standalone call")) == "Stage output"
         with active_telemetry_stage("fluid_prose"):
-            assert adapter.transform(ChatPrompt.single_turn("In-stage call")) == "Stage output"
+            assert adapter.synthesize(ChatPrompt.single_turn("In-stage call")) == "Stage output"
 
         assert [s.name for s in telemetry.spans] == [
             "cresmo.llm.generate",
@@ -535,7 +539,7 @@ class TestAdr065StageScopedGenerationTelemetry:
         ]
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             fallback_model_name="gemini-3.6-flash",
             genai_client=mock_client,
@@ -544,11 +548,11 @@ class TestAdr065StageScopedGenerationTelemetry:
 
         with active_telemetry_stage("fluid_prose"):
             assert (
-                adapter.transform(ChatPrompt.single_turn("Stage fallback"))
+                adapter.synthesize(ChatPrompt.single_turn("Stage fallback"))
                 == "Recovered by fallback"
             )
         assert (
-            adapter.transform(ChatPrompt.single_turn("Standalone fallback"))
+            adapter.synthesize(ChatPrompt.single_turn("Standalone fallback"))
             == "Recovered by fallback"
         )
 
@@ -564,7 +568,7 @@ class TestAdr065StageScopedGenerationTelemetry:
         assert len(telemetry.spans[3].errors) == 0
 
     def test_transform_does_not_failover_model_when_credential_pool_exhausted(self) -> None:
-        from cresmo.infrastructure.adapters.llm.gemini_pool import (
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
             CredentialPoolExhaustedError,
             GeminiCredentialPool,
         )
@@ -574,14 +578,14 @@ class TestAdr065StageScopedGenerationTelemetry:
             "429 RESOURCE_EXHAUSTED: retry in 60s"
         )
         pool = GeminiCredentialPool(keys=["k1"], client_factory=lambda _: client1)
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             fallback_model_name="gemini-3.6-flash",
             credential_pool=pool,
         )
 
         with pytest.raises(CredentialPoolExhaustedError):
-            adapter.transform(ChatPrompt.single_turn("Quota exhausted"))
+            adapter.synthesize(ChatPrompt.single_turn("Quota exhausted"))
 
         assert client1.models.generate_content.call_count == 1
         assert client1.models.generate_content.call_args.kwargs["model"] == "gemini-3.5-flash-lite"
@@ -595,7 +599,7 @@ class TestAdr065StageScopedGenerationTelemetry:
         ]
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLLMAdapter(
+        adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             fallback_model_name="gemini-3.6-flash",
             genai_client=mock_client,
@@ -604,7 +608,7 @@ class TestAdr065StageScopedGenerationTelemetry:
 
         with active_telemetry_stage("gap_filler"), active_telemetry_pass(2):
             assert (
-                adapter.transform(ChatPrompt.single_turn("Pass 2 prompt"))
+                adapter.synthesize(ChatPrompt.single_turn("Pass 2 prompt"))
                 == "Pass 2 fallback output"
             )
 

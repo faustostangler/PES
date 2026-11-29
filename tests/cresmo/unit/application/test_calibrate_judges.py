@@ -29,7 +29,7 @@ from cresmo.infrastructure.adapters.evals.json_checkpoint_store import (
     JsonCalibrationCheckpointStore,
 )
 from cresmo.infrastructure.adapters.evals.json_dataset_loader import JsonCalibrationDatasetLoader
-from cresmo.infrastructure.adapters.llm.gemini_pool import CredentialPoolExhaustedError
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import CredentialPoolExhaustedError
 from cresmo.presentation.formatters.calibration_report import format_calibration_report
 
 

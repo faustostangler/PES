@@ -21,7 +21,7 @@ logger = structlog.get_logger(__name__)
 _SCORE_NAMESPACE_SEPARATOR: Final[str] = "."
 
 
-class TelemetryJudgeDecorator(LlmJudgePort):
+class TelemetryLlmJudgeDecorator(LlmJudgePort):
     """Decorator for LlmJudgePort emitting structured criterion scores through TelemetryPort."""
 
     def __init__(

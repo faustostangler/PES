@@ -202,9 +202,7 @@ def load_prompt_catalog(path: Path | None = None) -> PromptCatalog:
                 f"Schema validation failed for manifest entry '{key_member.value}': {exc}"
             ) from exc
 
-        system_prompt = _read_markdown_turn(
-            prompts_root, key_member.value, _SYSTEM_TURN_FILENAME
-        )
+        system_prompt = _read_markdown_turn(prompts_root, key_member.value, _SYSTEM_TURN_FILENAME)
         user_prompt = _read_markdown_turn(prompts_root, key_member.value, _USER_TURN_FILENAME)
 
         combined_templates = f"{system_prompt}\n{user_prompt}"

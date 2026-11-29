@@ -337,9 +337,7 @@ class TestPipelineSessionId:
         assert sid7.value == "Chan7:vid7"
 
         # content_id as ContentId VO
-        sid8 = PipelineSessionId.create(
-            channel=ChannelName("Chan8"), content_id=ContentId("vid8")
-        )
+        sid8 = PipelineSessionId.create(channel=ChannelName("Chan8"), content_id=ContentId("vid8"))
         assert sid8.value == "Chan8:vid8"
 
         # content_id as trimmed ContentId VO
@@ -678,7 +676,9 @@ class TestPostProcessFluidTranscriptInvariantsAndRegex:
         base = "Main core prose narrative that must be preserved."
 
         res1 = post_process_fluid_transcript(
-            CandidateText(text=f"{base}\n\n### Extra Info\nDetails to drop.", stage_name="fluid_prose"),
+            CandidateText(
+                text=f"{base}\n\n### Extra Info\nDetails to drop.", stage_name="fluid_prose"
+            ),
             st,
         )
         assert res1.content.text == base
@@ -771,9 +771,7 @@ class TestPostProcessFluidTranscriptInvariantsAndRegex:
         prov = MediaProvenance.create(url="https://url")
         cnt = Content(id=ContentId("cid_valid"), title="T", text="Valid body.")
 
-        with pytest.raises(
-            TypeError, match=r"^channel must be an instance of Channel, got str$"
-        ):
+        with pytest.raises(TypeError, match=r"^channel must be an instance of Channel, got str$"):
             StageTranscript(channel="not_a_channel", provenance=prov, content=cnt)  # type: ignore[arg-type]
 
         with pytest.raises(
@@ -781,9 +779,7 @@ class TestPostProcessFluidTranscriptInvariantsAndRegex:
         ):
             StageTranscript(channel=ch, provenance=123, content=cnt)  # type: ignore[arg-type]
 
-        with pytest.raises(
-            TypeError, match=r"^content must be an instance of Content, got dict$"
-        ):
+        with pytest.raises(TypeError, match=r"^content must be an instance of Content, got dict$"):
             StageTranscript(channel=ch, provenance=prov, content={})  # type: ignore[arg-type]
 
         with pytest.raises(
