@@ -1,7 +1,7 @@
 """Google Gemini Text Embedding Infrastructure Adapter.
 
 Implements ``TextEmbeddingPort`` behind an Anti-Corruption Layer using Google GenAI
-embeddings and ``GeminiCredentialPool`` quota rotation.
+embeddings and ``GeminiApiCredentialPool`` quota rotation.
 
 Conforms to:
     - ADR-041: Gemini Credential Pool and Quota Failover
@@ -16,7 +16,7 @@ from typing import Any, Final
 
 from cresmo.application.ports.embedding import TextEmbeddingPort
 from cresmo.domain.exceptions import EmbeddingInfrastructureError
-from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
 DEFAULT_GEMINI_EMBEDDING_MODEL: Final[str] = "gemini-embedding-001"
 DEFAULT_GEMINI_EMBEDDING_DIMENSIONS: Final[int] = 768
@@ -35,7 +35,7 @@ class GeminiEmbeddingAdapter(TextEmbeddingPort):
         model_name: str = DEFAULT_GEMINI_EMBEDDING_MODEL,
         dimensions: int = DEFAULT_GEMINI_EMBEDDING_DIMENSIONS,
         genai_client: Any | None = None,
-        credential_pool: GeminiCredentialPool | None = None,
+        credential_pool: GeminiApiCredentialPool | None = None,
         api_keys: list[str] | None = None,
         timeout_seconds: float = DEFAULT_GEMINI_EMBED_TIMEOUT_SECONDS,
     ) -> None:
@@ -46,7 +46,7 @@ class GeminiEmbeddingAdapter(TextEmbeddingPort):
             model_name: Gemini embedding model identifier.
             dimensions: Output embedding dimensionality.
             genai_client: Optional injected Google GenAI client for deterministic testing.
-            credential_pool: Optional shared GeminiCredentialPool for quota rotation.
+            credential_pool: Optional shared GeminiApiCredentialPool for quota rotation.
             api_keys: Optional list of API keys when constructing an internal pool.
             timeout_seconds: Request timeout in seconds.
         """
@@ -56,14 +56,14 @@ class GeminiEmbeddingAdapter(TextEmbeddingPort):
         self.genai_client = genai_client
         self.api_keys = api_keys
         self.timeout_seconds = timeout_seconds
-        self._pool: GeminiCredentialPool | None = credential_pool
+        self._pool: GeminiApiCredentialPool | None = credential_pool
 
     @property
     def provider_name(self) -> str:
         """Return canonical provider identifier ('gemini')."""
         return GEMINI_PROVIDER_NAME
 
-    def _resolve_pool(self) -> GeminiCredentialPool:
+    def _resolve_pool(self) -> GeminiApiCredentialPool:
         """Resolve or lazily instantiate the credential pool from configured API keys."""
         if self._pool is not None:
             return self._pool
@@ -75,7 +75,7 @@ class GeminiEmbeddingAdapter(TextEmbeddingPort):
                 "GeminiEmbeddingAdapter requires genai_client, credential_pool, api_keys, or api_key."
             )
 
-        self._pool = GeminiCredentialPool(keys=cleaned_keys, timeout=self.timeout_seconds)
+        self._pool = GeminiApiCredentialPool(keys=cleaned_keys, timeout=self.timeout_seconds)
         return self._pool
 
     def _embed_chunk(self, client: Any, chunk: list[str], config: Any) -> list[list[float]]:

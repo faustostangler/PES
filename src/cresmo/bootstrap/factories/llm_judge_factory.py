@@ -29,7 +29,7 @@ from cresmo.infrastructure.config import (
 )
 
 if TYPE_CHECKING:
-    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
 PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 PROVIDER_OLLAMA: Final[str] = "ollama"
@@ -42,7 +42,7 @@ def _build_single_llm_judge_provider(
     *,
     prompt_provider: PromptProviderPort | None,
     enable_fallback: bool,
-    credential_pool: GeminiCredentialPool | None,
+    credential_pool: GeminiApiCredentialPool | None,
     metrics_port: MetricsPort | None,
 ) -> LlmJudgePort:
     """Instantiate one concrete LlmJudgePort adapter wrapped with optional metrics."""
@@ -108,7 +108,7 @@ def build_llm_judge_adapter(
     prompt_provider: PromptProviderPort | None = None,
     metrics_port: MetricsPort | None = None,
     enable_fallback: bool = True,
-    credential_pool: GeminiCredentialPool | None = None,
+    credential_pool: GeminiApiCredentialPool | None = None,
 ) -> LlmJudgePort:
     """Build a decorated LlmJudgePort instance from an ordered judge provider chain."""
     resolved = resolve_shared_settings(settings)

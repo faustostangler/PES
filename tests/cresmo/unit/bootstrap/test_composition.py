@@ -400,7 +400,14 @@ class TestCompositionRoot:
     def test_build_pipeline_critique_reuses_synthesis_llm_port(
         self, test_settings: CresmoSettings
     ) -> None:
-        pipeline = build_pipeline(settings=test_settings, llm_synthesis_providers=("ollama",))
+        ollama_settings = test_settings.model_copy(
+            update={
+                "llm_synthesis": test_settings.llm_synthesis.model_copy(
+                    update={"providers": ("ollama",)}
+                )
+            }
+        )
+        pipeline = build_pipeline(settings=ollama_settings)
         critique_port = getattr(
             pipeline.stage_runner.critique_synthesizer, "llm_synthesis_port", None
         )
@@ -411,11 +418,17 @@ class TestCompositionRoot:
     def test_build_pipeline_supports_multi_provider_synthesis_fallback_chain(
         self, test_settings: CresmoSettings
     ) -> None:
-        pipeline = build_pipeline(
-            settings=test_settings,
-            llm_synthesis_providers=("gemini_api", "ollama"),
-            llm_judge_providers=("ollama",),
+        chain_settings = test_settings.model_copy(
+            update={
+                "llm_synthesis": test_settings.llm_synthesis.model_copy(
+                    update={"providers": ("gemini_api", "ollama")}
+                ),
+                "llm_judge": test_settings.llm_judge.model_copy(
+                    update={"providers": ("ollama",)}
+                ),
+            }
         )
+        pipeline = build_pipeline(settings=chain_settings)
         assert isinstance(pipeline.stage_runner.llm_synthesis_port, FallbackLlmSynthesisAdapter)
         assert len(pipeline.stage_runner.llm_synthesis_port.providers) == 2
         assert isinstance(
@@ -890,7 +903,7 @@ class TestCompositionRoot:
                 return_value=mock_prompt_prov,
             ) as mock_prompt,
             patch(
-                "cresmo.bootstrap.composition.build_gemini_credential_pool",
+                "cresmo.bootstrap.composition.build_gemini_api_credential_pool",
                 return_value=mock_pool,
             ) as mock_pool_builder,
             patch(
@@ -920,14 +933,12 @@ class TestCompositionRoot:
             mock_pool_builder.assert_called_once_with(test_settings.llm_providers.gemini_api)
             mock_synth.assert_called_once_with(
                 test_settings,
-                providers=("gemini_api",),
                 telemetry_port=mock_tel_adapter,
                 credential_pool=mock_pool,
                 metrics_port=ANY,
             )
             mock_judge.assert_called_once_with(
                 test_settings,
-                providers=("gemini_api", "ollama"),
                 telemetry_port=mock_tel_adapter,
                 prompt_provider=mock_prompt_prov,
                 metrics_port=ANY,
@@ -971,7 +982,7 @@ class TestCompositionRoot:
     def test_build_pipeline_shares_single_gemini_credential_pool_across_synthesis_and_judge(
         self, tmp_path: Path
     ) -> None:
-        """Verify build_pipeline injects identical GeminiCredentialPool into synthesis and judge."""
+        """Verify build_pipeline injects identical GeminiApiCredentialPool into synthesis and judge."""
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(

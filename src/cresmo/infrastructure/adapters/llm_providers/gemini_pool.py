@@ -34,7 +34,7 @@ from cresmo.infrastructure.config import DEFAULT_GEMINI_TIMEOUT_SECONDS
 
 __all__ = [
     "CredentialPoolExhaustedError",
-    "GeminiCredentialPool",
+    "GeminiApiCredentialPool",
     "is_quota_exhausted_error",
     "parse_retry_delay_from_error",
 ]
@@ -156,7 +156,7 @@ def is_quota_exhausted_error(exc: BaseException) -> bool:
     return any(p in msg for p in _QUOTA_429_MARKERS)
 
 
-class GeminiCredentialPool:
+class GeminiApiCredentialPool:
     """Thread-safe credential pool managing prioritized failover and cooldown recovery.
 
     Prioritization:
@@ -182,7 +182,7 @@ class GeminiCredentialPool:
         """
         cleaned_keys = [k.strip() for k in keys if k and k.strip()]
         if not cleaned_keys:
-            raise ValueError("GeminiCredentialPool requires at least one API key.")
+            raise ValueError("GeminiApiCredentialPool requires at least one API key.")
 
         self._keys = cleaned_keys
         self._timeout = timeout
@@ -276,7 +276,7 @@ class GeminiCredentialPool:
             self._cooldown_until[key_str] = cooldown_target
 
         logger.warning(
-            "[GeminiCredentialPool] Quota exhausted (429) for credential %s. "
+            "[GeminiApiCredentialPool] Quota exhausted (429) for credential %s. "
             "Marked in cooldown for %.1fs. Failing over to next key in pool.",
             alias,
             delay,

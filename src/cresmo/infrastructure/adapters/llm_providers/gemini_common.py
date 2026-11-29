@@ -114,7 +114,7 @@ def is_transient_cluster_error(exc: BaseException) -> bool:
 
     CRITICAL INVARIANT (ADR-041 §2.3):
     HTTP 429 (quota exhaustion) is NOT retried here because it must immediately trigger
-    credential rotation via GeminiCredentialPool.
+    credential rotation via GeminiApiCredentialPool.
     """
     if is_quota_exhausted_error(exc):
         return False

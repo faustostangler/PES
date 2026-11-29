@@ -37,7 +37,7 @@ from cresmo.infrastructure.config import (
 )
 
 if TYPE_CHECKING:
-    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
 PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 PROVIDER_OLLAMA: Final[str] = "ollama"
@@ -50,7 +50,7 @@ def _build_single_llm_synthesis_provider(
     *,
     model_override: str | None = None,
     telemetry_port: TelemetryPort | None = None,
-    credential_pool: GeminiCredentialPool | None = None,
+    credential_pool: GeminiApiCredentialPool | None = None,
     metrics_port: MetricsPort | None = None,
 ) -> LlmSynthesisPort:
     """Instantiate one concrete synthesis provider wrapped in optional OTLP metrics."""
@@ -125,7 +125,7 @@ def build_llm_synthesis_adapter(
     providers: Sequence[LlmSynthesisProviderName] | None = None,
     model_override: str | None = None,
     telemetry_port: TelemetryPort | None = None,
-    credential_pool: GeminiCredentialPool | None = None,
+    credential_pool: GeminiApiCredentialPool | None = None,
     metrics_port: MetricsPort | None = None,
 ) -> LlmSynthesisPort:
     """Build a unified LlmSynthesisPort from an ordered synthesis provider chain."""

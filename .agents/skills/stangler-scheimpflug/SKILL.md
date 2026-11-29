@@ -41,7 +41,7 @@ Self-reviewing code causes **Confirmation Bias (Context Blindness)**. Delegate r
 | :- | :--- | :--- | :--- |
 | **1** | **Boundary & Dependency Leakage** | Framework/ORM/SDK/`SecretStr` in `domain/` or `application/`; business logic in `presentation/` Humble Objects | **Gate 1 & Gate 2** |
 | **2** | **Pattern / Idiom Drift** | Sibling functions/factories/CLI handlers/adapters solving same concern differently without justification | **Gate 3** |
-| **3** | **Naming & Semantic Drift** | Mixed casing (`LLM` vs `Llm`), vendor-coupled names on agnostic roles, inconsistent Port param names, Glossary drift | **Gate 4** |
+| **3** | **Naming & Semantic Drift** | Mixed casing (`LLM` vs `Llm`), vendor-coupled names on agnostic roles, inconsistent Port param names, partial-rename / scope-ambiguity residuals after concept splits, Glossary drift | **Gate 4** |
 | **4** | **Lifecycle Asymmetry** | Mixing fresh per-call instances with cached singletons (`lru_cache`) without explicit edge boundary; eager heavy init pre-preflight | **Gate 5** |
 | **5** | **Lifecycle & Resource Hygiene** | Mutable settings/DTOs missing `frozen=True`; missing `close()` / `__enter__` / `__exit__` teardown on pools, sockets, files, browsers | **Gate 5** |
 | **6** | **Failure Mode Asymmetry** | Inconsistent timeout/retry/failover across sibling adapters; unchained/untranslated SDK errors crossing ACLs; inconsistent CLI exit codes | **Gate 6** |
@@ -96,6 +96,7 @@ Enforce Hexagonal/Clean Architecture, DDD, cross-module symmetry, Anti-Mirroring
 
 #### Gate 4 — Naming & Semantic Drift (Ubiquitous Language)
 - Uniform acronym casing (`Llm` vs `LLM`), symmetric `<Vendor><Role>Adapter` naming, zero vendor-coupled names on agnostic roles/prompts, uniform Port param/field names aligned with `docs/GLOSSARY.md`.
+- Zero partial-rename or scope-ambiguity residuals after concept/provider splits (e.g., generic `gemini` left on API-only pools, factories, or local vars once `gemini_api` and `gemini_web` coexist).
 
 #### Gate 5 — Lifecycle Asymmetry & Resource Hygiene
 - Explicit single boundary between fresh edge reads (`load_fresh_settings()` at CLI/worker edge) vs cached/injected resolution (`resolve_shared_settings(settings)` in `bootstrap/`).

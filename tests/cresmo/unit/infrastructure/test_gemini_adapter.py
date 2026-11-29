@@ -374,7 +374,7 @@ class TestGeminiLlmSynthesisAdapter:
         assert calls[1].kwargs["model"] == "gemini-3.1-flash-lite"
 
     def test_transform_rotates_api_key_on_429(self) -> None:
-        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
         client1 = MagicMock(name="client-1")
         client2 = MagicMock(name="client-2")
@@ -385,7 +385,7 @@ class TestGeminiLlmSynthesisAdapter:
         client2.models.generate_content.return_value = mock_resp
 
         clients = {"k1": client1, "k2": client2}
-        pool = GeminiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
+        pool = GeminiApiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
         adapter = GeminiLlmSynthesisAdapter(credential_pool=pool)
         result = adapter.synthesize(ChatPrompt.single_turn("Testing 429 failover"))
@@ -396,7 +396,7 @@ class TestGeminiLlmSynthesisAdapter:
         assert pool.lease()[0] == "k2"
 
     def test_transform_does_not_rotate_key_on_503(self) -> None:
-        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+        from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
         client1 = MagicMock(name="client-1")
         client2 = MagicMock(name="client-2")
@@ -407,7 +407,7 @@ class TestGeminiLlmSynthesisAdapter:
         ]
 
         clients = {"k1": client1, "k2": client2}
-        pool = GeminiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
+        pool = GeminiApiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
         adapter = GeminiLlmSynthesisAdapter(credential_pool=pool)
         result = adapter.synthesize(ChatPrompt.single_turn("Testing 503 retention"))
@@ -570,14 +570,14 @@ class TestAdr065StageScopedGenerationTelemetry:
     def test_transform_does_not_failover_model_when_credential_pool_exhausted(self) -> None:
         from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
             CredentialPoolExhaustedError,
-            GeminiCredentialPool,
+            GeminiApiCredentialPool,
         )
 
         client1 = MagicMock()
         client1.models.generate_content.side_effect = RuntimeError(
             "429 RESOURCE_EXHAUSTED: retry in 60s"
         )
-        pool = GeminiCredentialPool(keys=["k1"], client_factory=lambda _: client1)
+        pool = GeminiApiCredentialPool(keys=["k1"], client_factory=lambda _: client1)
         adapter = GeminiLlmSynthesisAdapter(
             model_name="gemini-3.5-flash-lite",
             fallback_model_name="gemini-3.6-flash",

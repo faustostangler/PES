@@ -26,7 +26,7 @@ from cresmo.application.use_cases.unify_duplicate_notes import UnifyDuplicateNot
 from cresmo.bootstrap.factories.adapter_factory import (
     _resolve_cookie_file,
     build_embedding_adapter,
-    build_gemini_credential_pool,
+    build_gemini_api_credential_pool,
     build_preflight_checker,
     build_prompt_provider,
     build_vault_adapter,
@@ -74,7 +74,7 @@ from cresmo.infrastructure.adapters.llm_judge.preflight_decorator import (
 )
 from cresmo.infrastructure.adapters.llm_judge.telemetry_decorator import TelemetryLlmJudgeDecorator
 from cresmo.infrastructure.adapters.llm_judge.typesafe_judge import TypeSafeLlmJudgeAdapter
-from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 from cresmo.infrastructure.adapters.llm_synthesis.critique_adapter import LlmCritiqueAdapter
 from cresmo.infrastructure.adapters.llm_synthesis.fallback_synthesis import (
     FallbackLlmSynthesisAdapter,
@@ -303,7 +303,7 @@ class TestAdapterAndRoleFactories:
         )
 
         assert isinstance(build_vault_adapter(storage), ObsidianVaultAdapter)
-        assert build_gemini_credential_pool(gemini_prov) is not None
+        assert build_gemini_api_credential_pool(gemini_prov) is not None
         assert isinstance(build_anonymizer_adapter(obs), NoOpAnonymizerAdapter)
         assert isinstance(build_metrics_adapter(obs), NoOpMetricsPort)
         assert isinstance(build_telemetry_adapter(obs), NoOpTelemetryPort)
@@ -378,19 +378,19 @@ class TestAdapterAndRoleFactories:
         assert res.is_healthy is False
         assert any("GEMINI_API_KEY" in err for err in res.errors)
 
-    def test_build_gemini_credential_pool_uses_settings_and_handles_empty_keys(self) -> None:
-        """Verify build_gemini_credential_pool uses configured keys/timeout or returns None."""
+    def test_build_gemini_api_credential_pool_uses_settings_and_handles_empty_keys(self) -> None:
+        """Verify build_gemini_api_credential_pool uses configured keys/timeout or returns None."""
         gemini_api = GeminiApiProviderSettings(
             api_keys=(SecretStr("KEY_A"), SecretStr("KEY_B")),
             timeout_seconds=240.0,
         )
-        pool = build_gemini_credential_pool(gemini_api)
-        assert isinstance(pool, GeminiCredentialPool)
+        pool = build_gemini_api_credential_pool(gemini_api)
+        assert isinstance(pool, GeminiApiCredentialPool)
         assert pool.key_count == 2
         assert pool.timeout == 240.0
 
         empty_gemini = GeminiApiProviderSettings(api_keys=())
-        assert build_gemini_credential_pool(empty_gemini) is None
+        assert build_gemini_api_credential_pool(empty_gemini) is None
 
     def test_factories_reuse_injected_credential_pool(self, tmp_path: Path) -> None:
         """Verify synthesis and judge factories reuse injected credential_pool."""
@@ -402,7 +402,7 @@ class TestAdapterAndRoleFactories:
             storage=StorageSettings(vault_dir=tmp_path / "vault"),
             llm_judge=LlmJudgeSettings(providers=("gemini_api",)),
         )
-        shared_pool = GeminiCredentialPool(keys=["KEY_1", "KEY_2"], timeout=120.0)
+        shared_pool = GeminiApiCredentialPool(keys=["KEY_1", "KEY_2"], timeout=120.0)
 
         synth = build_llm_synthesis_adapter(settings, credential_pool=shared_pool)
         assert isinstance(synth, GeminiLlmSynthesisAdapter)
@@ -536,7 +536,7 @@ class TestUseCaseFactory:
         assert isinstance(use_case, IndexRawTranscriptsUseCase)
 
     def test_build_index_raw_use_case_shares_gemini_credential_pool(self, tmp_path: Path) -> None:
-        """Verify build_index_raw_use_case shares one GeminiCredentialPool across synthesis and judge."""
+        """Verify build_index_raw_use_case shares one GeminiApiCredentialPool across synthesis and judge."""
         settings = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
@@ -651,7 +651,7 @@ class TestFactoryMutationBlindage:
         )
         telemetry = NoOpTelemetryPort()
         metrics = NoOpMetricsPort()
-        pool = GeminiCredentialPool(keys=["k-syn-1", "k-syn-2"], timeout=77.5)
+        pool = GeminiApiCredentialPool(keys=["k-syn-1", "k-syn-2"], timeout=77.5)
 
         with pytest.raises(ValueError, match=r"^At least one synthesis provider is required\.$"):
             build_llm_synthesis_adapter(settings, providers=())
@@ -784,7 +784,7 @@ class TestFactoryMutationBlindage:
         telemetry = NoOpTelemetryPort()
         metrics = NoOpMetricsPort()
         prompt_provider = JsonPromptProvider()
-        pool = GeminiCredentialPool(keys=["k-jdg-1"], timeout=55.5)
+        pool = GeminiApiCredentialPool(keys=["k-jdg-1"], timeout=55.5)
 
         with pytest.raises(ValueError, match=r"^At least one judge provider is required\.$"):
             build_llm_judge_adapter(settings, providers=())

@@ -46,7 +46,7 @@ from cresmo.infrastructure.environment import discover_cookies_file
 from cresmo.infrastructure.paths import find_workspace_root
 
 if TYPE_CHECKING:
-    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
 logger = structlog.get_logger(__name__)
 
@@ -158,11 +158,11 @@ def build_prompt_provider(
     )
 
 
-def build_gemini_credential_pool(
+def build_gemini_api_credential_pool(
     gemini_api: GeminiApiProviderSettings | None = None,
-) -> GeminiCredentialPool | None:
-    """Instantiate a shared GeminiCredentialPool from configured API keys and timeout."""
-    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+) -> GeminiApiCredentialPool | None:
+    """Instantiate a shared GeminiApiCredentialPool from configured API keys and timeout."""
+    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
     resolved = (
         gemini_api
@@ -174,7 +174,7 @@ def build_gemini_credential_pool(
     ]
     if not api_keys:
         return None
-    return GeminiCredentialPool(
+    return GeminiApiCredentialPool(
         keys=api_keys,
         timeout=resolved.timeout_seconds,
     )
@@ -182,7 +182,7 @@ def build_gemini_credential_pool(
 
 def build_embedding_adapter(
     settings: CresmoSettings | None = None,
-    credential_pool: GeminiCredentialPool | None = None,
+    credential_pool: GeminiApiCredentialPool | None = None,
 ) -> TextEmbeddingPort:
     """Instantiate resilient text embedding adapter configured from application settings."""
     from cresmo.infrastructure.adapters.embeddings.gemini_embedding_adapter import (

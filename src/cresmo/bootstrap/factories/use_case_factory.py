@@ -22,7 +22,7 @@ from cresmo.application.use_cases.discovery.models import DiscoveryPaths
 from cresmo.application.use_cases.indexing.index_raw_transcripts import IndexRawTranscriptsUseCase
 from cresmo.application.use_cases.unify_duplicate_notes import UnifyDuplicateNotesUseCase
 from cresmo.bootstrap.factories.adapter_factory import (
-    build_gemini_credential_pool,
+    build_gemini_api_credential_pool,
     build_media_ingestion_adapter,
     build_prompt_provider,
     build_taxonomy_adapter,
@@ -124,26 +124,28 @@ def build_index_raw_use_case(
         if llm_judge_providers is not None
         else resolved.llm_judge.providers
     )
-    uses_gemini = (
+    uses_gemini_api = (
         PROVIDER_GEMINI_API in resolved_synth_providers
         or PROVIDER_GEMINI_API in resolved_judge_providers
     )
-    gemini_pool = (
-        build_gemini_credential_pool(resolved.llm_providers.gemini_api) if uses_gemini else None
+    gemini_api_pool = (
+        build_gemini_api_credential_pool(resolved.llm_providers.gemini_api)
+        if uses_gemini_api
+        else None
     )
     llm_synthesis_port = build_llm_synthesis_adapter(
         resolved,
         providers=resolved_synth_providers,
         model_override=model_override,
         telemetry_port=telemetry_port,
-        credential_pool=gemini_pool,
+        credential_pool=gemini_api_pool,
     )
     llm_judge_port = build_llm_judge_adapter(
         resolved,
         providers=resolved_judge_providers,
         telemetry_port=telemetry_port,
         prompt_provider=prompt_provider,
-        credential_pool=gemini_pool,
+        credential_pool=gemini_api_pool,
     )
 
     taxonomy_port = build_taxonomy_adapter(resolved.storage)

@@ -188,7 +188,7 @@ class TestLlmProvidersAndSynthesisSettings:
         assert providers.typesafe.base_url == "https://api.typesafe.ai/v1"
 
         synthesis = LlmSynthesisSettings()
-        assert synthesis.providers == ("gemini_api",)
+        assert synthesis.providers == ("gemini_web", "gemini_api", "ollama")
         assert synthesis.gemini_api.model == "gemini-3.5-flash-lite"
         assert synthesis.gemini_api.thinking_level == "low"
         assert synthesis.ollama.model == "qwen2.5:7b"

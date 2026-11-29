@@ -29,7 +29,11 @@ LlmSynthesisProviderName = Literal["gemini_api", "ollama", "gemini_web"]
 DEFAULT_OLLAMA_NUM_PREDICT: Final[int] = 0
 DEFAULT_OLLAMA_INDEXING_TEMPERATURE: Final[float] = 0.2
 MAX_OLLAMA_TEMPERATURE: Final[float] = 2.0
-DEFAULT_LLM_SYNTHESIS_PROVIDERS: Final[tuple[LlmSynthesisProviderName, ...]] = ("gemini_api",)
+DEFAULT_LLM_SYNTHESIS_PROVIDERS: Final[tuple[LlmSynthesisProviderName, ...]] = (
+    "gemini_web",
+    "gemini_api",
+    "ollama",
+)
 
 
 class LlmSynthesisGeminiApiSettings(BaseModel):

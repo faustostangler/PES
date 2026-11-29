@@ -41,7 +41,7 @@ from cresmo.infrastructure.adapters.embeddings.resilient_embedding_adapter impor
 from cresmo.infrastructure.adapters.embeddings.tfidf_embedding_adapter import TfidfEmbeddingAdapter
 from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
     CredentialPoolExhaustedError,
-    GeminiCredentialPool,
+    GeminiApiCredentialPool,
 )
 
 
@@ -93,7 +93,7 @@ class TestGeminiEmbeddingAdapter:
 
     def test_embed_batch_empty_input_returns_empty_without_calling_client_or_pool(self) -> None:
         mock_client = MagicMock()
-        mock_pool = MagicMock(spec=GeminiCredentialPool)
+        mock_pool = MagicMock(spec=GeminiApiCredentialPool)
 
         client_adapter = GeminiEmbeddingAdapter(genai_client=mock_client)
         pool_adapter = GeminiEmbeddingAdapter(credential_pool=mock_pool)
@@ -129,7 +129,7 @@ class TestGeminiEmbeddingAdapter:
         mock_client.models.embed_content.return_value = SimpleNamespace(
             embeddings=[SimpleNamespace(values=[0.25, 0.75])]
         )
-        pool = GeminiCredentialPool(
+        pool = GeminiApiCredentialPool(
             keys=["key-primary", "key-secondary"],
             client_factory=lambda _key: mock_client,
         )
@@ -215,7 +215,7 @@ class TestGeminiEmbeddingAdapter:
             adapter.embed_batch(["failing unit"])
 
     def test_embed_batch_pool_exhausted_raises_embedding_infrastructure_error(self) -> None:
-        mock_pool = MagicMock(spec=GeminiCredentialPool)
+        mock_pool = MagicMock(spec=GeminiApiCredentialPool)
         mock_pool.execute_with_failover.side_effect = CredentialPoolExhaustedError(
             retry_after_seconds=12.0
         )

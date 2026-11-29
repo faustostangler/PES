@@ -1,4 +1,4 @@
-"""Unit tests for GeminiCredentialPool and Quota-Aware Failover Rotation.
+"""Unit tests for GeminiApiCredentialPool and Quota-Aware Failover Rotation.
 
 Conforms to:
     - ADR-041: Gemini Credential Pool and Quota-Aware Failover Rotation
@@ -16,16 +16,16 @@ import pytest
 from cresmo.domain.exceptions import QuotaPoolExhaustedError, RateLimitExceededError
 from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
     CredentialPoolExhaustedError,
-    GeminiCredentialPool,
+    GeminiApiCredentialPool,
 )
 from cresmo.infrastructure.config import CresmoSettings
 
 
-class TestGeminiCredentialPool:
-    """Hermetic unit tests for GeminiCredentialPool rotation and cooldown invariants."""
+class TestGeminiApiCredentialPool:
+    """Hermetic unit tests for GeminiApiCredentialPool rotation and cooldown invariants."""
 
     def test_credential_pool_leases_first_key_by_default(self) -> None:
-        pool = GeminiCredentialPool(
+        pool = GeminiApiCredentialPool(
             keys=["key-primary", "key-secondary"],
             client_factory=lambda k: MagicMock(name=f"Client-{k}"),
         )
@@ -35,7 +35,7 @@ class TestGeminiCredentialPool:
         assert "key-primary" not in alias
 
     def test_credential_pool_rotates_to_secondary_on_quota_exhausted(self) -> None:
-        pool = GeminiCredentialPool(
+        pool = GeminiApiCredentialPool(
             keys=["key-primary", "key-secondary"],
             client_factory=lambda k: MagicMock(name=f"Client-{k}"),
         )
@@ -47,7 +47,7 @@ class TestGeminiCredentialPool:
         assert alias.startswith("key#1:")
 
     def test_credential_pool_reverts_to_primary_once_cooldown_expires(self) -> None:
-        pool = GeminiCredentialPool(
+        pool = GeminiApiCredentialPool(
             keys=["key-primary", "key-secondary"],
             client_factory=lambda k: MagicMock(name=f"Client-{k}"),
         )
@@ -64,7 +64,7 @@ class TestGeminiCredentialPool:
         assert alias.startswith("key#0:")
 
     def test_credential_pool_exhausted_raises_fail_fast(self) -> None:
-        pool = GeminiCredentialPool(
+        pool = GeminiApiCredentialPool(
             keys=["key-primary", "key-secondary"],
             client_factory=lambda k: MagicMock(name=f"Client-{k}"),
         )
@@ -81,7 +81,7 @@ class TestGeminiCredentialPool:
 
     def test_pool_requires_at_least_one_key(self) -> None:
         with pytest.raises(ValueError, match="at least one API key"):
-            GeminiCredentialPool(keys=[])
+            GeminiApiCredentialPool(keys=[])
 
 
 class TestGeminiConfigCredentialParsing:
@@ -179,7 +179,7 @@ class TestGeminiQuotaAndErrorScoping:
             client.name = k
             return client
 
-        pool = GeminiCredentialPool(
+        pool = GeminiApiCredentialPool(
             keys=["key-primary", "key-secondary"],
             client_factory=mock_client_factory,
         )
@@ -199,7 +199,7 @@ class TestGeminiQuotaAndErrorScoping:
     def test_execute_with_failover_does_not_rotate_on_503(self) -> None:
         calls: list[str] = []
 
-        pool = GeminiCredentialPool(
+        pool = GeminiApiCredentialPool(
             keys=["key-primary", "key-secondary"],
             client_factory=lambda k: MagicMock(name=f"Client-{k}"),
         )
@@ -237,7 +237,7 @@ class TestGeminiQuotaAndErrorScoping:
         client2.models.generate_content.return_value = mock_resp
 
         clients = {"k1": client1, "k2": client2}
-        pool = GeminiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
+        pool = GeminiApiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
         from cresmo.domain.value_objects import PromptKey
 
@@ -257,8 +257,8 @@ class TestGeminiQuotaAndErrorScoping:
         assert pool.lease()[0] == "k2"
 
     def test_credential_pool_constructs_client_with_timeout(self) -> None:
-        """Verify GeminiCredentialPool accepts timeout and configures genai.Client with http_options."""
-        pool = GeminiCredentialPool(keys=["dummy-key"], timeout=42.0)
+        """Verify GeminiApiCredentialPool accepts timeout and configures genai.Client with http_options."""
+        pool = GeminiApiCredentialPool(keys=["dummy-key"], timeout=42.0)
         _key, client, _alias = pool.lease()
         # Verify client._api_client._http_options.timeout == 42000 (ms in SDK)
         assert hasattr(client, "_api_client")

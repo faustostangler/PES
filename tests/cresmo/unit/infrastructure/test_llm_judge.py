@@ -674,14 +674,14 @@ class TestGeminiLlmJudgeAdapter:
         """Verify 429 pool exhaustion raises immediately without failing over to secondary model."""
         from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
             CredentialPoolExhaustedError,
-            GeminiCredentialPool,
+            GeminiApiCredentialPool,
         )
 
         client1 = MagicMock()
         client1.models.generate_content.side_effect = RuntimeError(
             "429 RESOURCE_EXHAUSTED: retry in 60s"
         )
-        pool = GeminiCredentialPool(keys=["k1"], client_factory=lambda _: client1)
+        pool = GeminiApiCredentialPool(keys=["k1"], client_factory=lambda _: client1)
         judge = GeminiLlmJudgeAdapter(
             credential_pool=pool,
             model="gemini-3.5-flash-lite",

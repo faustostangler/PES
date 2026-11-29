@@ -27,7 +27,7 @@ from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
     execute_with_model_failover,
     generate_content_with_retry,
 )
-from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 from cresmo.infrastructure.config import (
     DEFAULT_GEMINI_FALLBACK_MODEL,
@@ -64,7 +64,7 @@ class GeminiLlmJudgeAdapter(LlmJudgePort):
         thinking_level: str | None = DEFAULT_GEMINI_THINKING_LEVEL,
         max_output_tokens: int = DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
         prompt_provider: PromptProviderPort | None = None,
-        credential_pool: GeminiCredentialPool | None = None,
+        credential_pool: GeminiApiCredentialPool | None = None,
         api_keys: list[str] | None = None,
         timeout_seconds: float = DEFAULT_GEMINI_TIMEOUT_SECONDS,
     ) -> None:
@@ -79,7 +79,7 @@ class GeminiLlmJudgeAdapter(LlmJudgePort):
             thinking_level: Reasoning effort level ('minimal', 'low', 'medium', 'high', 'xhigh').
             max_output_tokens: Bounded token ceiling (thinking + JSON output).
             prompt_provider: Optional PromptProviderPort for externalized prompt templates.
-            credential_pool: Optional injected GeminiCredentialPool for quota rotation.
+            credential_pool: Optional injected GeminiApiCredentialPool for quota rotation.
             api_keys: Optional list of raw API keys to initialize credential pool.
             timeout_seconds: Socket and request timeout in seconds for GenAI HTTP calls.
         """
@@ -96,20 +96,20 @@ class GeminiLlmJudgeAdapter(LlmJudgePort):
         self._prompt_provider = prompt_provider or JsonPromptProvider()
 
         # Initialize credential pool if configured
-        self._pool: GeminiCredentialPool | None = None
+        self._pool: GeminiApiCredentialPool | None = None
         if credential_pool is not None:
             self._pool = credential_pool
         elif api_keys is not None and len(api_keys) > 0:
-            self._pool = GeminiCredentialPool(keys=api_keys, timeout=timeout_seconds)
+            self._pool = GeminiApiCredentialPool(keys=api_keys, timeout=timeout_seconds)
         elif client is not None:
-            self._pool = GeminiCredentialPool(
+            self._pool = GeminiApiCredentialPool(
                 keys=[_MOCK_CREDENTIAL_KEY],
                 client_factory=lambda _: client,
                 timeout=timeout_seconds,
             )
         elif api_key:
             parts = [p.strip() for p in api_key.split(_API_KEY_LIST_SEPARATOR) if p.strip()]
-            self._pool = GeminiCredentialPool(
+            self._pool = GeminiApiCredentialPool(
                 keys=parts if parts else [api_key], timeout=timeout_seconds
             )
 

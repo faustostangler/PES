@@ -34,7 +34,7 @@ from cresmo.application.use_cases.sync_channel import SyncChannelUseCase
 from cresmo.bootstrap.factories.adapter_factory import (
     PROVIDER_GEMINI_API,
     build_embedding_adapter,
-    build_gemini_credential_pool,
+    build_gemini_api_credential_pool,
     build_local_prompt_provider,
     build_media_ingestion_adapter,
     build_preflight_checker,
@@ -126,8 +126,6 @@ def load_fresh_settings() -> CresmoSettings:
 def build_pipeline(
     settings: CresmoSettings | None = None,
     *,
-    llm_synthesis_providers: Sequence[LlmSynthesisProviderName] | None = None,
-    llm_judge_providers: Sequence[LlmJudgeProviderName] | None = None,
     enable_warmup: bool = False,
 ) -> CresmoPipeline:
     """Instantiate and wire production infrastructure adapters into CresmoPipeline."""
@@ -155,38 +153,28 @@ def build_pipeline(
 
     # 3. Prompt Governance, Synthesis & Judge LLM Engines (ADR-079, ADR-080)
     prompt_provider = build_prompt_provider(resolved, langfuse_client=langfuse_client)
-    resolved_synth_providers = (
-        tuple(llm_synthesis_providers)
-        if llm_synthesis_providers is not None
-        else resolved.llm_synthesis.providers
-    )
-    resolved_judge_providers = (
-        tuple(llm_judge_providers)
-        if llm_judge_providers is not None
-        else resolved.llm_judge.providers
-    )
-    uses_gemini = (
-        PROVIDER_GEMINI_API in resolved_synth_providers
-        or PROVIDER_GEMINI_API in resolved_judge_providers
+    uses_gemini_api = (
+        PROVIDER_GEMINI_API in resolved.llm_synthesis.providers
+        or PROVIDER_GEMINI_API in resolved.llm_judge.providers
         or resolved.embeddings.provider == PROVIDER_GEMINI_API
     )
-    gemini_pool = (
-        build_gemini_credential_pool(resolved.llm_providers.gemini_api) if uses_gemini else None
+    gemini_api_pool = (
+        build_gemini_api_credential_pool(resolved.llm_providers.gemini_api)
+        if uses_gemini_api
+        else None
     )
     llm_synthesis_port = build_llm_synthesis_adapter(
         resolved,
-        providers=resolved_synth_providers,
         telemetry_port=telemetry_port,
-        credential_pool=gemini_pool,
+        credential_pool=gemini_api_pool,
         metrics_port=metrics_port,
     )
     llm_judge_port = build_llm_judge_adapter(
         resolved,
-        providers=resolved_judge_providers,
         telemetry_port=telemetry_port,
         prompt_provider=prompt_provider,
         metrics_port=metrics_port,
-        credential_pool=gemini_pool,
+        credential_pool=gemini_api_pool,
     )
     critique_synthesizer = build_critique_adapter(
         llm_synthesis_port=llm_synthesis_port,
@@ -198,7 +186,7 @@ def build_pipeline(
 
     # 5. Pipeline Stage Runner & Closed-Loop Verifier (ADR-030, ADR-031, ADR-074)
     stage_policy = resolved.to_stage_execution_policy()
-    embedding_port = build_embedding_adapter(resolved, credential_pool=gemini_pool)
+    embedding_port = build_embedding_adapter(resolved, credential_pool=gemini_api_pool)
     stage_factory = StageFactory(policy=stage_policy, embedding_port=embedding_port)
     stage_runner = PipelineStageRunner(
         PipelineDependencies(
@@ -267,9 +255,6 @@ def build_run_synthesis_use_case(
         llm_judge_providers=llm_judge_providers,
     )
 
-    preflight_checker = build_preflight_checker(settings=resolved, check_ffmpeg=check_ffmpeg)
-    metrics_port = build_metrics_adapter(resolved.observability)
-
     def _discover_factory(
         media_port: MediaIngestionPort,
         progress_callback: Callable[[str], object] | None,
@@ -278,7 +263,7 @@ def build_run_synthesis_use_case(
             settings=resolved,
             media_ingestion_port=media_port,
             progress_callback=progress_callback,
-            metrics_port=metrics_port,
+            metrics_port=build_metrics_adapter(resolved.observability),
         )
 
     def _concat_factory(vault_port: VaultRepositoryPort) -> ConcatMasterUseCase:
@@ -286,7 +271,7 @@ def build_run_synthesis_use_case(
 
     return RunSynthesisUseCase(
         discovery_policy=resolved.to_discovery_policy(),
-        preflight_checker=preflight_checker,
+        preflight_checker=build_preflight_checker(settings=resolved, check_ffmpeg=check_ffmpeg),
         pipeline_factory=lambda: build_pipeline(settings=resolved, enable_warmup=enable_warmup),
         discover_sources_factory=_discover_factory,
         concat_master_factory=_concat_factory,

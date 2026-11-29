@@ -35,7 +35,7 @@ from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
     is_transient_genai_error,
     resolve_effective_thinking_level,
 )
-from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiCredentialPool
+from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 from cresmo.infrastructure.adapters.telemetry.genai import build_genai_attributes
 from cresmo.infrastructure.config import (
     DEFAULT_GEMINI_FALLBACK_MODEL,
@@ -83,7 +83,7 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
         thinking_level: str | None = DEFAULT_GEMINI_THINKING_LEVEL,
         genai_client: Any | None = None,
         telemetry_port: TelemetryPort | None = None,
-        credential_pool: GeminiCredentialPool | None = None,
+        credential_pool: GeminiApiCredentialPool | None = None,
         api_keys: list[str] | None = None,
         timeout_seconds: float = DEFAULT_GEMINI_TIMEOUT_SECONDS,
     ) -> None:
@@ -97,7 +97,7 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
             thinking_level: Reasoning effort level ('minimal', 'low', 'medium', 'high', 'xhigh').
             genai_client: Optional injected GenAI client for testing.
             telemetry_port: Optional injected Hexagonal TelemetryPort (defaults to NoOpTelemetryPort).
-            credential_pool: Optional injected GeminiCredentialPool for quota rotation.
+            credential_pool: Optional injected GeminiApiCredentialPool for quota rotation.
             api_keys: Optional list of raw API keys to initialize credential pool.
             timeout_seconds: Socket and request timeout in seconds for GenAI HTTP calls.
         """
@@ -116,9 +116,9 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
         if credential_pool is not None:
             self._pool = credential_pool
         elif api_keys is not None and len(api_keys) > 0:
-            self._pool = GeminiCredentialPool(keys=api_keys, timeout=timeout_seconds)
+            self._pool = GeminiApiCredentialPool(keys=api_keys, timeout=timeout_seconds)
         elif genai_client is not None:
-            self._pool = GeminiCredentialPool(
+            self._pool = GeminiApiCredentialPool(
                 keys=[_MOCK_CREDENTIAL_KEY],
                 client_factory=lambda _: genai_client,
                 timeout=timeout_seconds,
@@ -130,7 +130,7 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
                 raise ValueError(
                     "Gemini API key must be provided explicitly via api_key, api_keys, credential_pool, or genai_client."
                 )
-            self._pool = GeminiCredentialPool(keys=parts, timeout=timeout_seconds)
+            self._pool = GeminiApiCredentialPool(keys=parts, timeout=timeout_seconds)
 
     def synthesize(
         self,
