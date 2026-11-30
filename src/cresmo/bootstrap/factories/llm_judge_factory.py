@@ -36,7 +36,7 @@ PROVIDER_OLLAMA: Final[str] = "ollama"
 PROVIDER_TYPESAFE: Final[str] = "typesafe"
 
 
-def _build_single_llm_judge_provider(
+def _build_provider_adapter(
     provider: LlmJudgeProviderName,
     settings: CresmoSettings,
     *,
@@ -118,7 +118,7 @@ def build_llm_judge_adapter(
 
     effective_chain = chain if enable_fallback else (chain[0],)
     built = [
-        _build_single_llm_judge_provider(
+        _build_provider_adapter(
             provider,
             resolved,
             prompt_provider=prompt_provider,

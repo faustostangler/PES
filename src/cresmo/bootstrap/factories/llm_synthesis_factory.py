@@ -44,7 +44,7 @@ PROVIDER_OLLAMA: Final[str] = "ollama"
 PROVIDER_GEMINI_WEB: Final[str] = "gemini_web"
 
 
-def _build_single_llm_synthesis_provider(
+def _build_provider_adapter(
     provider: LlmSynthesisProviderName,
     settings: CresmoSettings,
     *,
@@ -135,7 +135,7 @@ def build_llm_synthesis_adapter(
         raise ValueError("At least one synthesis provider is required.")
 
     built = [
-        _build_single_llm_synthesis_provider(
+        _build_provider_adapter(
             provider,
             resolved,
             model_override=model_override,
