@@ -50,6 +50,8 @@ class PreflightHealthChecker:
         probe_port: PreflightProbePort,
         check_ffmpeg: bool = True,
         require_gemini_api_key: bool = True,
+        gemini_web_user_data_dir: Path | None = None,
+        require_gemini_web_profile: bool = False,
         service_health_urls: dict[str, str] | None = None,
         probe_timeout_seconds: float = 1.0,
     ) -> None:
@@ -60,6 +62,10 @@ class PreflightHealthChecker:
         self._probe_port = probe_port
         self._check_ffmpeg = check_ffmpeg
         self._require_gemini_api_key = require_gemini_api_key
+        self._gemini_web_user_data_dir = (
+            Path(gemini_web_user_data_dir) if gemini_web_user_data_dir is not None else None
+        )
+        self._require_gemini_web_profile = require_gemini_web_profile
         self._service_health_urls = dict(service_health_urls) if service_health_urls else {}
         self._probe_timeout_seconds = probe_timeout_seconds
 
@@ -70,6 +76,12 @@ class PreflightHealthChecker:
         # 1. API credential verification (only when Gemini is present in active provider chains)
         if self._require_gemini_api_key and not (self._gemini_api_key or "").strip():
             errors.append("Missing required GEMINI_API_KEY credential")
+
+        # 1b. Gemini Web profile verification (sole-provider mode only; multi-provider fails over)
+        if self._require_gemini_web_profile and self._gemini_web_user_data_dir is not None:
+            web_error = self._probe_port.probe_gemini_web_profile(self._gemini_web_user_data_dir)
+            if web_error:
+                errors.append(web_error)
 
         # 2. Vault directory existence and write permissions
         try:

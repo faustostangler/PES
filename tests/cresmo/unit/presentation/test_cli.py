@@ -50,7 +50,7 @@ class TestCresmoCLI:
     """Hermetic unit tests for CLI entrypoint and exit codes."""
 
     def test_typer_app_registered_commands(self) -> None:
-        """Verify that all 8 subcommands are registered in Typer app."""
+        """Verify that all 9 subcommands are registered in Typer app."""
         registered_commands = {cmd.name for cmd in app.registered_commands if cmd.name}
         expected_commands = {
             "run",
@@ -59,6 +59,7 @@ class TestCresmoCLI:
             "worker",
             "dedupe",
             "export-cookies",
+            "login-web",
             "concat-master",
             "seed-prompts",
         }
@@ -1017,6 +1018,70 @@ class TestCresmoCLI:
             captured = capsys.readouterr()
             assert "Unexpected configuration error: Hardware fault\n" in captured.err
 
+    def test_check_config_displays_gemini_web_profile_status(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile import (
+            GeminiWebProfileStatus,
+            HostPlatform,
+        )
+        from cresmo.infrastructure.config import (
+            GeminiWebProviderSettings,
+            LlmProvidersSettings,
+            LlmSynthesisSettings,
+            StorageSettings,
+        )
+        from cresmo.presentation.commands.check_config import handle_check_config
+
+        profile_dir = tmp_path / "web_prof"
+        settings = CresmoSettings(
+            _env_file=None,
+            storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
+            llm_providers=LlmProvidersSettings(
+                gemini_web=GeminiWebProviderSettings(user_data_dir=profile_dir)
+            ),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_web", "ollama")),
+        )
+        mock_checker = MagicMock()
+        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
+
+        with (
+            patch(
+                "cresmo.presentation.commands.check_config.load_fresh_settings",
+                return_value=settings,
+            ),
+            patch(
+                "cresmo.presentation.commands.check_config.build_preflight_checker",
+                return_value=mock_checker,
+            ),
+            patch(
+                "cresmo.presentation.commands.check_config.inspect_gemini_web_profile",
+                side_effect=[
+                    GeminiWebProfileStatus(
+                        user_data_dir=profile_dir,
+                        exists=True,
+                        is_locked=False,
+                        has_auth_cookies=True,
+                        platform=HostPlatform.LINUX,
+                    ),
+                    GeminiWebProfileStatus(
+                        user_data_dir=profile_dir,
+                        exists=False,
+                        is_locked=False,
+                        has_auth_cookies=False,
+                        platform=HostPlatform.LINUX,
+                    ),
+                ],
+            ),
+        ):
+            assert handle_check_config() == EXIT_SUCCESS
+            out_ready = capsys.readouterr().out
+            assert f"- Gemini Web Profile: {profile_dir} (Authenticated)\n" in out_ready
+
+            assert handle_check_config() == EXIT_SUCCESS
+            out_unauth = capsys.readouterr().out
+            assert f"- Gemini Web Profile: {profile_dir} (Not ready:" in out_unauth
+
     def test_cli_help_flag_returns_exit_success(self, capsys: pytest.CaptureFixture[str]) -> None:
         """Verify that -h / --help prints root help and exits cleanly with EXIT_SUCCESS (0)."""
         code = main(["--help"])
@@ -1218,7 +1283,7 @@ class TestCresmoCLI:
 
     # SPEC-042 Test Suites (Refractometry - Phase 2)
     def test_root_cli_help_displays_all_subcommands(self) -> None:
-        """Verify root help via CliRunner renders all 8 expected subcommands."""
+        """Verify root help via CliRunner renders all 9 expected subcommands."""
         from typer.testing import CliRunner
 
         from cresmo.presentation.cli import app
@@ -1233,6 +1298,7 @@ class TestCresmoCLI:
             "worker",
             "dedupe",
             "export-cookies",
+            "login-web",
             "concat-master",
             "seed-prompts",
         ]

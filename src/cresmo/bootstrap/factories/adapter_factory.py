@@ -51,6 +51,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 PROVIDER_GEMINI_API: Final[str] = "gemini_api"
+PROVIDER_GEMINI_WEB: Final[str] = "gemini_web"
 PROVIDER_OLLAMA: Final[str] = "ollama"
 PROVIDER_TFIDF: Final[str] = "tfidf"
 
@@ -127,6 +128,8 @@ def build_preflight_checker(
         PROVIDER_GEMINI_API in resolved.llm_synthesis.providers
         or PROVIDER_GEMINI_API in resolved.llm_judge.providers
     )
+    # Fail preflight only when gemini_web is the sole configured synthesis provider (ADR-082).
+    require_gemini_web_profile = resolved.llm_synthesis.providers == (PROVIDER_GEMINI_WEB,)
 
     return PreflightHealthChecker(
         gemini_api_key=resolved.llm_providers.gemini_api.primary_api_key().get_secret_value(),
@@ -135,6 +138,8 @@ def build_preflight_checker(
         probe_port=PreflightProbeAdapter(),
         check_ffmpeg=check_ffmpeg,
         require_gemini_api_key=require_gemini_api_key,
+        gemini_web_user_data_dir=resolved.llm_providers.gemini_web.user_data_dir,
+        require_gemini_web_profile=require_gemini_web_profile,
         service_health_urls=service_health_urls,
         probe_timeout_seconds=resolved.observability.runtime.preflight_probe_timeout_seconds,
     )

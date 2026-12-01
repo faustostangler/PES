@@ -70,6 +70,11 @@ _LAZY_COMMANDS: dict[str, tuple[str, str, str]] = {
         "export_cookies",
         "Extract and validate YouTube authentication cookies from installed web browsers",
     ),
+    "login-web": (
+        "cresmo.presentation.commands.login_web",
+        "login_web",
+        "Authenticate dedicated browser profile for Gemini Web synthesis",
+    ),
     "concat-master": (
         "cresmo.presentation.commands.concat_master",
         "concat_master",

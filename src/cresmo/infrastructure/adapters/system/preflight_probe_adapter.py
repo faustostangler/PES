@@ -17,6 +17,9 @@ from pathlib import Path
 from typing import Final
 
 from cresmo.application.ports.preflight import PreflightProbePort
+from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile import (
+    inspect_gemini_web_profile,
+)
 
 DEFAULT_HTTP_PROBE_TIMEOUT_SECONDS: Final[float] = 1.0
 _HTTP_GET_METHOD: Final[str] = "GET"
@@ -73,3 +76,7 @@ class PreflightProbeAdapter(PreflightProbePort):
     ) -> bool:
         """Probe an HTTP health endpoint via stdlib urllib with bounded timeout."""
         return probe_http_endpoint(url, timeout_seconds=timeout_seconds)
+
+    def probe_gemini_web_profile(self, user_data_dir: Path) -> str | None:
+        """Inspect dedicated Gemini Web browser profile via OS-agnostic profile inspector."""
+        return inspect_gemini_web_profile(user_data_dir).diagnostic_reason()

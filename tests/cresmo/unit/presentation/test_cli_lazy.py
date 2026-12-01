@@ -45,6 +45,8 @@ loaded = set(sys.modules.keys())
 banned_modules = {
     "cresmo.application.pipeline",
     "cresmo.bootstrap.composition",
+    "cresmo.presentation.commands.login_web",
+    "playwright",
     "redis",
     "arq",
     "yt_dlp",

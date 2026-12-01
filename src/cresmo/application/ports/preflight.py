@@ -56,3 +56,14 @@ class PreflightProbePort(ABC):
         Returns:
             True if endpoint responded with HTTP status < 500, False otherwise.
         """
+
+    @abstractmethod
+    def probe_gemini_web_profile(self, user_data_dir: Path) -> str | None:
+        """Inspect dedicated Gemini Web browser profile and return diagnostic error or None.
+
+        Args:
+            user_data_dir: Dedicated Chromium/Chrome persistent user data directory.
+
+        Returns:
+            Actionable diagnostic error message if profile is not ready, else None.
+        """

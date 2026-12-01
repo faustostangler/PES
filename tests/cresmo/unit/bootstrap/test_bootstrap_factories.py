@@ -360,13 +360,47 @@ class TestAdapterAndRoleFactories:
         assert isinstance(checker_no_key, PreflightHealthChecker)
         assert checker_no_key.check_all().is_healthy is True
 
+        web_profile_dir = tmp_path / "web_profile"
         web_only = CresmoSettings(
             _env_file=None,
+            llm_providers=LlmProvidersSettings(
+                gemini_web=GeminiWebProviderSettings(user_data_dir=web_profile_dir),
+            ),
             llm_synthesis=LlmSynthesisSettings(providers=("gemini_web",)),
             llm_judge=LlmJudgeSettings(providers=("ollama",)),
             storage=StorageSettings(vault_dir=tmp_path / "vault2", data_dir=tmp_path / "data2"),
         )
+        web_unauth_res = build_preflight_checker(web_only, check_ffmpeg=False).check_all()
+        assert web_unauth_res.is_healthy is False
+        assert any("cresmo login-web" in err for err in web_unauth_res.errors)
+        assert not any("GEMINI_API_KEY" in err for err in web_unauth_res.errors)
+
+        import contextlib
+        import sqlite3
+
+        cookies_db = web_profile_dir / "Default" / "Cookies"
+        cookies_db.parent.mkdir(parents=True, exist_ok=True)
+        with contextlib.closing(sqlite3.connect(cookies_db)) as conn:
+            conn.execute("CREATE TABLE cookies (host_key TEXT, name TEXT)")
+            conn.execute(
+                "INSERT INTO cookies (host_key, name) VALUES ('.google.com', '__Secure-1PSID')"
+            )
+            conn.commit()
         assert build_preflight_checker(web_only, check_ffmpeg=False).check_all().is_healthy is True
+
+        web_with_fallback = CresmoSettings(
+            _env_file=None,
+            llm_providers=LlmProvidersSettings(
+                gemini_web=GeminiWebProviderSettings(user_data_dir=tmp_path / "unauth_web_profile"),
+            ),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_web", "ollama")),
+            llm_judge=LlmJudgeSettings(providers=("ollama",)),
+            storage=StorageSettings(vault_dir=tmp_path / "vault2b", data_dir=tmp_path / "data2b"),
+        )
+        assert (
+            build_preflight_checker(web_with_fallback, check_ffmpeg=False).check_all().is_healthy
+            is True
+        )
 
         gemini_judge_only = CresmoSettings(
             _env_file=None,

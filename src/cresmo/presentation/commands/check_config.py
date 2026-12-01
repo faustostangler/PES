@@ -42,6 +42,13 @@ def build_preflight_checker(*args: Any, **kwargs: Any) -> Any:
     return _factory(*args, **kwargs)
 
 
+def inspect_gemini_web_profile(*args: Any, **kwargs: Any) -> Any:
+    """Lazily import composition helper to keep --help and module load instant (ADR-055)."""
+    from cresmo.bootstrap.composition import inspect_gemini_web_profile as _helper
+
+    return _helper(*args, **kwargs)
+
+
 def check_config() -> None:
     """Validate runtime environment, storage paths, and secrets fail-fast."""
     code = handle_check_config()
@@ -90,6 +97,14 @@ def handle_check_config() -> int:
             )
         if settings.llm_judge.ollama.model:
             sys.stdout.write(f"- Judge Ollama Model: {settings.llm_judge.ollama.model}\n")
+        if "gemini_web" in settings.llm_synthesis.providers:
+            web_dir = settings.llm_providers.gemini_web.user_data_dir.expanduser()
+            web_status = inspect_gemini_web_profile(web_dir)
+            if web_status.is_ready:
+                sys.stdout.write(f"- Gemini Web Profile: {web_dir} (Authenticated)\n")
+            else:
+                reason = web_status.diagnostic_reason() or "Not ready"
+                sys.stdout.write(f"- Gemini Web Profile: {web_dir} (Not ready: {reason})\n")
         sys.stdout.write(f"- Batch Size: {settings.pipeline.batch_size}\n")
         langfuse_cfg = settings.observability.langfuse
         lf_pk = langfuse_cfg.public_key

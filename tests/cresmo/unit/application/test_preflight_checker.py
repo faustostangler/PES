@@ -38,15 +38,18 @@ class FakePreflightProbe(PreflightProbePort):
         binaries: set[str] | None = None,
         http_responses: dict[str, bool] | None = None,
         default_http_ok: bool = True,
+        gemini_web_profile_error: str | None = None,
     ) -> None:
         self.created_dirs: list[Path] = []
         self.http_calls: list[tuple[str, float]] = []
+        self.gemini_web_probe_calls: list[Path] = []
         self.writable_paths = writable_paths
         self.unwritable_paths = unwritable_paths or set()
         self.dir_errors = dir_errors or {}
         self.binaries = binaries if binaries is not None else {"ffmpeg"}
         self.http_responses = http_responses or {}
         self.default_http_ok = default_http_ok
+        self.gemini_web_profile_error = gemini_web_profile_error
 
     def ensure_directory(self, path: Path) -> None:
         if path in self.dir_errors:
@@ -66,6 +69,10 @@ class FakePreflightProbe(PreflightProbePort):
     def probe_http(self, url: str, timeout_seconds: float = 1.0) -> bool:
         self.http_calls.append((url, timeout_seconds))
         return self.http_responses.get(url, self.default_http_ok)
+
+    def probe_gemini_web_profile(self, user_data_dir: Path) -> str | None:
+        self.gemini_web_probe_calls.append(user_data_dir)
+        return self.gemini_web_profile_error
 
 
 class TestPreflightHealthChecker:
@@ -304,6 +311,66 @@ class TestPreflightHealthChecker:
             ("http://localhost:3000/api/public/health", 1.0)
         ]
 
+    def test_require_gemini_web_profile_conditional_check(self, tmp_path: Path) -> None:
+        profile_dir = tmp_path / "gemini_web_profile"
+        failing_probe = FakePreflightProbe(
+            gemini_web_profile_error="Gemini Web profile not authenticated; run 'cresmo login-web'."
+        )
+        # Skipped by default (require_gemini_web_profile defaults to False)
+        default_checker = PreflightHealthChecker(
+            gemini_api_key="valid_key",
+            vault_dir=tmp_path / "vault_default",
+            sqlite_ledger_path=tmp_path / "data_default" / "ledger.db",
+            check_ffmpeg=False,
+            gemini_web_user_data_dir=profile_dir,
+            probe_port=failing_probe,
+        )
+        assert default_checker.check_all().is_healthy is True
+        assert failing_probe.gemini_web_probe_calls == []
+
+        # Skipped when require_gemini_web_profile=False
+        optional_checker = PreflightHealthChecker(
+            gemini_api_key="valid_key",
+            vault_dir=tmp_path / "vault_opt",
+            sqlite_ledger_path=tmp_path / "data_opt" / "ledger.db",
+            check_ffmpeg=False,
+            gemini_web_user_data_dir=profile_dir,
+            require_gemini_web_profile=False,
+            probe_port=failing_probe,
+        )
+        assert optional_checker.check_all().is_healthy is True
+        assert failing_probe.gemini_web_probe_calls == []
+
+        # Fails when require_gemini_web_profile=True and probe returns diagnostic error
+        required_checker = PreflightHealthChecker(
+            gemini_api_key=None,
+            require_gemini_api_key=False,
+            vault_dir=tmp_path / "vault_req",
+            sqlite_ledger_path=tmp_path / "data_req" / "ledger.db",
+            check_ffmpeg=False,
+            gemini_web_user_data_dir=profile_dir,
+            require_gemini_web_profile=True,
+            probe_port=failing_probe,
+        )
+        res = required_checker.check_all()
+        assert res.is_healthy is False
+        assert failing_probe.gemini_web_probe_calls == [profile_dir]
+        assert any("cresmo login-web" in err for err in res.errors)
+
+        # Passes when probe returns None
+        healthy_probe = FakePreflightProbe(gemini_web_profile_error=None)
+        healthy_checker = PreflightHealthChecker(
+            gemini_api_key=None,
+            require_gemini_api_key=False,
+            vault_dir=tmp_path / "vault_ok",
+            sqlite_ledger_path=tmp_path / "data_ok" / "ledger.db",
+            check_ffmpeg=False,
+            gemini_web_user_data_dir=profile_dir,
+            require_gemini_web_profile=True,
+            probe_port=healthy_probe,
+        )
+        assert healthy_checker.check_all().is_healthy is True
+
 
 class TestPreflightProbeAdapter:
     """Unit tests for infrastructure PreflightProbeAdapter and probe_http_endpoint."""
@@ -416,3 +483,23 @@ class TestPreflightProbeAdapter:
 
         with patch("urllib.request.urlopen", side_effect=ValueError("Unexpected")):
             assert probe_http_endpoint("http://example.com") is False
+
+    def test_probe_gemini_web_profile_real_profile_status(self, tmp_path: Path) -> None:
+        import contextlib
+        import sqlite3
+
+        adapter = PreflightProbeAdapter()
+        profile_dir = tmp_path / "web_profile"
+        missing_reason = adapter.probe_gemini_web_profile(profile_dir)
+        assert missing_reason is not None
+        assert "cresmo login-web" in missing_reason
+
+        cookies_db = profile_dir / "Default" / "Cookies"
+        cookies_db.parent.mkdir(parents=True, exist_ok=True)
+        with contextlib.closing(sqlite3.connect(cookies_db)) as conn:
+            conn.execute("CREATE TABLE cookies (host_key TEXT, name TEXT)")
+            conn.execute(
+                "INSERT INTO cookies (host_key, name) VALUES ('.google.com', '__Secure-1PSID')"
+            )
+            conn.commit()
+        assert adapter.probe_gemini_web_profile(profile_dir) is None

@@ -61,6 +61,10 @@ from cresmo.bootstrap.factories.use_case_factory import (
     build_index_raw_use_case,
     build_unify_duplicates_use_case,
 )
+from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile import (
+    bootstrap_gemini_web_profile,
+    inspect_gemini_web_profile,
+)
 from cresmo.infrastructure.adapters.llm_providers.warmup import warmup_primary_adapter
 from cresmo.infrastructure.adapters.scrapers.cookie_extractor import (
     export_cookies_from_browser,
@@ -313,8 +317,10 @@ __all__ = [
     "build_sync_batch_use_case",
     "build_sync_channel_use_case",
     "build_unify_duplicates_use_case",
+    "bootstrap_gemini_web_profile",
     "export_cookies_from_browser",
     "has_valid_auth_cookies",
+    "inspect_gemini_web_profile",
     "load_fresh_settings",
     "load_local_prompt_catalog",
     "resolve_langfuse_client",
