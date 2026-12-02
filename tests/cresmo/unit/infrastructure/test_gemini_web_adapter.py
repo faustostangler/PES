@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 
@@ -24,11 +24,19 @@ from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile import (
 from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis import (
     GeminiWebLlmSynthesisAdapter,
     GeminiWebPromptRequest,
+    _click_copy_button,
     _delete_current_thread,
     _execute_web_turn,
+    _extract_ephemeral_thread_path,
     _extract_raw_response,
+    _find_copy_button,
+    _is_generating,
     _is_logged_in,
     _launch_persistent_context,
+    _list_response_turns,
+    _prepare_clipboard_sentinel,
+    _read_turn_prose_text,
+    _resolve_thread_actions_button,
     _run_browser_turn,
     _submit_prompt,
     _wait_for_stable_response,
@@ -190,7 +198,7 @@ class TestStatelessAdapterOrchestration:
         ):
             failing_adapter.synthesize(ChatPrompt.single_turn(user_prompt="Hello"))
         assert exc_info.value.__cause__ is root_cause
-        mock_warn_exec.assert_called_once()
+        mock_warn_exec.assert_called_once_with("Gemini Web execution failed: %s", root_cause)
 
         infra_err = LLMInfrastructureError("Profile locked")
         passthrough_adapter = GeminiWebLlmSynthesisAdapter(
@@ -203,7 +211,7 @@ class TestStatelessAdapterOrchestration:
         ):
             passthrough_adapter.synthesize(ChatPrompt.single_turn(user_prompt="Hello"))
         assert exc_info_2.value is infra_err
-        mock_warn_infra.assert_called_once()
+        mock_warn_infra.assert_called_once_with("Gemini Web synthesis failed: %s", infra_err)
 
     def test_adapter_serializes_concurrent_synthesize_calls(self, tmp_path: Path) -> None:
         active = 0
@@ -433,13 +441,27 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
             headless=True,
             browser_channel=None,
         )
-        ctx = _launch_persistent_context(mock_pw, req)
+        with patch(
+            "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis.detect_host_platform",
+            return_value=HostPlatform.MACOS,
+        ):
+            ctx = _launch_persistent_context(mock_pw, req)
         assert ctx is mock_pw.chromium.launch_persistent_context.return_value
         mock_pw.chromium.launch_persistent_context.assert_called_once()
         kwargs = mock_pw.chromium.launch_persistent_context.call_args.kwargs
         assert "channel" not in kwargs
         assert kwargs["headless"] is True
         assert kwargs["user_data_dir"] == str((tmp_path / "profile").resolve())
+        assert "Macintosh" in kwargs["user_agent"]
+
+        mock_pw.chromium.launch_persistent_context.reset_mock()
+        with patch(
+            "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis.detect_host_platform",
+            return_value="unknown",
+        ):
+            _launch_persistent_context(mock_pw, req)
+        fallback_ua = mock_pw.chromium.launch_persistent_context.call_args.kwargs["user_agent"]
+        assert "X11; Linux x86_64" in fallback_ua
 
     def test_is_logged_in_url_and_sign_in_selector_checks(self) -> None:
         accounts_page = MagicMock()
@@ -476,7 +498,99 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         continue_page.locator.side_effect = [flaky_first, visible_second]
         assert _is_logged_in(continue_page) is False
 
-    def test_submit_prompt_button_click_enter_backoff_early_break_and_timeout(
+    def test_extract_ephemeral_thread_path_guards_roots_and_notebooks(self) -> None:
+        assert (
+            _extract_ephemeral_thread_path("https://gemini.google.com/app/d1c10a1c172d9e7d")
+            == "/app/d1c10a1c172d9e7d"
+        )
+        assert (
+            _extract_ephemeral_thread_path("https://gemini.google.com/gem/abc123/thread999?hl=pt")
+            == "/gem/abc123/thread999"
+        )
+        assert _extract_ephemeral_thread_path("https://gemini.google.com/") is None
+        assert _extract_ephemeral_thread_path("https://gemini.google.com/app") is None
+        assert _extract_ephemeral_thread_path("https://gemini.google.com/app/") is None
+        assert _extract_ephemeral_thread_path("https://gemini.google.com/gem/abc123") is None
+        assert _extract_ephemeral_thread_path("https://gemini.google.com/gem/abc123/") is None
+        assert (
+            _extract_ephemeral_thread_path(
+                "https://gemini.google.com/notebook/40388fa4-764e-49b7-9452-5439947f89c4"
+            )
+            is None
+        )
+        assert _extract_ephemeral_thread_path("") is None
+
+    def test_list_response_turns_and_read_turn_prose_exclude_thoughts(self) -> None:
+        # 1. Prefers model-response containers over fallback message-content
+        turn_node = MagicMock()
+        model_resp_loc = MagicMock()
+        model_resp_loc.all.return_value = [turn_node]
+        page = MagicMock()
+        page.locator.return_value = model_resp_loc
+        assert _list_response_turns(page) == [turn_node]
+        assert page.locator.call_args.args[0] == "model-response"
+
+        # 2. Falls back to message-content when no model-response exists
+        empty_resp_loc = MagicMock()
+        empty_resp_loc.all.return_value = []
+        fallback_node = MagicMock()
+        fallback_loc = MagicMock()
+        fallback_loc.all.return_value = [fallback_node]
+        fallback_page = MagicMock()
+        fallback_page.locator.side_effect = [empty_resp_loc, fallback_loc]
+        assert _list_response_turns(fallback_page) == [fallback_node]
+        assert "message-content" in fallback_page.locator.call_args_list[1].args[0]
+
+        # 3. _read_turn_prose_text reads nested message-content, ignoring sibling model-thoughts
+        nested_prose = MagicMock()
+        nested_prose.inner_text.return_value = "  Clean prose answer  "
+        nested_loc = MagicMock()
+        nested_loc.all.return_value = [nested_prose]
+        turn = MagicMock()
+        turn.locator.return_value = nested_loc
+        turn.inner_text.return_value = "Thoughts\nClean prose answer\nCopy"
+        assert _read_turn_prose_text(turn) == "Clean prose answer"
+        assert "message-content" in turn.locator.call_args.args[0]
+
+        # 4. Falls back to turn.inner_text() when nested message-content is absent or raises
+        turn_no_nested = MagicMock()
+        turn_no_nested.locator.return_value.all.return_value = []
+        turn_no_nested.inner_text.return_value = "  Direct prose  "
+        assert _read_turn_prose_text(turn_no_nested) == "Direct prose"
+
+        turn_err = MagicMock()
+        turn_err.locator.side_effect = RuntimeError("detached")
+        turn_err.inner_text.return_value = "  Fallback prose  "
+        assert _read_turn_prose_text(turn_err) == "Fallback prose"
+
+    def test_is_generating_detects_stop_buttons(self) -> None:
+        stop_loc = MagicMock()
+        stop_loc.first.is_visible.return_value = True
+        gen_page = MagicMock()
+        gen_page.locator.return_value = stop_loc
+        assert _is_generating(gen_page) is True
+        gen_page.locator.assert_called_once_with("button[aria-label*='Stop']")
+        stop_loc.first.is_visible.assert_called_once_with(timeout=200)
+
+        flaky_stop = MagicMock()
+        flaky_stop.first.is_visible.side_effect = TimeoutError("detached")
+        second_stop = MagicMock()
+        second_stop.first.is_visible.return_value = True
+        fallback_page = MagicMock()
+        fallback_page.locator.side_effect = [flaky_stop, second_stop]
+        assert _is_generating(fallback_page) is True
+        assert [c.args[0] for c in fallback_page.locator.call_args_list] == [
+            "button[aria-label*='Stop']",
+            "button[aria-label*='Parar']",
+        ]
+
+        idle_loc = MagicMock()
+        idle_loc.first.is_visible.return_value = False
+        idle_page = MagicMock()
+        idle_page.locator.return_value = idle_loc
+        assert _is_generating(idle_page) is False
+
+    def test_submit_prompt_button_click_enter_backoff_baseline_turns_and_timeout(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # 1. Textarea with visible enabled send button
@@ -485,14 +599,21 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         send_btn.is_enabled.return_value = True
 
         resp_loc = MagicMock()
-        resp_loc.first.is_visible.return_value = False
+        resp_loc.all.return_value = []
+        new_turn_loc = MagicMock()
 
         btn_page = MagicMock()
         send_btn_loc = MagicMock()
         send_btn_loc.first = send_btn
-        btn_page.locator.side_effect = lambda selector: (
-            resp_loc if "message-content" in selector else send_btn_loc
-        )
+
+        def _btn_locator(selector: str) -> Any:
+            if selector == "model-response" or "message-content" in selector:
+                return resp_loc
+            return send_btn_loc
+
+        btn_page.locator.side_effect = _btn_locator
+        btn_page.locator.return_value = send_btn_loc
+        resp_loc.nth.return_value = new_turn_loc
 
         prompt_el = MagicMock()
         prompt_el.evaluate.return_value = "textarea"
@@ -502,9 +623,36 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         prompt_el.evaluate.assert_called_once_with("el => el.tagName.toLowerCase()")
         prompt_el.input_value.assert_called_once()
         send_btn.click.assert_called_once()
-        resp_loc.first.wait_for.assert_called_once_with(state="visible", timeout=1000)
+        resp_loc.nth.assert_called_with(0)
+        new_turn_loc.wait_for.assert_called_once_with(state="visible", timeout=1000)
 
-        # 1b. Disabled first send button skips to enabled second selector
+        # 1b. Existing conversation (baseline_turn_count=1) STILL submits and waits for nth(1)
+        prior_turn = MagicMock()
+        prior_turn.inner_text.return_value = "Previous reply"
+        existing_turn_loc = MagicMock()
+        existing_turn_loc.all.return_value = [prior_turn]
+        second_turn_loc = MagicMock()
+        existing_turn_loc.nth.return_value = second_turn_loc
+
+        existing_send_btn = MagicMock()
+        existing_send_btn.is_visible.return_value = True
+        existing_send_btn.is_enabled.return_value = True
+        existing_page = MagicMock()
+        existing_page.locator.side_effect = lambda sel: (
+            existing_turn_loc
+            if sel == "model-response" or "message-content" in sel
+            else MagicMock(first=existing_send_btn)
+        )
+        existing_prompt = MagicMock()
+        existing_prompt.evaluate.return_value = "div"
+        existing_prompt.inner_text.return_value = "Follow-up prompt"
+
+        _submit_prompt(existing_page, existing_prompt, timeout_seconds=10.0, baseline_turn_count=1)
+        existing_send_btn.click.assert_called_once()
+        existing_turn_loc.nth.assert_called_with(1)
+        second_turn_loc.wait_for.assert_called_once_with(state="visible", timeout=1000)
+
+        # 1c. Disabled first send button skips to enabled second selector
         disabled_btn = MagicMock()
         disabled_btn.first.is_visible.return_value = True
         disabled_btn.first.is_enabled.return_value = False
@@ -512,9 +660,10 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         enabled_btn.first.is_visible.return_value = True
         enabled_btn.first.is_enabled.return_value = True
         skip_resp = MagicMock()
-        skip_resp.first.is_visible.return_value = False
+        skip_resp.all.return_value = []
         skip_page = MagicMock()
         skip_page.locator.side_effect = [
+            skip_resp,
             skip_resp,
             disabled_btn,
             enabled_btn,
@@ -533,12 +682,14 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         hidden_btn = MagicMock()
         hidden_btn.first.is_visible.return_value = False
         retry_resp = MagicMock()
-        retry_resp.first.is_visible.return_value = False
-        retry_resp.first.wait_for.side_effect = [TimeoutError("slow"), None]
+        retry_resp.all.return_value = []
+        retry_nth = MagicMock()
+        retry_nth.wait_for.side_effect = [TimeoutError("slow"), None]
+        retry_resp.nth.return_value = retry_nth
 
         enter_page = MagicMock()
         enter_page.locator.side_effect = lambda sel: (
-            retry_resp if "message-content" in sel else hidden_btn
+            retry_resp if sel == "model-response" or "message-content" in sel else hidden_btn
         )
         div_el = MagicMock()
         div_el.evaluate.return_value = "div"
@@ -549,40 +700,55 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         assert div_el.focus.call_count == 2
         assert enter_page.keyboard.press.call_count == 2
         enter_page.keyboard.press.assert_called_with("Enter")
-        assert [c.kwargs["timeout"] for c in retry_resp.first.wait_for.call_args_list] == [
+        assert [c.kwargs["timeout"] for c in retry_nth.wait_for.call_args_list] == [
             1000,
             2000,
         ]
 
-        # 3. Empty prompt or already visible response breaks without clicking/pressing Enter
+        # 3. Empty prompt or new turn already arrived breaks without clicking/pressing Enter
+        empty_resp = MagicMock()
+        empty_resp.all.return_value = []
+        empty_send_loc = MagicMock()
         empty_page = MagicMock()
-        empty_page.locator.return_value.first.is_visible.return_value = False
+        empty_page.locator.side_effect = lambda sel: (
+            empty_resp if sel == "model-response" or "message-content" in sel else empty_send_loc
+        )
         empty_el = MagicMock()
         empty_el.evaluate.return_value = "div"
         empty_el.inner_text.return_value = "   "
         _submit_prompt(empty_page, empty_el, timeout_seconds=10.0)
+        empty_send_loc.first.is_visible.assert_not_called()
+        empty_send_loc.first.click.assert_not_called()
         empty_page.keyboard.press.assert_not_called()
+        empty_resp.nth.assert_not_called()
 
-        visible_resp = MagicMock()
-        visible_resp.first.is_visible.return_value = True
-        visible_resp.first.click.side_effect = AssertionError("must not click when visible")
+        arrived_turn = MagicMock()
+        arrived_turn.inner_text.return_value = "Arrived reply"
+        arrived_loc = MagicMock()
+        arrived_loc.all.return_value = [arrived_turn]
+        already_send_loc = MagicMock()
         already_page = MagicMock()
-        already_page.locator.return_value = visible_resp
+        already_page.locator.side_effect = lambda sel: (
+            arrived_loc if sel == "model-response" or "message-content" in sel else already_send_loc
+        )
         non_empty_el = MagicMock()
         non_empty_el.evaluate.return_value = "div"
         non_empty_el.inner_text.return_value = "Still here"
-        _submit_prompt(already_page, non_empty_el, timeout_seconds=10.0)
+        _submit_prompt(already_page, non_empty_el, timeout_seconds=10.0, baseline_turn_count=0)
+        already_send_loc.first.is_visible.assert_not_called()
+        already_send_loc.first.click.assert_not_called()
         already_page.keyboard.press.assert_not_called()
+        arrived_loc.nth.assert_not_called()
 
-        # 4. Bounded timeout raises LLMInfrastructureError when deadline expires
+        # 4. Bounded timeout raises LLMInfrastructureError when deadline expires (including == deadline)
         timeout_resp = MagicMock()
-        timeout_resp.first.is_visible.return_value = False
-        timeout_resp.first.wait_for.side_effect = TimeoutError("still hidden")
+        timeout_resp.all.return_value = []
+        timeout_resp.nth.return_value.wait_for.side_effect = TimeoutError("still hidden")
         timeout_page = MagicMock()
         timeout_page.locator.side_effect = lambda sel: (
-            timeout_resp if "message-content" in sel else hidden_btn
+            timeout_resp if sel == "model-response" or "message-content" in sel else hidden_btn
         )
-        ticks = iter([100.0, 100.1, 102.5])
+        ticks = iter([100.0, 100.1, 102.0])
         monkeypatch.setattr(
             "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis.time.monotonic",
             lambda: next(ticks, 105.0),
@@ -590,8 +756,8 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         with pytest.raises(LLMInfrastructureError, match="timed out"):
             _submit_prompt(timeout_page, div_el, timeout_seconds=2.0)
 
-        # 5. Zero remaining ms before wait_for raises deadline error directly
-        ticks_zero = iter([100.0, 105.0])
+        # 5. Exact zero remaining ms raises deadline error directly; 1ms remaining proceeds to wait_for
+        ticks_zero = iter([100.0, 102.0])
         monkeypatch.setattr(
             "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis.time.monotonic",
             lambda: next(ticks_zero, 105.0),
@@ -599,187 +765,569 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         with pytest.raises(LLMInfrastructureError, match="did not render a response container"):
             _submit_prompt(timeout_page, div_el, timeout_seconds=2.0)
 
-    def test_extract_raw_response_code_clipboard_and_plain_fallback(self) -> None:
+        one_ms_resp = MagicMock()
+        one_ms_resp.all.return_value = []
+        one_ms_nth = MagicMock()
+        one_ms_resp.nth.return_value = one_ms_nth
+        one_ms_page = MagicMock()
+        one_ms_page.locator.side_effect = lambda sel: (
+            one_ms_resp if sel == "model-response" or "message-content" in sel else hidden_btn
+        )
+        ticks_one_ms = iter([100.0, 101.999])
+        monkeypatch.setattr(
+            "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis.time.monotonic",
+            lambda: next(ticks_one_ms, 105.0),
+        )
+        _submit_prompt(one_ms_page, div_el, timeout_seconds=2.0)
+        one_ms_nth.wait_for.assert_called_once_with(state="visible", timeout=1)
+
+        # 6. Sub-second remaining_ms uses exact * 1000 scaling
+        one_ms_nth.wait_for.reset_mock()
+        ticks_subsec = iter([100.0, 100.4994])
+        monkeypatch.setattr(
+            "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis.time.monotonic",
+            lambda: next(ticks_subsec, 105.0),
+        )
+        _submit_prompt(one_ms_page, div_el, timeout_seconds=1.0)
+        one_ms_nth.wait_for.assert_called_once_with(state="visible", timeout=500)
+
+    def test_extract_raw_response_clipboard_first_regression_and_fallbacks(self) -> None:
         context = MagicMock()
-        page = MagicMock()
 
-        # 1. Code block longer than 10 chars wins immediately
-        code_el = MagicMock()
-        code_el.first.is_visible.return_value = True
-        code_el.first.inner_text.return_value = "  def answer(): return 42  "
-        resp_code = MagicMock()
-        resp_code.locator.return_value = code_el
-        assert _extract_raw_response(context, page, resp_code) == "def answer(): return 42"
-        resp_code.locator.assert_called_once_with("code-block, pre, code")
-        code_el.first.is_visible.assert_called_once_with(timeout=500)
-
-        # 2. Short code block (== 10 chars) falls through to clipboard copy button
-        short_code = MagicMock()
-        short_code.first.is_visible.return_value = True
-        short_code.first.inner_text.return_value = "1234567890"
+        # 1. Regression Anchor 1: inline <code> (> 10 chars) does NOT hijack; sibling copy-button wins
         copy_btn = MagicMock()
-        copy_btn.first.is_visible.return_value = True
-        page.evaluate.return_value = "  Copied markdown output  "
+        copy_btn.is_visible.return_value = True
+        copy_loc = MagicMock()
+        copy_loc.first = copy_btn
 
-        resp_clip = MagicMock()
-        resp_clip.locator.side_effect = lambda sel: short_code if "code-block" in sel else copy_btn
-        assert _extract_raw_response(context, page, resp_clip) == "Copied markdown output"
+        nested_prose = MagicMock()
+        nested_prose.inner_text.return_value = (
+            "Rendered Heading\nParagraph with identifier_alpha_123 inline code"
+        )
+        nested_prose_loc = MagicMock()
+        nested_prose_loc.all.return_value = [nested_prose]
+
+        turn_el = MagicMock()
+        turn_el.locator.side_effect = lambda sel: (
+            copy_loc
+            if ("copy-button" in sel or "Copy" in sel or "Copiar" in sel or "copy" in sel)
+            else nested_prose_loc
+        )
+
+        page = MagicMock()
+        clipboard_state = {"text": "stale prior clipboard"}
+
+        def _page_eval(script: str, *_args: Any) -> Any:
+            if script == "() => navigator.clipboard.writeText('')":
+                clipboard_state["text"] = ""
+                return None
+            if script == "navigator.clipboard.readText()":
+                return clipboard_state["text"]
+            raise AssertionError(f"Unexpected clipboard JS: {script!r}")
+
+        def _on_copy_click(**_kwargs: Any) -> None:
+            clipboard_state["text"] = (
+                "## Rendered Heading\n\nParagraph with `identifier_alpha_123` inline code"
+            )
+
+        copy_btn.click.side_effect = _on_copy_click
+        page.evaluate.side_effect = _page_eval
+
+        result = _extract_raw_response(context, page, turn_el)
+        assert result == "## Rendered Heading\n\nParagraph with `identifier_alpha_123` inline code"
         context.grant_permissions.assert_called_with(["clipboard-read", "clipboard-write"])
-        copy_btn.first.is_visible.assert_called_once_with(timeout=500)
-        copy_btn.first.click.assert_called_once()
-        page.wait_for_timeout.assert_called_with(500)
-        page.evaluate.assert_called_with("navigator.clipboard.readText()")
+        copy_btn.is_visible.assert_called_once_with(timeout=500)
+        copy_btn.scroll_into_view_if_needed.assert_called_once_with(timeout=2000)
+        copy_btn.click.assert_called_once_with(timeout=3000)
+        page.wait_for_timeout.assert_called_once_with(200)
+        for loc_call in turn_el.locator.call_args_list:
+            assert loc_call.args[0] != "code-block, pre, code"
 
-        # 2b. Short clipboard (<= 10 chars) or hidden copy button falls back to inner_text
-        short_clip_page = MagicMock()
-        short_clip_page.evaluate.return_value = "1234567890"
-        resp_short_clip = MagicMock()
-        resp_short_clip.locator.side_effect = lambda sel: (
-            short_code if "code-block" in sel else copy_btn
+        # 2. Short valid clipboard output (<= 10 chars, e.g. "## Sim") is preserved verbatim
+        short_page = MagicMock()
+        short_clip = {"text": ""}
+        copy_btn_short = MagicMock()
+        copy_btn_short.is_visible.return_value = True
+        copy_btn_short.click.side_effect = lambda **_kw: short_clip.__setitem__("text", "## Sim")
+        short_page.evaluate.side_effect = lambda script, *_a: (
+            short_clip.__setitem__("text", "")
+            if script == "() => navigator.clipboard.writeText('')"
+            else short_clip["text"]
         )
-        resp_short_clip.inner_text.return_value = "  Fallback inner text  "
+        short_turn = MagicMock()
+        short_turn.locator.return_value = MagicMock(first=copy_btn_short)
+        assert _extract_raw_response(context, short_page, short_turn) == "## Sim"
+
+        # 3. Pointer-interception fallback uses el.click() via evaluate
+        intercept_btn = MagicMock()
+        intercept_btn.is_visible.return_value = True
+        intercept_btn.click.side_effect = TimeoutError("intercepted pointer events")
+        intercept_state = {"text": ""}
+        intercept_page = MagicMock()
+
+        def _intercept_eval(script: str, *_args: Any) -> Any:
+            if script == "() => navigator.clipboard.writeText('')":
+                intercept_state["text"] = ""
+                return None
+            if script == "navigator.clipboard.readText()":
+                return intercept_state["text"]
+            raise AssertionError(f"Unexpected clipboard JS: {script!r}")
+
+        intercept_btn.evaluate.side_effect = lambda _js: intercept_state.__setitem__(
+            "text", "## Copied via JS"
+        )
+        intercept_page.evaluate.side_effect = _intercept_eval
+        intercept_turn = MagicMock()
+        intercept_turn.locator.return_value = MagicMock(first=intercept_btn)
+        assert _extract_raw_response(context, intercept_page, intercept_turn) == "## Copied via JS"
+        intercept_btn.evaluate.assert_called_once_with("el => el.click()")
+
+        # 4. Page-level .last copy button fallback when turn_element has no nested copy-button
+        hidden_turn_copy = MagicMock()
+        hidden_turn_copy.first.is_visible.return_value = False
+        page_copy_btn = MagicMock()
+        page_copy_btn.is_visible.return_value = True
+        page_copy_loc = MagicMock()
+        page_copy_loc.last = page_copy_btn
+        fallback_clip = {"text": ""}
+        page_copy_btn.click.side_effect = lambda **_kw: fallback_clip.__setitem__(
+            "text", "## Page-level Copy"
+        )
+        page_fallback = MagicMock()
+        page_fallback.locator.return_value = page_copy_loc
+        page_fallback.evaluate.side_effect = lambda script, *_a: (
+            fallback_clip.__setitem__("text", "")
+            if script == "() => navigator.clipboard.writeText('')"
+            else fallback_clip["text"]
+        )
+        prose_only_turn = MagicMock()
+        prose_only_turn.locator.return_value = hidden_turn_copy
         assert (
-            _extract_raw_response(context, short_clip_page, resp_short_clip)
-            == "Fallback inner text"
+            _extract_raw_response(context, page_fallback, prose_only_turn) == "## Page-level Copy"
+        )
+        page_fallback.locator.assert_called_once_with(
+            "model-response message-actions copy-button button, message-actions copy-button button"
+        )
+        page_copy_btn.is_visible.assert_called_once_with(timeout=500)
+
+        # 5. Stale clipboard protection: if writeText fails and clipboard stays unchanged, fallback to prose
+        stale_page = MagicMock()
+
+        def _stale_eval(script: str, *_args: Any) -> Any:
+            if script == "() => navigator.clipboard.writeText('')":
+                raise RuntimeError("clipboard write denied")
+            if script == "navigator.clipboard.readText()":
+                return "STALE CLIPBOARD FROM PREV STAGE"
+            raise AssertionError(f"Unexpected clipboard JS: {script!r}")
+
+        stale_page.evaluate.side_effect = _stale_eval
+        stale_btn = MagicMock()
+        stale_btn.is_visible.return_value = True
+        stale_turn = MagicMock()
+        stale_turn_nested = MagicMock()
+        stale_turn_nested.inner_text.return_value = "Clean fallback prose"
+        stale_turn.locator.side_effect = lambda sel: (
+            MagicMock(first=stale_btn)
+            if ("copy" in sel.lower())
+            else MagicMock(all=MagicMock(return_value=[stale_turn_nested]))
+        )
+        assert _extract_raw_response(context, stale_page, stale_turn) == "Clean fallback prose"
+
+        # 5b. If writeText fails but post-click clipboard differs from prior, accept updated text
+        changed_state = {"text": "STALE PRIOR"}
+        changed_page = MagicMock()
+
+        def _changed_eval(script: str, *_args: Any) -> Any:
+            if script == "() => navigator.clipboard.writeText('')":
+                raise RuntimeError("clipboard write denied")
+            if script == "navigator.clipboard.readText()":
+                return changed_state["text"]
+            raise AssertionError(f"Unexpected clipboard JS: {script!r}")
+
+        changed_page.evaluate.side_effect = _changed_eval
+        changed_btn = MagicMock()
+        changed_btn.is_visible.return_value = True
+        changed_btn.click.side_effect = lambda **_kw: changed_state.__setitem__(
+            "text", "## Updated Without Clear"
+        )
+        changed_turn = MagicMock()
+        changed_turn.locator.return_value = MagicMock(first=changed_btn)
+        assert (
+            _extract_raw_response(context, changed_page, changed_turn) == "## Updated Without Clear"
         )
 
-        no_copy_btn = MagicMock()
-        no_copy_btn.first.is_visible.return_value = False
-        invisible_code = MagicMock()
-        invisible_code.first.is_visible.return_value = False
-        resp_no_copy = MagicMock()
-        resp_no_copy.locator.side_effect = lambda sel: (
-            invisible_code if "code-block" in sel else no_copy_btn
-        )
-        resp_no_copy.inner_text.return_value = "Plain no copy"
-        assert _extract_raw_response(context, page, resp_no_copy) == "Plain no copy"
-
-        # 3. Exceptions in code + clipboard fall back to response inner_text
+        # 6. Permission exception falls back cleanly to _read_turn_prose_text
         context_err = MagicMock()
         context_err.grant_permissions.side_effect = RuntimeError("clipboard blocked")
-        err_code = MagicMock()
-        err_code.first.is_visible.side_effect = RuntimeError("no code")
-        resp_plain = MagicMock()
-        resp_plain.locator.return_value = err_code
-        resp_plain.inner_text.return_value = "  Plain response text  "
-        assert _extract_raw_response(context_err, page, resp_plain) == "Plain response text"
+        err_turn = MagicMock()
+        err_turn.locator.return_value.all.return_value = []
+        err_turn.inner_text.return_value = "  Plain response text  "
+        assert _extract_raw_response(context_err, page, err_turn) == "Plain response text"
 
-    def test_wait_for_stable_response_stabilization_fallback_and_empty_error(self) -> None:
+    def test_clipboard_sentinel_find_and_click_copy_button_guards(self) -> None:
+        clear_page = MagicMock()
+        assert _prepare_clipboard_sentinel(clear_page) == (True, "")
+        clear_page.evaluate.assert_called_once_with("() => navigator.clipboard.writeText('')")
+
+        read_fallback_page = MagicMock()
+        read_fallback_page.evaluate.side_effect = [
+            RuntimeError("write blocked"),
+            "  prior clip  ",
+        ]
+        assert _prepare_clipboard_sentinel(read_fallback_page) == (False, "prior clip")
+        assert read_fallback_page.evaluate.call_args_list == [
+            call("() => navigator.clipboard.writeText('')"),
+            call("navigator.clipboard.readText()"),
+        ]
+
+        total_fail_page = MagicMock()
+        total_fail_page.evaluate.side_effect = RuntimeError("clipboard unavailable")
+        assert _prepare_clipboard_sentinel(total_fail_page) == (False, "")
+
+        scroll_err_btn = MagicMock()
+        scroll_err_btn.scroll_into_view_if_needed.side_effect = RuntimeError("detached")
+        _click_copy_button(scroll_err_btn)
+        scroll_err_btn.click.assert_called_once_with(timeout=3000)
+
+        no_btn_turn = MagicMock()
+        no_btn_turn.locator.return_value.first.is_visible.return_value = False
+        no_btn_page = MagicMock()
+        no_btn_page.locator.return_value.last.is_visible.return_value = False
+        assert _find_copy_button(no_btn_page, no_btn_turn) is None
+        no_btn_page.locator.return_value.last.is_visible.assert_called_once_with(timeout=500)
+
+    def test_wait_for_stable_response_turns_stop_guard_and_empty_error(self) -> None:
         context = MagicMock()
 
         # 1. Never receives text -> raises LLMInfrastructureError (clamped to 1 poll)
         empty_page = MagicMock()
         empty_page.locator.return_value.all.return_value = []
+        empty_page.locator.return_value.first.is_visible.return_value = False
         with pytest.raises(LLMInfrastructureError) as exc_capture:
             _wait_for_stable_response(context, empty_page, timeout_seconds=0.5)
         assert str(exc_capture.value) == "Failed to capture response from Gemini Web."
         empty_page.wait_for_timeout.assert_called_once_with(1000)
 
-        # 2. Text stabilizes across 3 consecutive ticks -> breaks early and extracts
-        node = MagicMock()
-        node.inner_text.side_effect = [
-            "Draft",
-            "Draft",
-            "Final stable answer",
-            "Final stable answer",
-            "Final stable answer",
-            "Final stable answer",
-            "Final stable answer",
+        # 2. Active Stop button prevents premature stabilization, then stabilizes for 3 ticks
+        prior_turn = MagicMock()
+        prior_turn.locator.return_value.all.return_value = []
+        prior_turn.inner_text.return_value = "Old response"
+
+        new_turn = MagicMock()
+        new_turn.locator.return_value.all.return_value = []
+        new_turn.inner_text.side_effect = [
+            "Partial",
+            "Partial",
+            "Partial",  # still generating -> must NOT break!
             "Final stable answer",
             "Final stable answer",
             "Final stable answer",
             "Final stable answer",
             "Final stable answer",
         ]
-        poll_page = MagicMock()
-        poll_page.locator.return_value.all.return_value = [node]
 
-        with patch(
-            "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._extract_raw_response",
-            return_value="Final stable answer",
-        ) as mock_extract:
-            result = _wait_for_stable_response(context, poll_page, timeout_seconds=10.0)
+        stop_states = iter([True, True, True, False, False, False, False, False])
+
+        with (
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._list_response_turns",
+                return_value=[prior_turn, new_turn],
+            ) as mock_list_turns,
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._is_generating",
+                side_effect=lambda _p: next(stop_states, False),
+            ) as mock_is_gen,
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._extract_raw_response",
+                return_value="Final stable answer",
+            ) as mock_extract,
+        ):
+            poll_page = MagicMock()
+            result = _wait_for_stable_response(
+                context, poll_page, timeout_seconds=10.0, baseline_turn_count=1
+            )
         assert result == "Final stable answer"
-        mock_extract.assert_called_once_with(context, poll_page, node)
-        assert poll_page.wait_for_timeout.call_count == 4
-        assert all(
-            isinstance(c.args[0], str) and "message-content" in c.args[0]
-            for c in poll_page.locator.call_args_list
-        )
+        mock_list_turns.assert_called_with(poll_page)
+        mock_is_gen.assert_called_with(poll_page)
+        mock_extract.assert_called_once_with(context, poll_page, new_turn)
+        assert poll_page.wait_for_timeout.call_count == 6
+
+        # 2b. Identical prose held across stop->done transition resets stable_count during streaming
+        turn_a = MagicMock()
+        turn_a.locator.return_value.all.return_value = []
+        turn_a.inner_text.return_value = "First"
+        turn_b = MagicMock()
+        turn_b.locator.return_value.all.return_value = []
+        turn_b.inner_text.return_value = "Second"
+        turn_c = MagicMock()
+        turn_c.locator.return_value.all.return_value = []
+        turn_c.inner_text.return_value = "Steady"
+        steady_stops = iter([True, False, False, False])
+        with (
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._list_response_turns",
+                return_value=[turn_a, turn_b, turn_c],
+            ),
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._is_generating",
+                side_effect=lambda _p: next(steady_stops, False),
+            ),
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._extract_raw_response",
+                return_value="Steady raw",
+            ) as mock_steady_extract,
+        ):
+            steady_page = MagicMock()
+            assert (
+                _wait_for_stable_response(
+                    context, steady_page, timeout_seconds=6.0, baseline_turn_count=2
+                )
+                == "Steady raw"
+            )
+        mock_steady_extract.assert_called_once_with(context, steady_page, turn_c)
+        assert steady_page.wait_for_timeout.call_count == 3
+
+        # 2c. Turn count shrinking back to baseline falls back to last_text without extracting
+        base_turn = MagicMock()
+        base_turn.locator.return_value.all.return_value = []
+        base_turn.inner_text.return_value = "Old baseline reply"
+        transient_turn = MagicMock()
+        transient_turn.locator.return_value.all.return_value = []
+        transient_turn.inner_text.return_value = "Transient new reply"
+        with (
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._list_response_turns",
+                side_effect=[[base_turn, transient_turn], [base_turn]],
+            ),
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._is_generating",
+                return_value=False,
+            ),
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._extract_raw_response",
+            ) as mock_no_extract,
+        ):
+            shrink_page = MagicMock()
+            assert (
+                _wait_for_stable_response(
+                    context, shrink_page, timeout_seconds=1.0, baseline_turn_count=1
+                )
+                == "Transient new reply"
+            )
+        mock_no_extract.assert_not_called()
 
         # 3. Disappearing final response node falls back to last_text
         disappearing = MagicMock()
-        disappearing.inner_text.side_effect = ["Captured once", "Captured once", ""]
-        vanish_page = MagicMock()
-        vanish_page.locator.return_value.all.return_value = [disappearing]
+        disappearing.locator.return_value.all.return_value = []
+        disappearing.inner_text.side_effect = ["Captured once", ""]
+        with (
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._list_response_turns",
+                return_value=[disappearing],
+            ),
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._is_generating",
+                return_value=False,
+            ),
+        ):
+            vanish_page = MagicMock()
+            assert (
+                _wait_for_stable_response(context, vanish_page, timeout_seconds=1.0)
+                == "Captured once"
+            )
+
+    def test_delete_current_thread_conversation_scoped_and_notebook_protected(self) -> None:
+        # 0. Selector and RPC predicate invariants
+        assert "conversation-actions-icon button" in gemini_web_mod._CONVERSATION_ACTION_SELECTORS
+        assert "[data-test-id='delete-button']:visible" in gemini_web_mod._DELETE_SELECTORS
         assert (
-            _wait_for_stable_response(context, vanish_page, timeout_seconds=1.0) == "Captured once"
+            gemini_web_mod._is_delete_rpc_response(
+                MagicMock(
+                    url="https://gemini.google.com/_/BardChatUi/data/batchexecute", status=200
+                )
+            )
+            is True
+        )
+        assert (
+            gemini_web_mod._is_delete_rpc_response(
+                MagicMock(
+                    url="https://gemini.google.com/_/BardChatUi/data/batchexecute", status=500
+                )
+            )
+            is False
+        )
+        assert (
+            gemini_web_mod._is_delete_rpc_response(
+                MagicMock(url="https://gemini.google.com/app", status=200)
+            )
+            is False
         )
 
-    def test_delete_current_thread_happy_path_and_warning_on_error(self) -> None:
+        # 1. Root /app, /gem/<id>, and /notebook/<id> URLs are skipped immediately without clicking
+        for non_ephemeral_url in (
+            "https://gemini.google.com/",
+            "https://gemini.google.com/app",
+            "https://gemini.google.com/gem/91590e226990",
+            "https://gemini.google.com/notebook/40388fa4-764e-49b7-9452-5439947f89c4",
+        ):
+            guard_page = MagicMock()
+            guard_page.url = non_ephemeral_url
+            _delete_current_thread(guard_page)
+            guard_page.locator.assert_not_called()
+
+        # 2. Regression Anchor 2: /app/<id> scopes to conversations-list row, hovers, and awaits RPC
+        thread_url = "https://gemini.google.com/app/d1c10a1c172d9e7d"
+        expected_row_selector = gemini_web_mod._build_sidebar_row_selector("/app/d1c10a1c172d9e7d")
+        assert "conversations-list" in expected_row_selector
+        assert "data-conversation-id='c_d1c10a1c172d9e7d'" in expected_row_selector
+        assert "a[href='/app/d1c10a1c172d9e7d']" in expected_row_selector
+
+        conv_action_hidden = MagicMock()
+        conv_action_hidden.is_visible.return_value = False
         menu_btn = MagicMock()
         menu_btn.is_visible.return_value = True
-        action_btn = MagicMock()
-        action_btn.is_visible.return_value = True
+
+        row_action_btn = MagicMock()
+        row_action_btn.is_visible.return_value = True
+        thread_row = MagicMock()
+        thread_row.is_visible.return_value = True
+        thread_row.locator.return_value.first = row_action_btn
+
         delete_opt = MagicMock()
         confirm_btn = MagicMock()
-
         dialog_loc = MagicMock()
-        dialog_loc.locator.return_value.first = confirm_btn
+        dialog_loc.locator.return_value.last = confirm_btn
+
+        events: list[str] = []
+        expect_cm = MagicMock()
+        expect_cm.__enter__.side_effect = lambda: events.append("enter_rpc")
+        expect_cm.__exit__.side_effect = lambda *_args: events.append("exit_rpc") or False
+        confirm_btn.click.side_effect = lambda **_kwargs: events.append("click_confirm")
 
         page = MagicMock()
+        page.url = thread_url
+        page.expect_response.return_value = expect_cm
 
         def _locator(sel: str) -> Any:
-            if "Menu" in sel:
-                loc = MagicMock()
-                loc.first = menu_btn
-                return loc
-            if "actions" in sel:
-                loc = MagicMock()
-                loc.first = action_btn
-                return loc
-            if "Delete" in sel:
-                loc = MagicMock()
-                loc.first = delete_opt
-                return loc
+            if "conversation-actions-icon" in sel:
+                return MagicMock(first=conv_action_hidden)
+            if "conversations-list" in sel:
+                return MagicMock(first=thread_row)
+            if "side-nav-menu-button" in sel:
+                return MagicMock(first=menu_btn)
+            if "delete-button" in sel:
+                return MagicMock(first=delete_opt)
             return dialog_loc
 
         page.locator.side_effect = _locator
         _delete_current_thread(page)
 
-        menu_btn.click.assert_called_once()
-        action_btn.wait_for.assert_called_once_with(state="visible", timeout=3000)
-        action_btn.click.assert_called_once()
+        conv_action_hidden.is_visible.assert_called_once_with(timeout=500)
+        thread_row.is_visible.assert_called_once_with(timeout=500)
+        menu_btn.is_visible.assert_not_called()
+        thread_row.hover.assert_called_once_with(timeout=3000)
+        row_sel = thread_row.locator.call_args.args[0]
+        assert "[data-test-id='actions-menu-button'] button" in row_sel
+        assert ":not([aria-label*='notebook' i])" in row_sel
+        row_action_btn.wait_for.assert_called_once_with(state="visible", timeout=3000)
+        row_action_btn.is_visible.assert_called_once_with(timeout=500)
+        row_action_btn.click.assert_called_once_with(timeout=3000)
         delete_opt.wait_for.assert_called_once_with(state="visible", timeout=3000)
-        delete_opt.click.assert_called_once()
+        delete_opt.click.assert_called_once_with(timeout=3000)
         confirm_btn.wait_for.assert_any_call(state="visible", timeout=3000)
-        confirm_btn.click.assert_called_once()
-        confirm_btn.wait_for.assert_any_call(state="hidden", timeout=5000)
-        dialog_loc.locator.assert_called_once()
-        assert isinstance(dialog_loc.locator.call_args.args[0], str)
-        assert "Delete" in dialog_loc.locator.call_args.args[0]
+        confirm_btn.click.assert_called_once_with(timeout=3000)
+        confirm_btn.wait_for.assert_any_call(state="hidden", timeout=3000)
+        page.expect_response.assert_called_once_with(
+            gemini_web_mod._is_delete_rpc_response, timeout=5000
+        )
+        assert events == ["enter_rpc", "click_confirm", "exit_rpc"]
+        dialog_loc.locator.assert_called_once_with(gemini_web_mod._CONFIRM_DELETE_SELECTORS)
 
-        # Hidden menu / action skips clicking
+        # 3. Active conversation-actions-icon happy path works without sidebar lookup
+        active_conv_btn = MagicMock()
+        active_conv_btn.is_visible.return_value = True
+        active_delete = MagicMock()
+        active_confirm = MagicMock()
+        active_dialog = MagicMock()
+        active_dialog.locator.return_value.last = active_confirm
+        active_page = MagicMock()
+        active_page.url = thread_url
+        active_page.expect_response.return_value = MagicMock(
+            __enter__=MagicMock(return_value=None),
+            __exit__=MagicMock(return_value=False),
+        )
+        active_page.locator.side_effect = lambda sel: (
+            MagicMock(first=active_conv_btn)
+            if "conversation-actions-icon" in sel
+            else (MagicMock(first=active_delete) if "delete-button" in sel else active_dialog)
+        )
+        _delete_current_thread(active_page)
+        assert active_conv_btn.is_visible.call_args_list == [call(timeout=500), call(timeout=500)]
+        active_conv_btn.click.assert_called_once_with(timeout=3000)
+        active_page.expect_response.assert_called_once_with(
+            gemini_web_mod._is_delete_rpc_response, timeout=5000
+        )
+        active_confirm.click.assert_called_once_with(timeout=3000)
+
+        # 4. Hidden menu / thread row skips clicking safely without logging warning
+        hidden_page = MagicMock()
+        hidden_page.url = thread_url
+        hidden_conv = MagicMock()
+        hidden_conv.is_visible.return_value = False
+        hidden_row = MagicMock()
+        hidden_row.is_visible.return_value = False
         hidden_menu = MagicMock()
         hidden_menu.is_visible.return_value = False
-        hidden_action = MagicMock()
-        hidden_action.is_visible.return_value = False
-        hidden_page = MagicMock()
         hidden_page.locator.side_effect = [
+            MagicMock(first=hidden_conv),
+            MagicMock(first=hidden_row),
             MagicMock(first=hidden_menu),
-            MagicMock(first=hidden_action),
         ]
-        _delete_current_thread(hidden_page)
-        hidden_menu.click.assert_not_called()
-        hidden_action.click.assert_not_called()
+        with patch.object(gemini_web_mod.logger, "warning") as mock_hidden_warn:
+            _delete_current_thread(hidden_page)
+        mock_hidden_warn.assert_not_called()
+        hidden_conv.click.assert_not_called()
+        hidden_row.hover.assert_not_called()
 
-        # Failure during cleanup logs warning and never propagates
+        # 5. Failure during cleanup logs warning and never propagates
         err_page = MagicMock()
+        err_page.url = thread_url
         boom = RuntimeError("DOM changed")
         err_page.locator.side_effect = boom
         with patch.object(gemini_web_mod.logger, "warning") as mock_warn:
             _delete_current_thread(err_page)
         mock_warn.assert_called_once_with("Failed to delete Gemini Web thread: %s", boom)
+
+    def test_resolve_thread_actions_button_menu_expand_and_timeouts(self) -> None:
+        conv_hidden = MagicMock()
+        conv_hidden.is_visible.return_value = False
+
+        thread_row = MagicMock()
+        thread_row.is_visible.side_effect = [False, True]
+        reopened_action = MagicMock()
+        thread_row.locator.return_value.first = reopened_action
+
+        menu_btn = MagicMock()
+        menu_btn.is_visible.return_value = True
+
+        page = MagicMock()
+        page.locator.side_effect = [
+            MagicMock(first=conv_hidden),
+            MagicMock(first=thread_row),
+            MagicMock(first=menu_btn),
+        ]
+
+        resolved = _resolve_thread_actions_button(page, "/app/thread123")
+        assert resolved is reopened_action
+        expected_row_selector = gemini_web_mod._build_sidebar_row_selector("/app/thread123")
+        assert page.locator.call_args_list[1] == call(expected_row_selector)
+        assert page.locator.call_args_list[2] == call(gemini_web_mod._MENU_SELECTORS)
+        assert thread_row.is_visible.call_args_list == [call(timeout=500), call(timeout=1500)]
+        menu_btn.is_visible.assert_called_once_with(timeout=500)
+        menu_btn.click.assert_called_once_with(timeout=3000)
+        thread_row.hover.assert_called_once_with(timeout=3000)
+        thread_row.locator.assert_called_once_with(gemini_web_mod._SIDEBAR_ACTION_SELECTORS)
+        reopened_action.wait_for.assert_called_once_with(state="visible", timeout=3000)
 
     def test_run_browser_turn_auth_failure_new_page_and_keep_thread(self, tmp_path: Path) -> None:
         profile_dir = tmp_path / "profile"
@@ -824,6 +1372,10 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
                 return_value=True,
             ) as mock_login_ok,
             patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._list_response_turns",
+                return_value=[MagicMock()],
+            ) as mock_baseline,
+            patch(
                 "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._submit_prompt"
             ) as mock_submit,
             patch(
@@ -836,14 +1388,25 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
         ):
             assert _run_browser_turn(ctx_existing, req_clean) == "Clean output"
         mock_login_ok.assert_called_once_with(existing_page)
+        mock_baseline.assert_called_once_with(existing_page)
         existing_page.locator.assert_called_once()
         assert isinstance(existing_page.locator.call_args.args[0], str)
         assert "textarea#prompt-textarea" in existing_page.locator.call_args.args[0]
         prompt_el.wait_for.assert_called_once_with(state="visible", timeout=15_000)
         prompt_el.focus.assert_called_once()
         prompt_el.fill.assert_called_once_with("Summarize")
-        mock_submit.assert_called_once_with(existing_page, prompt_el, timeout_seconds=30.0)
-        mock_wait.assert_called_once_with(ctx_existing, existing_page, 30.0)
+        mock_submit.assert_called_once_with(
+            existing_page,
+            prompt_el,
+            timeout_seconds=30.0,
+            baseline_turn_count=1,
+        )
+        mock_wait.assert_called_once_with(
+            ctx_existing,
+            existing_page,
+            30.0,
+            baseline_turn_count=1,
+        )
         mock_delete.assert_called_once_with(existing_page)
 
         # 3. keep_thread=True skips _delete_current_thread
@@ -856,6 +1419,10 @@ class TestPlaywrightDomAndBrowserTurnHelpers:
             patch(
                 "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._is_logged_in",
                 return_value=True,
+            ),
+            patch(
+                "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._list_response_turns",
+                return_value=[],
             ),
             patch(
                 "cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis._submit_prompt"

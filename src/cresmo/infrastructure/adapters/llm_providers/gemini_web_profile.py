@@ -30,6 +30,7 @@ from cresmo.infrastructure.config.llm_providers import (
 
 __all__ = [
     "AUTH_COOKIE_NAMES",
+    "GEMINI_WEB_LOGIN_COMMAND",
     "AndroidProfileStrategy",
     "GeminiWebProfileStatus",
     "HostPlatform",
@@ -70,6 +71,7 @@ _POSIX_PRIMARY_LOCK: Final[str] = "SingletonLock"
 _WINDOWS_LOCKFILE: Final[str] = "lockfile"
 _DIR_PERMISSIONS_OWNER_ONLY: Final[int] = 0o700
 _MIN_GOOGLE_HOST_PATTERN: Final[str] = "%google.com"
+GEMINI_WEB_LOGIN_COMMAND: Final[str] = "cresmo login-web"
 
 _CHANNEL_BINARY_CANDIDATES: Final[dict[str, tuple[str, ...]]] = {
     "chrome": ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"),
@@ -137,12 +139,12 @@ class GeminiWebProfileStatus:
         if not self.exists:
             return (
                 f"Gemini Web profile directory '{self.user_data_dir}' does not exist. "
-                "Run 'cresmo login-web' to sign in to your Google account."
+                f"Run '{GEMINI_WEB_LOGIN_COMMAND}' to sign in to your Google account."
             )
         if not self.has_auth_cookies:
             return (
                 f"Google Account session not detected in Gemini Web profile "
-                f"'{self.user_data_dir}'. Run 'cresmo login-web' to authenticate."
+                f"'{self.user_data_dir}'. Run '{GEMINI_WEB_LOGIN_COMMAND}' to authenticate."
             )
         return None
 
@@ -273,7 +275,7 @@ def _resolve_binary_from_candidates(
             return str(candidate_path)
     raise LLMInfrastructureError(
         f"No Chrome or Chromium browser executable found for {platform_label}. "
-        "Install Google Chrome/Chromium to run 'cresmo login-web'."
+        f"Install Google Chrome/Chromium to run '{GEMINI_WEB_LOGIN_COMMAND}'."
     )
 
 
