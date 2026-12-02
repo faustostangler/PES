@@ -60,21 +60,29 @@ class TestSyncCommand:
         req = SyncBatchRequest(channels=("@alpha",), lookback=14, max_videos=20)
 
         mock_settings = MagicMock()
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_uc
+        mock_scope.__exit__.return_value = None
         with (
             patch(
                 "cresmo.presentation.commands.sync.load_fresh_settings",
                 return_value=mock_settings,
             ) as mock_settings_loader,
             patch(
-                "cresmo.presentation.commands.sync.build_sync_batch_use_case",
-                return_value=mock_uc,
+                "cresmo.presentation.commands.sync.open_sync_batch_use_case",
+                return_value=mock_scope,
             ) as mock_builder,
         ):
             code = handle_sync(req)
 
         assert code == EXIT_SUCCESS
         mock_settings_loader.assert_called_once_with()
-        mock_builder.assert_called_once_with(settings=mock_settings, enable_warmup=True)
+        mock_builder.assert_called_once_with(
+            settings=mock_settings,
+            enable_warmup=True,
+            enable_batch_session=True,
+        )
+        mock_scope.__exit__.assert_called_once()
         mock_uc.execute.assert_called_once()
         assert mock_uc.execute.call_args.args[0] == req
         out = capsys.readouterr().out
@@ -166,7 +174,7 @@ class TestSyncCommand:
                 return_value=MagicMock(),
             ),
             patch(
-                "cresmo.presentation.commands.sync.build_sync_batch_use_case",
+                "cresmo.presentation.commands.sync.open_sync_batch_use_case",
                 side_effect=exc,
             ),
         ):

@@ -386,10 +386,13 @@ class TestCresmoCLI:
     def test_cli_maps_domain_validation_error_to_code_3(self) -> None:
         mock_use_case = MagicMock()
         mock_use_case.execute.side_effect = DomainValidationError("Invalid domain entity")
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_use_case
+        mock_scope.__exit__.return_value = None
 
         with patch(
-            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
-            return_value=mock_use_case,
+            "cresmo.presentation.commands.run.open_run_synthesis_use_case",
+            return_value=mock_scope,
         ):
             exit_code = main(["run", "--url", "https://youtube.com/watch?v=dQw4w9WgXcQ"])
             assert exit_code == EXIT_DOMAIN_VALIDATION_ERROR
@@ -397,10 +400,13 @@ class TestCresmoCLI:
     def test_cli_maps_rate_limit_error_to_code_4(self) -> None:
         mock_use_case = MagicMock()
         mock_use_case.execute.side_effect = RateLimitExceededError("HTTP 429 Too Many Requests")
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_use_case
+        mock_scope.__exit__.return_value = None
 
         with patch(
-            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
-            return_value=mock_use_case,
+            "cresmo.presentation.commands.run.open_run_synthesis_use_case",
+            return_value=mock_scope,
         ):
             exit_code = main(["run", "--url", "https://youtube.com/watch?v=dQw4w9WgXcQ"])
             assert exit_code == EXIT_RATE_LIMIT_EXCEEDED
@@ -408,10 +414,13 @@ class TestCresmoCLI:
     def test_cli_maps_ingestion_error_to_code_5(self) -> None:
         mock_use_case = MagicMock()
         mock_use_case.execute.side_effect = IngestionNetworkError("Whisper failed")
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_use_case
+        mock_scope.__exit__.return_value = None
 
         with patch(
-            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
-            return_value=mock_use_case,
+            "cresmo.presentation.commands.run.open_run_synthesis_use_case",
+            return_value=mock_scope,
         ):
             exit_code = main(["run", "--url", "https://youtube.com/watch?v=dQw4w9WgXcQ"])
             assert exit_code == EXIT_INGESTION_ERROR
@@ -714,10 +723,14 @@ class TestCresmoCLI:
             status=PipelineStatus.COMPLETED,
         )
 
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_use_case
+        mock_scope.__exit__.return_value = None
+
         with (
             patch(
-                "cresmo.presentation.commands.worker.build_sync_channel_use_case",
-                return_value=mock_use_case,
+                "cresmo.presentation.commands.worker.open_sync_channel_use_case",
+                return_value=mock_scope,
             ),
             patch("pathlib.Path.write_text") as mock_heartbeat,
         ):
@@ -729,11 +742,14 @@ class TestCresmoCLI:
     def test_cli_worker_keyboard_interrupt_returns_code_0(self) -> None:
         mock_use_case = MagicMock()
         mock_use_case.execute.side_effect = KeyboardInterrupt()
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_use_case
+        mock_scope.__exit__.return_value = None
 
         with (
             patch(
-                "cresmo.presentation.commands.worker.build_sync_channel_use_case",
-                return_value=mock_use_case,
+                "cresmo.presentation.commands.worker.open_sync_channel_use_case",
+                return_value=mock_scope,
             ),
             patch("pathlib.Path.write_text"),
         ):
@@ -1198,10 +1214,14 @@ class TestCresmoCLI:
             status=PipelineStatus.COMPLETED,
         )
 
+        loop_scope = MagicMock()
+        loop_scope.__enter__.return_value = mock_use_case
+        loop_scope.__exit__.return_value = None
+
         with (
             patch(
-                "cresmo.presentation.commands.worker.build_sync_channel_use_case",
-                return_value=mock_use_case,
+                "cresmo.presentation.commands.worker.open_sync_channel_use_case",
+                return_value=loop_scope,
             ),
             patch("pathlib.Path.write_text"),
             patch("time.sleep", side_effect=[None, KeyboardInterrupt]),
@@ -1214,7 +1234,7 @@ class TestCresmoCLI:
 
         with (
             patch(
-                "cresmo.presentation.commands.worker.build_sync_channel_use_case",
+                "cresmo.presentation.commands.worker.open_sync_channel_use_case",
                 side_effect=RuntimeError("Worker crash"),
             ),
         ):

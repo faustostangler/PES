@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | Proposed |
+| **Status** | Accepted |
 | **Date** | 2026-12-01 |
 | **Authors** | Lead Architect (Fausto Stangler), Systems Architect (Doctor Stangler Committee) |
 | **Scope** | Cresmo Bounded Context — Infrastructure `llm_synthesis/gemini_web_session.py`, Bootstrap `composition.py` / `factories/`, Presentation `commands/{run,sync,worker}.py` |

@@ -431,9 +431,7 @@ class TestCompositionRoot:
                 "llm_synthesis": test_settings.llm_synthesis.model_copy(
                     update={"providers": ("gemini_api", "ollama")}
                 ),
-                "llm_judge": test_settings.llm_judge.model_copy(
-                    update={"providers": ("ollama",)}
-                ),
+                "llm_judge": test_settings.llm_judge.model_copy(update={"providers": ("ollama",)}),
             }
         )
         pipeline = build_pipeline(settings=chain_settings)
@@ -678,9 +676,7 @@ class TestCompositionRoot:
         assert "LANGFUSE_HOST" not in os.environ
         assert "OTEL_EXPORTER_OTLP_TIMEOUT" not in os.environ
 
-    def test_build_should_export_span_filtering(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_build_should_export_span_filtering(self, capsys: pytest.CaptureFixture[str]) -> None:
         predicate = _build_should_export_span()
 
         with patch(
@@ -1045,3 +1041,130 @@ class TestCompositionRoot:
         assert primary_judge._pool is not None
         judge_key, _, _ = primary_judge._pool.lease()
         assert judge_key == "KEY_SECONDARY_POOL"
+
+
+class TestBatchScopedBrowserComposition:
+    """Verify Composition-Root batch-scoped GeminiWebBrowserSession ownership (ADR-084 / AC-06, AC-08)."""
+
+    def test_open_pipeline_wires_and_closes_session_when_gemini_web_configured(
+        self, tmp_path: Path
+    ) -> None:
+        from cresmo.bootstrap.composition import open_pipeline
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_session import (
+            GeminiWebBrowserSession,
+        )
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis import (
+            GeminiWebLlmSynthesisAdapter,
+        )
+
+        settings = CresmoSettings(
+            _env_file=None,
+            storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_web",)),
+            llm_judge=LlmJudgeSettings(providers=("ollama",)),
+            observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
+        )
+
+        captured_session: GeminiWebBrowserSession | None = None
+        with open_pipeline(settings=settings) as pipeline:
+            wrapper = pipeline.stage_runner.llm_synthesis_port
+            assert isinstance(wrapper, MetricsLlmSynthesisDecorator)
+            adapter = wrapper._inner
+            assert isinstance(adapter, GeminiWebLlmSynthesisAdapter)
+            bound_self = getattr(adapter._transport, "__self__", None)
+            assert isinstance(bound_self, GeminiWebBrowserSession)
+            captured_session = bound_self
+            assert captured_session._closed is False
+
+        assert captured_session is not None
+        assert captured_session._closed is True
+
+    def test_open_run_synthesis_use_case_honors_overrides_and_closes_on_exception(
+        self, tmp_path: Path
+    ) -> None:
+        from cresmo.bootstrap.composition import open_run_synthesis_use_case
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_session import (
+            GeminiWebBrowserSession,
+        )
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis import (
+            GeminiWebLlmSynthesisAdapter,
+        )
+
+        settings = CresmoSettings(
+            _env_file=None,
+            storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
+            llm_synthesis=LlmSynthesisSettings(providers=("ollama",)),
+            llm_judge=LlmJudgeSettings(providers=("ollama",)),
+            observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
+        )
+
+        captured_session: GeminiWebBrowserSession | None = None
+        with pytest.raises(RuntimeError, match="mid-batch crash"):
+            with open_run_synthesis_use_case(
+                settings=settings,
+                overrides=RunSynthesisOverrides(llm_synthesis_providers=("gemini_web",)),
+                check_ffmpeg=False,
+                enable_warmup=False,
+                enable_batch_session=True,
+            ) as use_case:
+                pipeline = use_case._pipeline_factory()
+                wrapper = pipeline.stage_runner.llm_synthesis_port
+                assert isinstance(wrapper, MetricsLlmSynthesisDecorator)
+                adapter = wrapper._inner
+                assert isinstance(adapter, GeminiWebLlmSynthesisAdapter)
+                bound_self = getattr(adapter._transport, "__self__", None)
+                assert isinstance(bound_self, GeminiWebBrowserSession)
+                captured_session = bound_self
+                raise RuntimeError("mid-batch crash")
+
+        assert captured_session is not None
+        assert captured_session._closed is True
+
+    def test_open_use_cases_skip_session_when_disabled_or_provider_absent(
+        self, tmp_path: Path
+    ) -> None:
+        from cresmo.bootstrap.composition import (
+            open_sync_batch_use_case,
+            open_sync_channel_use_case,
+        )
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_browser import (
+            execute_web_turn,
+        )
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_session import (
+            GeminiWebBrowserSession,
+        )
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis import (
+            GeminiWebLlmSynthesisAdapter,
+        )
+
+        web_settings = CresmoSettings(
+            _env_file=None,
+            storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_web",)),
+            llm_judge=LlmJudgeSettings(providers=("ollama",)),
+            observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
+        )
+        with open_sync_batch_use_case(
+            settings=web_settings,
+            check_ffmpeg=False,
+            enable_batch_session=False,
+        ) as dry_sync_uc:
+            wrapper = dry_sync_uc._sync_channel_use_case.pipeline.stage_runner.llm_synthesis_port
+            assert isinstance(wrapper, MetricsLlmSynthesisDecorator)
+            adapter = wrapper._inner
+            assert isinstance(adapter, GeminiWebLlmSynthesisAdapter)
+            assert adapter._transport is execute_web_turn
+
+        with open_sync_channel_use_case(
+            settings=web_settings,
+            check_ffmpeg=False,
+            enable_batch_session=True,
+        ) as live_sync_uc:
+            wrapper_live = live_sync_uc.pipeline.stage_runner.llm_synthesis_port
+            assert isinstance(wrapper_live, MetricsLlmSynthesisDecorator)
+            adapter_live = wrapper_live._inner
+            assert isinstance(adapter_live, GeminiWebLlmSynthesisAdapter)
+            session = getattr(adapter_live._transport, "__self__", None)
+            assert isinstance(session, GeminiWebBrowserSession)
+            assert session._closed is False
+        assert session._closed is True

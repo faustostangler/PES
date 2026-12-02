@@ -45,9 +45,11 @@ def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
     return _factory(*args, **kwargs)
 
 
-def build_sync_channel_use_case(*args: Any, **kwargs: Any) -> Any:
-    """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
-    from cresmo.bootstrap.composition import build_sync_channel_use_case as _factory
+def open_sync_channel_use_case(*args: Any, **kwargs: Any) -> Any:
+    """Lazily import scoped composition factory to keep --help instant (ADR-055, ADR-084)."""
+    from cresmo.bootstrap.composition import (
+        open_sync_channel_use_case as _factory,
+    )
 
     return _factory(*args, **kwargs)
 
@@ -125,7 +127,6 @@ def handle_worker(
     """
     try:
         settings = load_fresh_settings()
-        use_case = build_sync_channel_use_case(settings=settings, enable_warmup=True)
         query = ChannelFeedQuery(
             channel_url=channel,
             lookback_days=lookback,
@@ -137,14 +138,20 @@ def handle_worker(
             f"Starting ChannelPollingDaemon for '{channel}' (interval: {poll_interval}s)...\n"
         )
 
+        first_cycle = True
         while True:
             heartbeat_file.write_text(datetime.now(UTC).isoformat(), encoding=_UTF8_ENCODING)
-            summary = use_case.execute(query=query)
+            with open_sync_channel_use_case(
+                settings=settings,
+                enable_warmup=first_cycle,
+            ) as use_case:
+                summary = use_case.execute(query=query)
+                use_case.pipeline.metrics_port.flush()
+            first_cycle = False
             sys.stdout.write(
                 f"[{datetime.now(UTC).strftime(_TIME_LOG_FORMAT)}] Polled {summary.channel_url}: "
                 f"processed={summary.processed_count}, skipped={summary.skipped_count}, failed={summary.failed_count}\n"
             )
-            use_case.pipeline.metrics_port.flush()
 
             if once:
                 break

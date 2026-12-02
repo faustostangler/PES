@@ -82,9 +82,11 @@ def load_fresh_settings(*args: Any, **kwargs: Any) -> Any:
     return _factory(*args, **kwargs)
 
 
-def build_run_synthesis_use_case(*args: Any, **kwargs: Any) -> Any:
-    """Lazily import composition factory to keep --help and module load instant (ADR-055)."""
-    from cresmo.bootstrap.composition import build_run_synthesis_use_case as _factory
+def open_run_synthesis_use_case(*args: Any, **kwargs: Any) -> Any:
+    """Lazily import scoped composition factory to keep --help instant (ADR-055, ADR-084)."""
+    from cresmo.bootstrap.composition import (
+        open_run_synthesis_use_case as _factory,
+    )
 
     return _factory(*args, **kwargs)
 
@@ -271,13 +273,14 @@ def handle_run(request: RunSynthesisRequest) -> int:
     """Delegate knowledge synthesis execution to RunSynthesisUseCase."""
     try:
         settings = load_fresh_settings()
-        use_case = build_run_synthesis_use_case(
+        with open_run_synthesis_use_case(
             settings=settings,
             overrides=_build_run_overrides(request),
             check_ffmpeg=True,
             enable_warmup=not request.dry_run,
-        )
-        outcome = use_case.execute(request, on_event=_render_event)
+            enable_batch_session=not request.dry_run,
+        ) as use_case:
+            outcome = use_case.execute(request, on_event=_render_event)
         return _render_outcome(outcome)
     except Exception as exc:  # noqa: BLE001
         return handle_cli_exception(exc)

@@ -58,14 +58,18 @@ class TestWorkerCommand:
         fake_temp_dir.mkdir()
         heartbeat_file = fake_temp_dir / "cresmo_worker.heartbeat"
 
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_use_case
+        mock_scope.__exit__.return_value = None
+
         with (
             patch(
                 "cresmo.presentation.commands.worker.load_fresh_settings",
                 return_value=mock_settings,
             ) as mock_resolve_settings,
             patch(
-                "cresmo.presentation.commands.worker.build_sync_channel_use_case",
-                return_value=mock_use_case,
+                "cresmo.presentation.commands.worker.open_sync_channel_use_case",
+                return_value=mock_scope,
             ) as mock_build_uc,
             patch("tempfile.gettempdir", return_value=str(fake_temp_dir)),
         ):
@@ -79,6 +83,7 @@ class TestWorkerCommand:
             assert code == EXIT_SUCCESS
             mock_resolve_settings.assert_called_once()
             mock_build_uc.assert_called_once_with(settings=mock_settings, enable_warmup=True)
+            mock_scope.__exit__.assert_called_once()
 
             mock_use_case.execute.assert_called_once()
             call_query = mock_use_case.execute.call_args.kwargs["query"]
@@ -122,17 +127,21 @@ class TestWorkerCommand:
         )
         mock_use_case.execute.return_value = mock_summary
 
+        cycle_scope = MagicMock()
+        cycle_scope.__enter__.return_value = mock_use_case
+        cycle_scope.__exit__.return_value = None
+
         with (
             patch(
                 "cresmo.presentation.commands.worker.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
-                "cresmo.presentation.commands.worker.build_sync_channel_use_case",
-                return_value=mock_use_case,
-            ),
+                "cresmo.presentation.commands.worker.open_sync_channel_use_case",
+                return_value=cycle_scope,
+            ) as mock_open_cycle,
             patch("tempfile.gettempdir", return_value=str(tmp_path)),
-            patch("time.sleep", side_effect=KeyboardInterrupt) as mock_sleep,
+            patch("time.sleep", side_effect=[None, KeyboardInterrupt]) as mock_sleep,
         ):
             code = handle_worker(
                 channel="https://youtube.com/@loop",
@@ -142,7 +151,11 @@ class TestWorkerCommand:
                 once=False,
             )
             assert code == EXIT_SUCCESS
-            mock_sleep.assert_called_once_with(45)
+            assert mock_sleep.call_count == 2
+            assert mock_open_cycle.call_count == 2
+            assert mock_open_cycle.call_args_list[0].kwargs["enable_warmup"] is True
+            assert mock_open_cycle.call_args_list[1].kwargs["enable_warmup"] is False
+            assert cycle_scope.__exit__.call_count == 2
 
             captured = capsys.readouterr()
             assert "Worker terminated gracefully by signal.\n" in captured.out
@@ -186,14 +199,18 @@ class TestWorkerCommand:
             status=PipelineStatus.COMPLETED,
         )
 
+        main_scope = MagicMock()
+        main_scope.__enter__.return_value = mock_use_case
+        main_scope.__exit__.return_value = None
+
         with (
             patch(
                 "cresmo.presentation.commands.worker.load_fresh_settings",
                 return_value=mock_settings,
             ),
             patch(
-                "cresmo.presentation.commands.worker.build_sync_channel_use_case",
-                return_value=mock_use_case,
+                "cresmo.presentation.commands.worker.open_sync_channel_use_case",
+                return_value=main_scope,
             ),
             patch("tempfile.gettempdir", return_value=str(tmp_path)),
         ):

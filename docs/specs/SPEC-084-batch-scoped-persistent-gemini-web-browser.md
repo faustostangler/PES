@@ -1,7 +1,7 @@
 # SPEC-084: Composition-Root Batch-Scoped Persistent Browser Session for Gemini Web
 
 - **Linked ADR:** [ADR-084](../adr/ADR-084-batch-scoped-persistent-gemini-web-browser.md)
-- **Status:** Draft
+- **Status:** Accepted
 - **Date:** 2026-12-01
 - **Bounded Context:** `cresmo` (`infrastructure/adapters/llm_synthesis`, `bootstrap`, `presentation/commands`)
 

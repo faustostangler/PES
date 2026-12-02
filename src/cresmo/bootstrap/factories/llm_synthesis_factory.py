@@ -101,6 +101,11 @@ def _build_provider_adapter(
         )
 
         gemini_web_settings = providers_settings.gemini_web
+        web_transport = (
+            resolved_wiring.gemini_web_session.execute_turn
+            if resolved_wiring.gemini_web_session is not None
+            else None
+        )
         adapter = GeminiWebLlmSynthesisAdapter(
             config=GeminiWebAdapterConfig(
                 url=gemini_web_settings.url,
@@ -111,6 +116,7 @@ def _build_provider_adapter(
                 browser_channel=gemini_web_settings.browser_channel,
             ),
             telemetry_port=resolved_wiring.telemetry_port,
+            transport=web_transport,
         )
     else:
         raise ValueError(f"Unsupported synthesis provider: '{provider}'.")

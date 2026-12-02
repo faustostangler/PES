@@ -68,14 +68,17 @@ class TestRunHumbleCommand:
             crawl=True,
         )
         mock_settings = MagicMock()
+        mock_scope = MagicMock()
+        mock_scope.__enter__.return_value = mock_uc
+        mock_scope.__exit__.return_value = None
         with (
             patch(
                 "cresmo.presentation.commands.run.load_fresh_settings",
                 return_value=mock_settings,
             ) as mock_settings_loader,
             patch(
-                "cresmo.presentation.commands.run.build_run_synthesis_use_case",
-                return_value=mock_uc,
+                "cresmo.presentation.commands.run.open_run_synthesis_use_case",
+                return_value=mock_scope,
             ) as mock_builder,
         ):
             code = handle_run(req)
@@ -91,7 +94,9 @@ class TestRunHumbleCommand:
             ),
             check_ffmpeg=True,
             enable_warmup=True,
+            enable_batch_session=True,
         )
+        mock_scope.__exit__.assert_called_once()
         mock_uc.execute.assert_called_once()
         assert mock_uc.execute.call_args.args[0] == req
         captured = capsys.readouterr()
@@ -123,7 +128,7 @@ class TestRunHumbleCommand:
                 return_value=MagicMock(),
             ),
             patch(
-                "cresmo.presentation.commands.run.build_run_synthesis_use_case",
+                "cresmo.presentation.commands.run.open_run_synthesis_use_case",
                 side_effect=exc,
             ),
         ):

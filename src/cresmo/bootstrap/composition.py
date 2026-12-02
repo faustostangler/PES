@@ -14,9 +14,10 @@ Conforms to:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from pydantic import TypeAdapter
 
@@ -90,6 +91,11 @@ from cresmo.infrastructure.environment import ensure_runtime_directories
 from cresmo.infrastructure.logging_config import configure_logging
 from cresmo.infrastructure.persistence.sqlite_ledger_adapter import SqliteLedgerAdapter
 
+if TYPE_CHECKING:
+    from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_session import (
+        GeminiWebBrowserSession,
+    )
+
 _SETTINGS_KEY_INGESTION: Final[str] = "ingestion"
 _SETTINGS_KEY_DAYS_LOOKBACK: Final[str] = "days_lookback"
 _SETTINGS_KEY_LLM_SYNTHESIS: Final[str] = "llm_synthesis"
@@ -144,10 +150,30 @@ def load_fresh_settings() -> CresmoSettings:
     return CresmoSettings()
 
 
+@contextmanager
+def _managed_gemini_web_session(
+    settings: CresmoSettings,
+    *,
+    enabled: bool = True,
+) -> Iterator[GeminiWebBrowserSession | None]:
+    """Open a lazy batch-scoped GeminiWebBrowserSession iff gemini_web is configured (ADR-084)."""
+    if not enabled or PROVIDER_GEMINI_WEB not in settings.llm_synthesis.providers:
+        yield None
+        return
+
+    from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_session import (
+        GeminiWebBrowserSession,
+    )
+
+    with GeminiWebBrowserSession() as session:
+        yield session
+
+
 def build_pipeline(
     settings: CresmoSettings | None = None,
     *,
     enable_warmup: bool = False,
+    gemini_web_session: GeminiWebBrowserSession | None = None,
 ) -> CresmoPipeline:
     """Instantiate and wire production infrastructure adapters into CresmoPipeline."""
     resolved = resolve_shared_settings(settings)
@@ -189,6 +215,7 @@ def build_pipeline(
         prompt_provider=prompt_provider,
         metrics_port=metrics_port,
         credential_pool=gemini_api_pool,
+        gemini_web_session=gemini_web_session,
     )
     llm_synthesis_port = build_llm_synthesis_adapter(
         resolved,
@@ -244,10 +271,18 @@ def build_sync_channel_use_case(
     check_ffmpeg: bool = True,
     *,
     enable_warmup: bool = False,
+    gemini_web_session: GeminiWebBrowserSession | None = None,
 ) -> SyncChannelUseCase:
     """Construct SyncChannelUseCase with all ports and dependencies wired."""
     resolved = resolve_shared_settings(settings)
-    pipeline = build_pipeline(resolved, enable_warmup=enable_warmup)
+    if gemini_web_session is not None:
+        pipeline = build_pipeline(
+            resolved,
+            enable_warmup=enable_warmup,
+            gemini_web_session=gemini_web_session,
+        )
+    else:
+        pipeline = build_pipeline(resolved, enable_warmup=enable_warmup)
     preflight_checker = build_preflight_checker(resolved, check_ffmpeg=check_ffmpeg)
 
     if pipeline.ledger_port is None:
@@ -267,6 +302,7 @@ def build_run_synthesis_use_case(
     overrides: RunSynthesisOverrides | None = None,
     check_ffmpeg: bool = True,
     enable_warmup: bool = False,
+    gemini_web_session: GeminiWebBrowserSession | None = None,
 ) -> RunSynthesisUseCase:
     """Construct RunSynthesisUseCase with fail-fast preflight and lazy pipeline factories."""
     resolved = resolve_shared_settings(settings)
@@ -286,11 +322,20 @@ def build_run_synthesis_use_case(
     def _concat_factory(vault_port: VaultRepositoryPort) -> ConcatMasterUseCase:
         return build_concat_master_use_case(settings=resolved, vault_port=vault_port)
 
+    def _pipeline_factory() -> CresmoPipeline:
+        if gemini_web_session is not None:
+            return build_pipeline(
+                settings=resolved,
+                enable_warmup=enable_warmup,
+                gemini_web_session=gemini_web_session,
+            )
+        return build_pipeline(settings=resolved, enable_warmup=enable_warmup)
+
     return RunSynthesisUseCase(
         RunSynthesisDependencies(
             discovery_policy=resolved.to_discovery_policy(),
             preflight_checker=build_preflight_checker(settings=resolved, check_ffmpeg=check_ffmpeg),
-            pipeline_factory=lambda: build_pipeline(settings=resolved, enable_warmup=enable_warmup),
+            pipeline_factory=_pipeline_factory,
             discover_sources_factory=_discover_factory,
             concat_master_factory=_concat_factory,
             runtime_port=build_process_runtime_adapter(),
@@ -304,21 +349,117 @@ def build_sync_batch_use_case(
     *,
     check_ffmpeg: bool = True,
     enable_warmup: bool = False,
+    gemini_web_session: GeminiWebBrowserSession | None = None,
 ) -> SyncBatchUseCase:
     """Construct SyncBatchUseCase with ensured runtime directories, channel sync, and taxonomy."""
     resolved = resolve_shared_settings(settings)
     ensure_runtime_directories(resolved.storage)
-    sync_channel_use_case = build_sync_channel_use_case(
-        settings=resolved,
-        check_ffmpeg=check_ffmpeg,
-        enable_warmup=enable_warmup,
-    )
+    if gemini_web_session is not None:
+        sync_channel_use_case = build_sync_channel_use_case(
+            settings=resolved,
+            check_ffmpeg=check_ffmpeg,
+            enable_warmup=enable_warmup,
+            gemini_web_session=gemini_web_session,
+        )
+    else:
+        sync_channel_use_case = build_sync_channel_use_case(
+            settings=resolved,
+            check_ffmpeg=check_ffmpeg,
+            enable_warmup=enable_warmup,
+        )
     taxonomy_port = build_taxonomy_adapter(resolved.storage)
     return SyncBatchUseCase(
         sync_channel_use_case=sync_channel_use_case,
         default_manifest_path=resolved.storage.playlist_path,
         taxonomy_port=taxonomy_port,
     )
+
+
+@contextmanager
+def open_pipeline(
+    settings: CresmoSettings | None = None,
+    *,
+    enable_warmup: bool = False,
+    enable_batch_session: bool = True,
+) -> Iterator[CresmoPipeline]:
+    """Open CresmoPipeline with Composition-Root batch-scoped browser session (ADR-084)."""
+    resolved = resolve_shared_settings(settings)
+    with _managed_gemini_web_session(
+        resolved,
+        enabled=enable_batch_session,
+    ) as gemini_web_session:
+        yield build_pipeline(
+            settings=resolved,
+            enable_warmup=enable_warmup,
+            gemini_web_session=gemini_web_session,
+        )
+
+
+@contextmanager
+def open_sync_channel_use_case(
+    settings: CresmoSettings | None = None,
+    check_ffmpeg: bool = True,
+    *,
+    enable_warmup: bool = False,
+    enable_batch_session: bool = True,
+) -> Iterator[SyncChannelUseCase]:
+    """Open SyncChannelUseCase with Composition-Root batch-scoped browser session (ADR-084)."""
+    resolved = resolve_shared_settings(settings)
+    with _managed_gemini_web_session(
+        resolved,
+        enabled=enable_batch_session,
+    ) as gemini_web_session:
+        yield build_sync_channel_use_case(
+            settings=resolved,
+            check_ffmpeg=check_ffmpeg,
+            enable_warmup=enable_warmup,
+            gemini_web_session=gemini_web_session,
+        )
+
+
+@contextmanager
+def open_run_synthesis_use_case(
+    settings: CresmoSettings | None = None,
+    *,
+    overrides: RunSynthesisOverrides | None = None,
+    check_ffmpeg: bool = True,
+    enable_warmup: bool = False,
+    enable_batch_session: bool = True,
+) -> Iterator[RunSynthesisUseCase]:
+    """Open RunSynthesisUseCase owning a batch-scoped browser session across all sources (ADR-084)."""
+    resolved = _apply_run_overrides(resolve_shared_settings(settings), overrides)
+    with _managed_gemini_web_session(
+        resolved,
+        enabled=enable_batch_session,
+    ) as gemini_web_session:
+        yield build_run_synthesis_use_case(
+            settings=resolved,
+            check_ffmpeg=check_ffmpeg,
+            enable_warmup=enable_warmup,
+            gemini_web_session=gemini_web_session,
+        )
+
+
+@contextmanager
+def open_sync_batch_use_case(
+    settings: CresmoSettings | None = None,
+    *,
+    check_ffmpeg: bool = True,
+    enable_warmup: bool = False,
+    enable_batch_session: bool = True,
+) -> Iterator[SyncBatchUseCase]:
+    """Open SyncBatchUseCase owning a batch-scoped browser session across all synced targets (ADR-084)."""
+    resolved = resolve_shared_settings(settings)
+    with _managed_gemini_web_session(
+        resolved,
+        enabled=enable_batch_session,
+    ) as gemini_web_session:
+        yield build_sync_batch_use_case(
+            settings=resolved,
+            check_ffmpeg=check_ffmpeg,
+            enable_warmup=enable_warmup,
+            gemini_web_session=gemini_web_session,
+        )
 
 
 __all__ = [
@@ -341,6 +482,10 @@ __all__ = [
     "inspect_gemini_web_profile",
     "load_fresh_settings",
     "load_local_prompt_catalog",
+    "open_pipeline",
+    "open_run_synthesis_use_case",
+    "open_sync_batch_use_case",
+    "open_sync_channel_use_case",
     "resolve_langfuse_client",
     "resolve_shared_settings",
 ]
