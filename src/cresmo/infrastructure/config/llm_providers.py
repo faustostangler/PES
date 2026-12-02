@@ -9,6 +9,7 @@ Conforms to:
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Any, Final
 
@@ -170,10 +171,21 @@ class LlmProvidersSettings(BaseModel):
     typesafe: TypeSafeProviderSettings = Field(default_factory=TypeSafeProviderSettings)
 
 
+def extract_non_empty_secrets(secrets: Sequence[SecretStr]) -> list[str]:
+    """Return stripped non-empty secret string values from a SecretStr sequence."""
+    extracted: list[str] = []
+    for secret_value in secrets:
+        stripped = secret_value.get_secret_value().strip()
+        if stripped:
+            extracted.append(stripped)
+    return extracted
+
+
 __all__ = [
     "GeminiApiProviderSettings",
     "GeminiWebProviderSettings",
     "LlmProvidersSettings",
     "OllamaProviderSettings",
     "TypeSafeProviderSettings",
+    "extract_non_empty_secrets",
 ]

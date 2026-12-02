@@ -11,7 +11,7 @@ Conforms to:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
@@ -22,7 +22,7 @@ from cresmo.application.ports import (
     PromptProviderPort,
     TextEmbeddingPort,
 )
-from cresmo.application.services.preflight import PreflightHealthChecker
+from cresmo.application.services.preflight import PreflightConfig, PreflightHealthChecker
 from cresmo.infrastructure.adapters.media.native_media_ingestion_adapter import (
     NativeMediaIngestionAdapter,
 )
@@ -37,9 +37,14 @@ from cresmo.infrastructure.adapters.system.process_runtime_adapter import (
 )
 from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import JsonTaxonomyCatalogAdapter
 from cresmo.infrastructure.config import (
+    PROVIDER_GEMINI_API,
+    PROVIDER_GEMINI_WEB,
+    PROVIDER_OLLAMA,
+    PROVIDER_TFIDF,
     CresmoSettings,
     GeminiApiProviderSettings,
     StorageSettings,
+    extract_non_empty_secrets,
     resolve_shared_settings,
 )
 from cresmo.infrastructure.environment import discover_cookies_file
@@ -49,11 +54,6 @@ if TYPE_CHECKING:
     from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 
 logger = structlog.get_logger(__name__)
-
-PROVIDER_GEMINI_API: Final[str] = "gemini_api"
-PROVIDER_GEMINI_WEB: Final[str] = "gemini_web"
-PROVIDER_OLLAMA: Final[str] = "ollama"
-PROVIDER_TFIDF: Final[str] = "tfidf"
 
 
 def _resolve_cookie_file(storage: StorageSettings, cookies_file: Path | None) -> Path | None:
@@ -132,16 +132,18 @@ def build_preflight_checker(
     require_gemini_web_profile = resolved.llm_synthesis.providers == (PROVIDER_GEMINI_WEB,)
 
     return PreflightHealthChecker(
-        gemini_api_key=resolved.llm_providers.gemini_api.primary_api_key().get_secret_value(),
-        vault_dir=resolved.storage.vault_dir,
-        sqlite_ledger_path=resolved.storage.sqlite_ledger_path,
+        config=PreflightConfig(
+            gemini_api_key=resolved.llm_providers.gemini_api.primary_api_key().get_secret_value(),
+            vault_dir=resolved.storage.vault_dir,
+            sqlite_ledger_path=resolved.storage.sqlite_ledger_path,
+            check_ffmpeg=check_ffmpeg,
+            require_gemini_api_key=require_gemini_api_key,
+            gemini_web_user_data_dir=resolved.llm_providers.gemini_web.user_data_dir,
+            require_gemini_web_profile=require_gemini_web_profile,
+            service_health_urls=service_health_urls,
+            probe_timeout_seconds=resolved.observability.runtime.preflight_probe_timeout_seconds,
+        ),
         probe_port=PreflightProbeAdapter(),
-        check_ffmpeg=check_ffmpeg,
-        require_gemini_api_key=require_gemini_api_key,
-        gemini_web_user_data_dir=resolved.llm_providers.gemini_web.user_data_dir,
-        require_gemini_web_profile=require_gemini_web_profile,
-        service_health_urls=service_health_urls,
-        probe_timeout_seconds=resolved.observability.runtime.preflight_probe_timeout_seconds,
     )
 
 
@@ -174,9 +176,7 @@ def build_gemini_api_credential_pool(
         if gemini_api is not None
         else resolve_shared_settings(None).llm_providers.gemini_api
     )
-    api_keys = [
-        k.get_secret_value().strip() for k in resolved.api_keys if k.get_secret_value().strip()
-    ]
+    api_keys = extract_non_empty_secrets(resolved.api_keys)
     if not api_keys:
         return None
     return GeminiApiCredentialPool(
@@ -204,8 +204,8 @@ def build_embedding_adapter(
     )
 
     resolved = resolve_shared_settings(settings)
-    emb_cfg = resolved.embeddings
-    provider = emb_cfg.provider
+    embedding_settings = resolved.embeddings
+    provider = embedding_settings.provider
 
     if provider == PROVIDER_TFIDF:
         return TfidfEmbeddingAdapter()
@@ -213,26 +213,22 @@ def build_embedding_adapter(
     if provider == PROVIDER_OLLAMA:
         ollama_adapter = OllamaEmbeddingAdapter(
             base_url=resolved.llm_providers.ollama.base_url,
-            model=emb_cfg.ollama_model,
+            model=embedding_settings.ollama_model,
             timeout_seconds=resolved.llm_providers.ollama.timeout_seconds,
         )
         return ResilientEmbeddingAdapter(ollama_adapter, TfidfEmbeddingAdapter())
 
     if provider == PROVIDER_GEMINI_API:
-        gemini_cfg = resolved.llm_providers.gemini_api
-        api_keys = [
-            k.get_secret_value().strip()
-            for k in gemini_cfg.api_keys
-            if k.get_secret_value().strip()
-        ]
+        gemini_settings = resolved.llm_providers.gemini_api
+        api_keys = extract_non_empty_secrets(gemini_settings.api_keys)
         if credential_pool is None and not api_keys:
             return TfidfEmbeddingAdapter()
         gemini_adapter = GeminiEmbeddingAdapter(
-            model_name=emb_cfg.gemini_model,
-            dimensions=emb_cfg.gemini_dimensions,
+            model_name=embedding_settings.gemini_model,
+            dimensions=embedding_settings.gemini_dimensions,
             credential_pool=credential_pool,
             api_keys=api_keys or None,
-            timeout_seconds=gemini_cfg.timeout_seconds,
+            timeout_seconds=gemini_settings.timeout_seconds,
         )
         return ResilientEmbeddingAdapter(gemini_adapter, TfidfEmbeddingAdapter())
 

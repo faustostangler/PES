@@ -14,7 +14,10 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from cresmo.application.pipeline.coordinator import CresmoPipeline
+from cresmo.application.pipeline.coordinator import (
+    CresmoPipeline,
+    PipelineCoordinatorOptions,
+)
 from cresmo.domain.entities import StageTranscript, UserIdentity
 from cresmo.domain.value_objects import (
     BatchId,
@@ -74,8 +77,10 @@ class TestPipelineTelemetryIntegration:
             media_ingestion_port=media_port,
             vault_port=vault_port,
             stage_runner=runner,
-            ledger_port=ledger_port,
-            telemetry_port=telemetry_adapter,
+            options=PipelineCoordinatorOptions(
+                ledger_port=ledger_port,
+                telemetry_port=telemetry_adapter,
+            ),
         )
 
         return pipeline, exporter, vault_port
@@ -315,8 +320,10 @@ class TestPipelineTelemetryIntegration:
             media_ingestion_port=media_port,
             vault_port=vault_port,
             stage_runner=runner,
-            ledger_port=ledger_port,
-            metrics_port=metrics_adapter,
+            options=PipelineCoordinatorOptions(
+                ledger_port=ledger_port,
+                metrics_port=metrics_adapter,
+            ),
         )
 
         raw = StageTranscript(

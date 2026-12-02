@@ -89,6 +89,19 @@ def build_run_synthesis_use_case(*args: Any, **kwargs: Any) -> Any:
     return _factory(*args, **kwargs)
 
 
+def _build_run_overrides(request: RunSynthesisRequest) -> Any:
+    """Lazily construct RunSynthesisOverrides without eager composition import (ADR-055)."""
+    from cresmo.bootstrap.composition import (  # ADR-055 lazy CLI
+        RunSynthesisOverrides,
+    )
+
+    return RunSynthesisOverrides(
+        lookback_override=request.lookback,
+        llm_synthesis_providers=request.llm_synthesis_providers,
+        llm_judge_providers=request.llm_judge_providers,
+    )
+
+
 def run(
     url: Annotated[
         str | None,
@@ -260,9 +273,7 @@ def handle_run(request: RunSynthesisRequest) -> int:
         settings = load_fresh_settings()
         use_case = build_run_synthesis_use_case(
             settings=settings,
-            lookback_override=request.lookback,
-            llm_synthesis_providers=request.llm_synthesis_providers,
-            llm_judge_providers=request.llm_judge_providers,
+            overrides=_build_run_overrides(request),
             check_ffmpeg=True,
             enable_warmup=not request.dry_run,
         )

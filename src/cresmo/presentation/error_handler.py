@@ -17,6 +17,7 @@ from cresmo.domain.exceptions import (
     CresmoDomainError,
     DomainValidationError,
     IngestionNetworkError,
+    LLMInfrastructureError,
     PreflightError,
     RateLimitExceededError,
 )
@@ -34,6 +35,7 @@ _EXCEPTION_MAPPINGS: Final[tuple[tuple[type[BaseException], int, str], ...]] = (
     (RateLimitExceededError, EXIT_RATE_LIMIT_EXCEEDED, "Rate limit exceeded"),
     (IngestionNetworkError, EXIT_INGESTION_ERROR, "Ingestion network error"),
     (PreflightError, EXIT_CONFIG_OR_USAGE_ERROR, "Preflight error"),
+    (LLMInfrastructureError, EXIT_CONFIG_OR_USAGE_ERROR, "LLM infrastructure error"),
     (DomainValidationError, EXIT_DOMAIN_VALIDATION_ERROR, "Domain validation error"),
     (CresmoDomainError, EXIT_DOMAIN_VALIDATION_ERROR, "Domain validation error"),
     (ValidationError, EXIT_CONFIG_OR_USAGE_ERROR, "Configuration error"),

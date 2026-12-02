@@ -21,6 +21,8 @@ from cresmo.application.ports.telemetry import (
 )
 from cresmo.domain.value_objects.prompt import ChatPrompt
 from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+    GeminiAdapterConfig,
+    GeminiCredentials,
     build_thinking_config,
     resolve_effective_thinking_level,
 )
@@ -113,10 +115,14 @@ class TestGeminiLlmSynthesisAdapter:
         telemetry = InMemoryTelemetryPort()
 
         adapter = GeminiLlmSynthesisAdapter(
-            api_key="test-api-key",
-            model_name="gemini-2.5-flash",
-            max_output_tokens=4096,
-            genai_client=mock_genai_client,
+            config=GeminiAdapterConfig(
+                model="gemini-2.5-flash",
+                max_output_tokens=4096,
+            ),
+            credentials=GeminiCredentials(
+                api_key="test-api-key",
+                client=mock_genai_client,
+            ),
             telemetry_port=telemetry,
         )
 
@@ -152,8 +158,8 @@ class TestGeminiLlmSynthesisAdapter:
         mock_genai_client.models.generate_content.return_value = mock_response
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            genai_client=mock_genai_client,
+            config=GeminiAdapterConfig(model="gemini-3.5-flash-lite"),
+            credentials=GeminiCredentials(client=mock_genai_client),
         )
         adapter.synthesize(prompt=ChatPrompt.single_turn("Default test"))
 
@@ -165,9 +171,8 @@ class TestGeminiLlmSynthesisAdapter:
         )
 
         minimal_adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            thinking_level="minimal",
-            genai_client=mock_genai_client,
+            config=GeminiAdapterConfig(model="gemini-3.5-flash-lite", thinking_level="minimal"),
+            credentials=GeminiCredentials(client=mock_genai_client),
         )
         minimal_adapter.synthesize(prompt=ChatPrompt.single_turn("Minimal test"))
         override_call_kwargs = mock_genai_client.models.generate_content.call_args[1]
@@ -185,7 +190,7 @@ class TestGeminiLlmSynthesisAdapter:
         telemetry = InMemoryTelemetryPort()
 
         adapter = GeminiLlmSynthesisAdapter(
-            genai_client=mock_genai_client,
+            credentials=GeminiCredentials(client=mock_genai_client),
             telemetry_port=telemetry,
         )
 
@@ -225,7 +230,8 @@ class TestGeminiLlmSynthesisAdapter:
         telemetry = InMemoryTelemetryPort()
 
         adapter = GeminiLlmSynthesisAdapter(
-            genai_client=mock_genai_client, telemetry_port=telemetry
+            credentials=GeminiCredentials(client=mock_genai_client),
+            telemetry_port=telemetry,
         )
         adapter.synthesize(prompt=ChatPrompt.single_turn("Reasoned prompt"))
 
@@ -244,8 +250,8 @@ class TestGeminiLlmSynthesisAdapter:
         ]
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-2.5-flash",
-            genai_client=mock_genai_client,
+            config=GeminiAdapterConfig(model="gemini-2.5-flash"),
+            credentials=GeminiCredentials(client=mock_genai_client),
         )
 
         result = adapter.synthesize(prompt=ChatPrompt.single_turn("Test retry"))
@@ -261,9 +267,11 @@ class TestGeminiLlmSynthesisAdapter:
         ]
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            fallback_model_name="gemini-3.1-flash-lite",
-            genai_client=mock_genai_client,
+            config=GeminiAdapterConfig(
+                model="gemini-3.5-flash-lite",
+                fallback_model="gemini-3.1-flash-lite",
+            ),
+            credentials=GeminiCredentials(client=mock_genai_client),
         )
 
         result = adapter.synthesize(prompt=ChatPrompt.single_turn("Test fallback"))
@@ -279,9 +287,8 @@ class TestGeminiLlmSynthesisAdapter:
         mock_genai_client.models.generate_content.side_effect = ValueError("Fatal model error")
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            fallback_model_name=None,
-            genai_client=mock_genai_client,
+            config=GeminiAdapterConfig(model="gemini-3.5-flash-lite", fallback_model=None),
+            credentials=GeminiCredentials(client=mock_genai_client),
         )
 
         with pytest.raises(ValueError, match="Fatal model error"):
@@ -292,9 +299,11 @@ class TestGeminiLlmSynthesisAdapter:
         mock_genai_client.models.generate_content.side_effect = ValueError("Same model error")
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            fallback_model_name="gemini-3.5-flash-lite",
-            genai_client=mock_genai_client,
+            config=GeminiAdapterConfig(
+                model="gemini-3.5-flash-lite",
+                fallback_model="gemini-3.5-flash-lite",
+            ),
+            credentials=GeminiCredentials(client=mock_genai_client),
         )
 
         with pytest.raises(ValueError, match="Same model error"):
@@ -307,7 +316,7 @@ class TestGeminiLlmSynthesisAdapter:
         telemetry = InMemoryTelemetryPort()
 
         adapter = GeminiLlmSynthesisAdapter(
-            genai_client=mock_genai_client,
+            credentials=GeminiCredentials(client=mock_genai_client),
             telemetry_port=telemetry,
         )
         adapter.synthesize(prompt=ChatPrompt.single_turn("One two three four five"))
@@ -321,15 +330,16 @@ class TestGeminiLlmSynthesisAdapter:
         mock_genai_client = MagicMock()
         mock_genai_client.models.generate_content.return_value = mock_response
 
-        adapter = GeminiLlmSynthesisAdapter(genai_client=mock_genai_client)
+        adapter = GeminiLlmSynthesisAdapter(
+            credentials=GeminiCredentials(client=mock_genai_client)
+        )
         assert isinstance(adapter._telemetry, NoOpTelemetryPort)
         assert adapter.synthesize(prompt=ChatPrompt.single_turn("NoOp test")) == "Output text"
 
     def test_init_creates_genai_client_when_none(self) -> None:
         with patch("google.genai.Client") as mock_client_cls:
             adapter = GeminiLlmSynthesisAdapter(
-                api_key="secret-key",
-                genai_client=None,
+                credentials=GeminiCredentials(api_key="secret-key", client=None),
             )
             mock_client_cls.assert_called_once()
             call_kwargs = mock_client_cls.call_args.kwargs
@@ -339,9 +349,9 @@ class TestGeminiLlmSynthesisAdapter:
 
     def test_default_initialization_attributes(self) -> None:
         mock_client = MagicMock()
-        adapter = GeminiLlmSynthesisAdapter(genai_client=mock_client)
-        assert adapter.model_name == "gemini-3.5-flash-lite"
-        assert adapter.fallback_model_name == "gemini-3.6-flash"
+        adapter = GeminiLlmSynthesisAdapter(credentials=GeminiCredentials(client=mock_client))
+        assert adapter.model == "gemini-3.5-flash-lite"
+        assert adapter.fallback_model == "gemini-3.6-flash"
         assert adapter.max_output_tokens == 32_768
         assert adapter.thinking_level == "low"
         assert not hasattr(adapter, "default_temperature")
@@ -361,9 +371,11 @@ class TestGeminiLlmSynthesisAdapter:
         ]
 
         adapter = GeminiLlmSynthesisAdapter(
-            genai_client=mock_client,
-            model_name="gemini-3.5-flash-lite",
-            fallback_model_name="gemini-3.1-flash-lite",
+            config=GeminiAdapterConfig(
+                model="gemini-3.5-flash-lite",
+                fallback_model="gemini-3.1-flash-lite",
+            ),
+            credentials=GeminiCredentials(client=mock_client),
         )
 
         res = adapter.synthesize(ChatPrompt.single_turn("trigger fallback"))
@@ -387,7 +399,7 @@ class TestGeminiLlmSynthesisAdapter:
         clients = {"k1": client1, "k2": client2}
         pool = GeminiApiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
-        adapter = GeminiLlmSynthesisAdapter(credential_pool=pool)
+        adapter = GeminiLlmSynthesisAdapter(credentials=GeminiCredentials(credential_pool=pool))
         result = adapter.synthesize(ChatPrompt.single_turn("Testing 429 failover"))
 
         assert result == "Success from secondary key"
@@ -409,7 +421,7 @@ class TestGeminiLlmSynthesisAdapter:
         clients = {"k1": client1, "k2": client2}
         pool = GeminiApiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
-        adapter = GeminiLlmSynthesisAdapter(credential_pool=pool)
+        adapter = GeminiLlmSynthesisAdapter(credentials=GeminiCredentials(credential_pool=pool))
         result = adapter.synthesize(ChatPrompt.single_turn("Testing 503 retention"))
 
         assert result == "Recovered from 503"
@@ -424,13 +436,15 @@ class TestGeminiLlmSynthesisAdapter:
         mock_client.models.generate_content.return_value = mock_response
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini:gemini-3.8-flash",
-            fallback_model_name="gemini:gemini-3.8-flash",
-            genai_client=mock_client,
+            config=GeminiAdapterConfig(
+                model="gemini:gemini-3.8-flash",
+                fallback_model="gemini:gemini-3.8-flash",
+            ),
+            credentials=GeminiCredentials(client=mock_client),
         )
 
-        assert adapter.model_name == "gemini-3.8-flash"
-        assert adapter.fallback_model_name == "gemini-3.8-flash"
+        assert adapter.model == "gemini-3.8-flash"
+        assert adapter.fallback_model == "gemini-3.8-flash"
 
         result = adapter.synthesize(prompt=ChatPrompt.single_turn("Normalize model name"))
         assert result == "Normalized output"
@@ -447,10 +461,12 @@ class TestGeminiLlmSynthesisAdapter:
         ]
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-4-hydrogen",
-            fallback_model_name="gemini-3.6-flash",
-            thinking_level="xhigh",
-            genai_client=mock_client,
+            config=GeminiAdapterConfig(
+                model="gemini-4-hydrogen",
+                fallback_model="gemini-3.6-flash",
+                thinking_level="xhigh",
+            ),
+            credentials=GeminiCredentials(client=mock_client),
         )
         result = adapter.synthesize(prompt=ChatPrompt.single_turn("Fallback clamping test"))
         assert result == "Fallback clamped"
@@ -516,7 +532,10 @@ class TestAdr065StageScopedGenerationTelemetry:
         mock_client.models.generate_content.return_value = mock_response
         telemetry = InMemoryTelemetryPort()
 
-        adapter = GeminiLlmSynthesisAdapter(genai_client=mock_client, telemetry_port=telemetry)
+        adapter = GeminiLlmSynthesisAdapter(
+            credentials=GeminiCredentials(client=mock_client),
+            telemetry_port=telemetry,
+        )
 
         assert adapter.synthesize(ChatPrompt.single_turn("Standalone call")) == "Stage output"
         with active_telemetry_stage("fluid_prose"):
@@ -540,9 +559,11 @@ class TestAdr065StageScopedGenerationTelemetry:
         telemetry = InMemoryTelemetryPort()
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            fallback_model_name="gemini-3.6-flash",
-            genai_client=mock_client,
+            config=GeminiAdapterConfig(
+                model="gemini-3.5-flash-lite",
+                fallback_model="gemini-3.6-flash",
+            ),
+            credentials=GeminiCredentials(client=mock_client),
             telemetry_port=telemetry,
         )
 
@@ -579,9 +600,11 @@ class TestAdr065StageScopedGenerationTelemetry:
         )
         pool = GeminiApiCredentialPool(keys=["k1"], client_factory=lambda _: client1)
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            fallback_model_name="gemini-3.6-flash",
-            credential_pool=pool,
+            config=GeminiAdapterConfig(
+                model="gemini-3.5-flash-lite",
+                fallback_model="gemini-3.6-flash",
+            ),
+            credentials=GeminiCredentials(credential_pool=pool),
         )
 
         with pytest.raises(CredentialPoolExhaustedError):
@@ -600,9 +623,11 @@ class TestAdr065StageScopedGenerationTelemetry:
         telemetry = InMemoryTelemetryPort()
 
         adapter = GeminiLlmSynthesisAdapter(
-            model_name="gemini-3.5-flash-lite",
-            fallback_model_name="gemini-3.6-flash",
-            genai_client=mock_client,
+            config=GeminiAdapterConfig(
+                model="gemini-3.5-flash-lite",
+                fallback_model="gemini-3.6-flash",
+            ),
+            credentials=GeminiCredentials(client=mock_client),
             telemetry_port=telemetry,
         )
 

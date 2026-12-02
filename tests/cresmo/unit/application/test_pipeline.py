@@ -14,7 +14,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from cresmo.application.pipeline.coordinator import CresmoPipeline
+from cresmo.application.pipeline.coordinator import (
+    CresmoPipeline,
+    PipelineCoordinatorOptions,
+)
 from cresmo.application.pipeline.models import PipelineDependencies, PipelineResult
 from cresmo.application.pipeline.stage_factory import StageFactory
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
@@ -68,7 +71,7 @@ def _make_pipeline(
         media_ingestion_port=media_ingestion_port,
         vault_port=vault_port,
         stage_runner=runner,
-        ledger_port=ledger_port,
+        options=PipelineCoordinatorOptions(ledger_port=ledger_port),
     )
 
 

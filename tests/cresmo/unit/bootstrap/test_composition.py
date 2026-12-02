@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import ANY, MagicMock, patch
 
 import pytest
+import structlog.testing
 from pydantic import SecretStr
 
 from cresmo.application.pipeline.coordinator import CresmoPipeline
@@ -32,6 +33,7 @@ from cresmo.application.use_cases.indexing.index_raw_transcripts import IndexRaw
 from cresmo.application.use_cases.sync_channel import SyncChannelUseCase
 from cresmo.application.use_cases.unify_duplicate_notes import UnifyDuplicateNotesUseCase
 from cresmo.bootstrap.composition import (
+    RunSynthesisOverrides,
     build_anonymizer_adapter,
     build_concat_master_use_case,
     build_discover_batch_sources_use_case,
@@ -51,6 +53,7 @@ from cresmo.bootstrap.factories.llm_synthesis_factory import (
     build_critique_adapter,
     build_llm_synthesis_adapter,
 )
+from cresmo.bootstrap.factories.llm_wiring import LlmWiringContext
 from cresmo.bootstrap.factories.telemetry_factory import (
     _build_mask_hook,
     _build_should_export_span,
@@ -94,6 +97,7 @@ from cresmo.infrastructure.config import (
     LangfuseSettings,
     LlmJudgeSettings,
     LlmProvidersSettings,
+    LlmSynthesisSettings,
     ObservabilitySettings,
     PipelineSettings,
     PrometheusSettings,
@@ -117,6 +121,7 @@ class TestCompositionRoot:
                     api_keys=(SecretStr("TEST_FAKE_KEY_FOR_COMPOSITION"),)
                 ),
             ),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_api",)),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             pipeline=PipelineSettings(batch_size=7),
         )
@@ -142,10 +147,8 @@ class TestCompositionRoot:
             build_pipeline(settings=test_settings)
             mock_build_judge.assert_called_once()
             _, kwargs = mock_build_judge.call_args
-            assert "prompt_provider" in kwargs
-            assert kwargs["prompt_provider"] is not None
-            assert "metrics_port" in kwargs
-            assert kwargs["metrics_port"] is not None
+            assert kwargs["wiring"].prompt_provider is not None
+            assert kwargs["wiring"].metrics_port is not None
 
     def test_build_preflight_checker(self, test_settings: CresmoSettings) -> None:
         checker = build_preflight_checker(settings=test_settings, check_ffmpeg=False)
@@ -210,6 +213,7 @@ class TestCompositionRoot:
             llm_providers=LlmProvidersSettings(
                 gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
             ),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_api",)),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
                 langfuse=LangfuseSettings(
@@ -276,14 +280,13 @@ class TestCompositionRoot:
             )
             assert pipeline.stage_runner.ledger_port is pipeline.ledger_port
 
-    def test_build_pipeline_skips_langfuse_when_probe_fails(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_build_pipeline_skips_langfuse_when_probe_fails(self, tmp_path: Path) -> None:
         settings_with_langfuse = CresmoSettings(
             _env_file=None,
             llm_providers=LlmProvidersSettings(
                 gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
             ),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_api",)),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
                 langfuse=LangfuseSettings(
@@ -294,8 +297,12 @@ class TestCompositionRoot:
             ),
         )
 
-        with patch(
-            "cresmo.bootstrap.factories.telemetry_factory.probe_langfuse_ready", return_value=False
+        with (
+            patch(
+                "cresmo.bootstrap.factories.telemetry_factory.probe_langfuse_ready",
+                return_value=False,
+            ),
+            structlog.testing.capture_logs() as captured_logs,
         ):
             pipeline = build_pipeline(settings=settings_with_langfuse)
             assert isinstance(pipeline, CresmoPipeline)
@@ -310,12 +317,12 @@ class TestCompositionRoot:
                 NoOpTelemetryPort,
             )
 
-        captured = capsys.readouterr()
-        assert "Langfuse server at 'http://localhost:3000' is unreachable" in captured.err
-        assert "Telemetry bypassed to prevent OpenTelemetry retry loops.\n" in captured.err
-        assert (
-            "To enable observability: docker compose -f docker-compose.langfuse.yml up -d\n"
-            in captured.err
+        assert any(
+            entry.get("event") == "langfuse_preflight_unreachable"
+            and entry.get("host") == "http://localhost:3000"
+            and "docker compose -f docker-compose.langfuse.yml up -d"
+            in str(entry.get("remediation", ""))
+            for entry in captured_logs
         )
 
     def test_build_pipeline_with_langfuse_import_or_init_error(
@@ -328,6 +335,7 @@ class TestCompositionRoot:
             llm_providers=LlmProvidersSettings(
                 gemini_api=GeminiApiProviderSettings(api_keys=(SecretStr("TEST_KEY"),))
             ),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_api",)),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
             observability=ObservabilitySettings(
                 langfuse=LangfuseSettings(
@@ -472,9 +480,7 @@ class TestCompositionRoot:
                 timeout_seconds=0.5,
             )
 
-    def test_resolve_langfuse_client_preflight_timeout_wiring(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_resolve_langfuse_client_preflight_timeout_wiring(self) -> None:
         o1 = ObservabilitySettings(
             langfuse=LangfuseSettings(
                 public_key="pk-1",
@@ -482,18 +488,20 @@ class TestCompositionRoot:
                 host="http://host1:3000",
             ),
         )
-        with patch(
-            "cresmo.bootstrap.factories.telemetry_factory.probe_langfuse_ready", return_value=False
-        ) as mock_probe:
+        with (
+            patch(
+                "cresmo.bootstrap.factories.telemetry_factory.probe_langfuse_ready",
+                return_value=False,
+            ) as mock_probe,
+            structlog.testing.capture_logs() as captured_logs,
+        ):
             assert resolve_langfuse_client(o1) is None
             mock_probe.assert_called_once_with("http://host1:3000", timeout_seconds=2.0)
-            captured = capsys.readouterr()
-            expected_msg = (
-                f"[preflight] Langfuse server at '{o1.langfuse.host}' is unreachable. "
-                "Telemetry bypassed to prevent OpenTelemetry retry loops.\n"
-                "            To enable observability: docker compose -f docker-compose.langfuse.yml up -d\n"
+            assert any(
+                entry.get("event") == "langfuse_preflight_unreachable"
+                and entry.get("host") == "http://host1:3000"
+                for entry in captured_logs
             )
-            assert captured.err == expected_msg
 
         o2 = ObservabilitySettings(
             langfuse=LangfuseSettings(
@@ -538,8 +546,10 @@ class TestCompositionRoot:
         )
         uc = build_run_synthesis_use_case(
             settings=settings_no_key,
-            llm_synthesis_providers=("ollama",),
-            llm_judge_providers=("ollama",),
+            overrides=RunSynthesisOverrides(
+                llm_synthesis_providers=("ollama",),
+                llm_judge_providers=("ollama",),
+            ),
             check_ffmpeg=False,
         )
         assert uc._preflight_checker.check_all().is_healthy is True
@@ -556,7 +566,7 @@ class TestCompositionRoot:
         with pytest.raises(ValidationError):
             build_run_synthesis_use_case(
                 settings=settings_no_key,
-                llm_synthesis_providers=("invalid-vendor",),
+                overrides=RunSynthesisOverrides(llm_synthesis_providers=("invalid-vendor",)),
                 check_ffmpeg=False,
             )
 
@@ -641,10 +651,12 @@ class TestCompositionRoot:
         self, test_settings: CresmoSettings
     ) -> None:
         gemini_adapter = build_llm_synthesis_adapter(
-            test_settings, providers=("gemini_api",), telemetry_port=None
+            test_settings,
+            providers=("gemini_api",),
+            wiring=LlmWiringContext(telemetry_port=None),
         )
         assert isinstance(gemini_adapter, GeminiLlmSynthesisAdapter)
-        assert gemini_adapter.model_name == test_settings.llm_synthesis.gemini_api.model
+        assert gemini_adapter.model == test_settings.llm_synthesis.gemini_api.model
 
         ollama_adapter = build_llm_synthesis_adapter(test_settings, providers=("ollama",))
         assert isinstance(ollama_adapter, OllamaLlmSynthesisAdapter)
@@ -666,7 +678,9 @@ class TestCompositionRoot:
         assert "LANGFUSE_HOST" not in os.environ
         assert "OTEL_EXPORTER_OTLP_TIMEOUT" not in os.environ
 
-    def test_build_should_export_span_filtering(self) -> None:
+    def test_build_should_export_span_filtering(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
         predicate = _build_should_export_span()
 
         with patch(
@@ -696,6 +710,8 @@ class TestCompositionRoot:
 
             span_no_scope = SimpleNamespace()
             assert predicate(span_no_scope) is False
+
+        assert capsys.readouterr().out == ""
 
     def test_build_mask_hook_filtering_and_patching(self) -> None:
         assert _build_mask_hook(None) is None
@@ -933,16 +949,21 @@ class TestCompositionRoot:
             mock_pool_builder.assert_called_once_with(test_settings.llm_providers.gemini_api)
             mock_synth.assert_called_once_with(
                 test_settings,
-                telemetry_port=mock_tel_adapter,
-                credential_pool=mock_pool,
-                metrics_port=ANY,
+                wiring=LlmWiringContext(
+                    telemetry_port=mock_tel_adapter,
+                    prompt_provider=mock_prompt_prov,
+                    metrics_port=ANY,
+                    credential_pool=mock_pool,
+                ),
             )
             mock_judge.assert_called_once_with(
                 test_settings,
-                telemetry_port=mock_tel_adapter,
-                prompt_provider=mock_prompt_prov,
-                metrics_port=ANY,
-                credential_pool=mock_pool,
+                wiring=LlmWiringContext(
+                    telemetry_port=mock_tel_adapter,
+                    prompt_provider=mock_prompt_prov,
+                    metrics_port=ANY,
+                    credential_pool=mock_pool,
+                ),
             )
             mock_critique.assert_called_once_with(
                 llm_synthesis_port=mock_synth_adapter,
@@ -970,10 +991,13 @@ class TestCompositionRoot:
                     timeout_seconds=180.0,
                 ),
             ),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_api",)),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
         )
 
-        synthesis_adapter = build_llm_synthesis_adapter(settings, telemetry_port=None)
+        synthesis_adapter = build_llm_synthesis_adapter(
+            settings, wiring=LlmWiringContext(telemetry_port=None)
+        )
         assert isinstance(synthesis_adapter, GeminiLlmSynthesisAdapter)
         assert synthesis_adapter.timeout_seconds == 180.0
         assert synthesis_adapter._pool is not None
@@ -991,6 +1015,7 @@ class TestCompositionRoot:
                 ),
             ),
             storage=StorageSettings(vault_dir=tmp_path / "vault", data_dir=tmp_path / "data"),
+            llm_synthesis=LlmSynthesisSettings(providers=("gemini_api",)),
             llm_judge=LlmJudgeSettings(providers=("gemini_api", "ollama")),
             observability=ObservabilitySettings(prometheus=PrometheusSettings(enabled=False)),
         )
@@ -1010,7 +1035,7 @@ class TestCompositionRoot:
         assert isinstance(composite, FallbackLlmJudgeAdapter)
         primary_metric = composite.providers[0]
         assert isinstance(primary_metric, MetricsLlmJudgeDecorator)
-        primary_judge = primary_metric._inner_judge
+        primary_judge = primary_metric._inner
         assert isinstance(primary_judge, GeminiLlmJudgeAdapter)
 
         assert synthesis_adapter._pool is primary_judge._pool

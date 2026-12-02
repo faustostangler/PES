@@ -110,8 +110,7 @@ def _build_should_export_span() -> Callable[[Any], bool]:
         export = is_default or is_cresmo
         if export:
             reason = "default" if is_default else "cresmo"
-            # KEEP FOR NOW (TEMPORARY): Retain span export debug output during ADR-070 OTel verification; remove once stabilized.
-            print(f"[SPAN DEBUG] name={span_name!r} reason={reason}")
+            logger.debug("otel_span_export", span_name=span_name, reason=reason)
         return export
 
     return should_export_cresmo_span
@@ -132,8 +131,10 @@ def _build_mask_hook(
             raw_attrs = span.attributes or {}
             sanitized = anonymizer.mask_mapping(raw_attrs)
             if sanitized != raw_attrs:
-                delete_attrs = [k for k in raw_attrs if k not in sanitized]
-                set_attributes = {k: v for k, v in sanitized.items() if raw_attrs.get(k) != v}
+                delete_attrs = [key for key in raw_attrs if key not in sanitized]
+                set_attributes = {
+                    key: value for key, value in sanitized.items() if raw_attrs.get(key) != value
+                }
                 span_patches[identifier] = OtelSpanPatch(
                     delete_attributes=tuple(delete_attrs),
                     set_attributes=set_attributes,
@@ -145,12 +146,12 @@ def _build_mask_hook(
 
 def _resolve_langfuse_class() -> Any:
     """Resolve active Langfuse class lazily, supporting test mocks and patches (ADR-055)."""
-    cur = globals().get(_LANGFUSE_CLASS_NAME)
-    if cur is not None and cur is not _LAZY_LANGFUSE_SENTINEL:
-        return cur
-    mod = sys.modules.get(_LANGFUSE_MODULE_NAME)
-    if mod is not None and hasattr(mod, _LANGFUSE_CLASS_NAME):
-        return getattr(mod, _LANGFUSE_CLASS_NAME)
+    current = globals().get(_LANGFUSE_CLASS_NAME)
+    if current is not None and current is not _LAZY_LANGFUSE_SENTINEL:
+        return current
+    langfuse_module = sys.modules.get(_LANGFUSE_MODULE_NAME)
+    if langfuse_module is not None and hasattr(langfuse_module, _LANGFUSE_CLASS_NAME):
+        return getattr(langfuse_module, _LANGFUSE_CLASS_NAME)
     from langfuse import Langfuse as _RealLangfuse
 
     return _RealLangfuse
@@ -190,36 +191,36 @@ def resolve_langfuse_client(
     Returns:
         Configured Langfuse client instance or None if not configured/unreachable.
     """
-    langfuse_cfg = settings.langfuse
-    runtime_cfg = settings.runtime
-    if not (langfuse_cfg.public_key and langfuse_cfg.secret_key.get_secret_value()):
+    langfuse_settings = settings.langfuse
+    runtime_settings = settings.runtime
+    if not (langfuse_settings.public_key and langfuse_settings.secret_key.get_secret_value()):
         return None
 
     # Active Preflight Probe
-    if runtime_cfg.enable_preflight_probes and not probe_langfuse_ready(
-        langfuse_cfg.host, timeout_seconds=runtime_cfg.preflight_probe_timeout_seconds
+    if runtime_settings.enable_preflight_probes and not probe_langfuse_ready(
+        langfuse_settings.host, timeout_seconds=runtime_settings.preflight_probe_timeout_seconds
     ):
-        sys.stderr.write(
-            f"[preflight] Langfuse server at '{langfuse_cfg.host}' is unreachable. "
-            "Telemetry bypassed to prevent OpenTelemetry retry loops.\n"
-            "            To enable observability: docker compose -f docker-compose.langfuse.yml up -d\n"
+        logger.warning(
+            "langfuse_preflight_unreachable",
+            host=langfuse_settings.host,
+            remediation="docker compose -f docker-compose.langfuse.yml up -d",
         )
         _clean_langfuse_env()
         return None
 
     try:
-        timeout_sec = langfuse_cfg.timeout_seconds
-        resolved_env = langfuse_cfg.environment
-        os.environ[_LANGFUSE_ENV_KEY_PUBLIC] = langfuse_cfg.public_key
-        os.environ[_LANGFUSE_ENV_KEY_SECRET] = langfuse_cfg.secret_key.get_secret_value()
-        os.environ[_LANGFUSE_ENV_KEY_HOST] = langfuse_cfg.host
+        timeout_sec = langfuse_settings.timeout_seconds
+        resolved_env = langfuse_settings.environment
+        os.environ[_LANGFUSE_ENV_KEY_PUBLIC] = langfuse_settings.public_key
+        os.environ[_LANGFUSE_ENV_KEY_SECRET] = langfuse_settings.secret_key.get_secret_value()
+        os.environ[_LANGFUSE_ENV_KEY_HOST] = langfuse_settings.host
         os.environ[_LANGFUSE_ENV_KEY_TRACING_ENV] = resolved_env
         os.environ[_OTEL_ENV_KEY_EXPORTER_TIMEOUT] = str(timeout_sec)
 
         init_kwargs: dict[str, Any] = {
-            "public_key": langfuse_cfg.public_key,
-            "secret_key": langfuse_cfg.secret_key.get_secret_value(),
-            "host": langfuse_cfg.host,
+            "public_key": langfuse_settings.public_key,
+            "secret_key": langfuse_settings.secret_key.get_secret_value(),
+            "host": langfuse_settings.host,
             "timeout": timeout_sec,
             "should_export_span": _build_should_export_span(),
             "environment": resolved_env,

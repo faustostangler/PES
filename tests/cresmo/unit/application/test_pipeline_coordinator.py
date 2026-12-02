@@ -16,7 +16,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from cresmo.application.pipeline.coordinator import CresmoPipeline
+from cresmo.application.pipeline.coordinator import (
+    CresmoPipeline,
+    PipelineCoordinatorOptions,
+)
 from cresmo.application.pipeline.models import PipelineResult
 from cresmo.application.pipeline.stage_factory import StageFactory
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
@@ -145,10 +148,12 @@ class TestCresmoPipelineInitializationAndProperties:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            telemetry_port=mock_t,
-            metrics_port=mock_m,
-            ledger_port=mock_ledger,
-            taxonomy_port=mock_taxonomy,
+            options=PipelineCoordinatorOptions(
+                telemetry_port=mock_t,
+                metrics_port=mock_m,
+                ledger_port=mock_ledger,
+                taxonomy_port=mock_taxonomy,
+            ),
         )
 
         assert pipeline.taxonomy_port is mock_taxonomy
@@ -234,8 +239,10 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            telemetry_port=telemetry,
-            metrics_port=mock_m,
+            options=PipelineCoordinatorOptions(
+                telemetry_port=telemetry,
+                metrics_port=mock_m,
+            ),
         )
 
         user = UserIdentity.worker()
@@ -351,10 +358,7 @@ class TestCresmoPipelineExecutionAndIdempotency:
         assert output_payload["cache_hit_ratio"] == 0.0
         assert output_payload["force_reprocess"] is False
         assert output_payload["expansion_max_passes"] == 3
-        assert (
-            capsys.readouterr().out
-            == "[STAGE] gap_filler\n[STAGE] long_expander\n[STAGE] wide_expander\n"
-        )
+        assert capsys.readouterr().out == ""
         mock_m.increment_counter.assert_called_once_with(
             MetricName.TRANSCRIPTS_PROCESSED,
             1.0,
@@ -421,8 +425,8 @@ class TestCresmoPipelineExecutionAndIdempotency:
         pipeline = CresmoPipeline(
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
-            telemetry_port=telemetry,
             stage_runner=mock_runner,
+            options=PipelineCoordinatorOptions(telemetry_port=telemetry),
         )
         with caplog.at_level("INFO"):
             res = pipeline.execute(
@@ -469,8 +473,10 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            telemetry_port=telemetry,
-            metrics_port=mock_m,
+            options=PipelineCoordinatorOptions(
+                telemetry_port=telemetry,
+                metrics_port=mock_m,
+            ),
         )
 
         res = pipeline.execute(raw_bare, user=None, batch_id="  str_batch_id  ")
@@ -523,7 +529,7 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=MagicMock(spec=MediaIngestionPort),
             vault_port=MagicMock(spec=VaultRepositoryPort),
             stage_runner=mock_runner,
-            telemetry_port=telemetry,
+            options=PipelineCoordinatorOptions(telemetry_port=telemetry),
         )
 
         pipeline.execute(raw_one_word)
@@ -562,7 +568,7 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=MagicMock(spec=MediaIngestionPort),
             vault_port=MagicMock(spec=VaultRepositoryPort),
             stage_runner=mock_runner,
-            telemetry_port=telemetry,
+            options=PipelineCoordinatorOptions(telemetry_port=telemetry),
         )
 
         pipeline.execute(raw)
@@ -602,7 +608,7 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=MagicMock(spec=MediaIngestionPort),
             vault_port=MagicMock(spec=VaultRepositoryPort),
             stage_runner=mock_runner,
-            telemetry_port=telemetry,
+            options=PipelineCoordinatorOptions(telemetry_port=telemetry),
         )
 
         pipeline.execute(raw, force_reprocess=True)
@@ -677,9 +683,11 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            ledger_port=mock_ledger,
-            telemetry_port=telemetry,
-            metrics_port=mock_m,
+            options=PipelineCoordinatorOptions(
+                ledger_port=mock_ledger,
+                telemetry_port=telemetry,
+                metrics_port=mock_m,
+            ),
         )
 
         res = pipeline.execute(sample_source_transcript, force_reprocess=False)
@@ -742,8 +750,10 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=MagicMock(spec=MediaIngestionPort),
             vault_port=MagicMock(spec=VaultRepositoryPort),
             stage_runner=mock_runner,
-            ledger_port=mock_ledger,
-            metrics_port=mock_m,
+            options=PipelineCoordinatorOptions(
+                ledger_port=mock_ledger,
+                metrics_port=mock_m,
+            ),
         )
 
         res = pipeline.execute(raw_no_chid)
@@ -776,8 +786,10 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            ledger_port=mock_ledger,
-            telemetry_port=mock_t,
+            options=PipelineCoordinatorOptions(
+                ledger_port=mock_ledger,
+                telemetry_port=mock_t,
+            ),
         )
 
         res = pipeline.execute(sample_source_transcript, force_reprocess=True)
@@ -798,7 +810,7 @@ class TestCresmoPipelineExecutionAndIdempotency:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            telemetry_port=mock_t,
+            options=PipelineCoordinatorOptions(telemetry_port=mock_t),
         )
 
         with pytest.raises(RuntimeError, match="Stage execution died"):
@@ -1137,7 +1149,7 @@ class TestCresmoPipelineRunForSources:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            telemetry_port=telemetry,
+            options=PipelineCoordinatorOptions(telemetry_port=telemetry),
         )
 
         result = pipeline.execute(raw, force_reprocess=True)
@@ -1189,7 +1201,7 @@ class TestCresmoPipelineRunForSources:
             media_ingestion_port=mock_ingestion,
             vault_port=mock_vault,
             stage_runner=mock_runner,
-            ledger_port=mock_ledger,
+            options=PipelineCoordinatorOptions(ledger_port=mock_ledger),
         )
         pipeline.execute(raw_http, force_reprocess=True)
 
@@ -1257,3 +1269,31 @@ class TestCresmoPipelineRunForSources:
 
         assert mock_ledger.save_entry.call_count == 1
         assert mock_ledger.save_entry.call_args_list[0].args[0].status == PipelineStatus.RUNNING
+
+    def test_execute_emits_zero_stdout(self, capsys: pytest.CaptureFixture[str]) -> None:
+        mock_ingestion = MagicMock(spec=MediaIngestionPort)
+        mock_vault = MagicMock(spec=VaultRepositoryPort)
+        mock_vault.get_stage_transcript.return_value = None
+        mock_runner = MagicMock(spec=PipelineStageRunner)
+        mock_runner.telemetry_port = NoOpTelemetryPort()
+        mock_runner.metrics_port = NoOpMetricsPort()
+
+        raw = StageTranscript(
+            channel=Channel(name="CleanStdoutChan", id=ChannelId("UC_clean")),
+            provenance=MediaProvenance(url="https://example.com/clean"),
+            content=Content(id=ContentId("c_clean"), title="Clean Title", text="Raw body."),
+        )
+        mock_runner.execute_stage.side_effect = lambda _step, source, **_kw: StageTranscript(
+            channel=source.channel,
+            provenance=source.provenance,
+            content=Content(id=source.content.id, title=source.content.title, text="Expanded"),
+        )
+
+        pipeline = CresmoPipeline(
+            media_ingestion_port=mock_ingestion,
+            vault_port=mock_vault,
+            stage_runner=mock_runner,
+        )
+        pipeline.execute(raw, force_reprocess=True)
+
+        assert capsys.readouterr().out == ""

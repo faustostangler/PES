@@ -15,7 +15,8 @@ Conforms to:
 
 from __future__ import annotations
 
-from typing import Any, Final
+from dataclasses import dataclass
+from typing import Final
 
 import structlog
 from google.genai import types
@@ -29,29 +30,23 @@ from cresmo.application.ports import (
 )
 from cresmo.domain.value_objects import ChatPrompt, MessageRole
 from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+    GeminiAdapterConfig,
+    GeminiCredentials,
     build_thinking_config,
     execute_with_model_failover,
     generate_content_with_retry,
     is_transient_genai_error,
     resolve_effective_thinking_level,
+    resolve_gemini_credential_pool,
 )
 from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 from cresmo.infrastructure.adapters.telemetry.genai import build_genai_attributes
-from cresmo.infrastructure.config import (
-    DEFAULT_GEMINI_FALLBACK_MODEL,
-    DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
-    DEFAULT_GEMINI_THINKING_LEVEL,
-    DEFAULT_GEMINI_TIMEOUT_SECONDS,
-    DEFAULT_SYNTHESIS_GEMINI_MODEL,
-)
+from cresmo.infrastructure.config import DEFAULT_SYNTHESIS_GEMINI_MODEL
 
 __all__ = ["GeminiLlmSynthesisAdapter"]
 
 logger = structlog.get_logger(__name__)
 
-_GEMINI_MODEL_PREFIX: Final[str] = "gemini:"
-_MOCK_CREDENTIAL_KEY: Final[str] = "mock-key"
-_API_KEY_LIST_SEPARATOR: Final[str] = ","
 _GEMINI_ADAPTER_LABEL: Final[str] = "GeminiLlmSynthesisAdapter"
 _GENAI_ROLE_MODEL: Final[str] = "model"
 _GENAI_ROLE_USER: Final[str] = "user"
@@ -60,77 +55,45 @@ _GENAI_SYSTEM_GOOGLE: Final[str] = "google"
 _is_transient_genai_error = is_transient_genai_error
 
 
+@dataclass(frozen=True, slots=True)
+class _TraceContext:
+    trace_id: str | None = None
+    session_id: str | None = None
+    user_id: str | None = None
+
+
 class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
     """Production LLM synthesis adapter with Google Gemini API and injected TelemetryPort.
 
     Implements LlmSynthesisPort as an Anti-Corruption Layer (ACL), wrapping
     Google GenAI client calls with bounded retries, model failover, thinking_level
     control, and detailed token usage tracking recorded through TelemetryPort.
-
-    Attributes:
-        model_name: Primary Gemini model variant.
-        fallback_model_name: Optional secondary model variant used if primary fails.
-        max_output_tokens: Bounded token ceiling for model generation.
-        thinking_level: Reasoning effort level applied to Gemini/Gemma generations.
     """
 
     def __init__(
         self,
-        api_key: str | None = None,
-        model_name: str = DEFAULT_SYNTHESIS_GEMINI_MODEL,
-        fallback_model_name: str | None = DEFAULT_GEMINI_FALLBACK_MODEL,
-        max_output_tokens: int = DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
-        thinking_level: str | None = DEFAULT_GEMINI_THINKING_LEVEL,
-        genai_client: Any | None = None,
+        *,
+        config: GeminiAdapterConfig | None = None,
+        credentials: GeminiCredentials | None = None,
         telemetry_port: TelemetryPort | None = None,
-        credential_pool: GeminiApiCredentialPool | None = None,
-        api_keys: list[str] | None = None,
-        timeout_seconds: float = DEFAULT_GEMINI_TIMEOUT_SECONDS,
     ) -> None:
-        """Initialize GeminiLlmSynthesisAdapter with model configuration and injected TelemetryPort.
-
-        Args:
-            api_key: Optional Gemini API key string. If None, SDK looks for GEMINI_API_KEY env.
-            model_name: Default Gemini model variant for pipeline stages.
-            fallback_model_name: Secondary model variant if primary hits demand spikes or fails.
-            max_output_tokens: Maximum token output limit (thinking + response) per generation.
-            thinking_level: Reasoning effort level ('minimal', 'low', 'medium', 'high', 'xhigh').
-            genai_client: Optional injected GenAI client for testing.
-            telemetry_port: Optional injected Hexagonal TelemetryPort (defaults to NoOpTelemetryPort).
-            credential_pool: Optional injected GeminiApiCredentialPool for quota rotation.
-            api_keys: Optional list of raw API keys to initialize credential pool.
-            timeout_seconds: Socket and request timeout in seconds for GenAI HTTP calls.
-        """
-        # ACL boundary hygiene: strip optional provider routing prefix ("gemini:")
-        self.model_name = model_name.removeprefix(_GEMINI_MODEL_PREFIX)
-        self.fallback_model_name = (
-            fallback_model_name.removeprefix(_GEMINI_MODEL_PREFIX)
-            if fallback_model_name is not None
-            else None
-        )
-        self.max_output_tokens = max_output_tokens
-        self.thinking_level = thinking_level
-        self.timeout_seconds = timeout_seconds
+        """Initialize GeminiLlmSynthesisAdapter with config DTO, credentials DTO, and TelemetryPort."""
+        resolved_config = config or GeminiAdapterConfig(model=DEFAULT_SYNTHESIS_GEMINI_MODEL)
+        self.model = resolved_config.model
+        self.fallback_model = resolved_config.fallback_model
+        self.max_output_tokens = resolved_config.max_output_tokens
+        self.thinking_level = resolved_config.thinking_level
+        self.timeout_seconds = resolved_config.timeout_seconds
         self._telemetry: TelemetryPort = telemetry_port or NoOpTelemetryPort()
 
-        if credential_pool is not None:
-            self._pool = credential_pool
-        elif api_keys is not None and len(api_keys) > 0:
-            self._pool = GeminiApiCredentialPool(keys=api_keys, timeout=timeout_seconds)
-        elif genai_client is not None:
-            self._pool = GeminiApiCredentialPool(
-                keys=[_MOCK_CREDENTIAL_KEY],
-                client_factory=lambda _: genai_client,
-                timeout=timeout_seconds,
-            )
-        else:
-            raw = api_key or ""
-            parts = [p.strip() for p in raw.split(_API_KEY_LIST_SEPARATOR) if p.strip()]
-            if not parts:
-                raise ValueError(
-                    "Gemini API key must be provided explicitly via api_key, api_keys, credential_pool, or genai_client."
-                )
-            self._pool = GeminiApiCredentialPool(keys=parts, timeout=timeout_seconds)
+        pool = resolve_gemini_credential_pool(
+            credentials,
+            timeout_seconds=resolved_config.timeout_seconds,
+            required=True,
+        )
+        if pool is None:
+            raise ValueError("Gemini API credential pool failed to initialize.")
+        self._pool: GeminiApiCredentialPool = pool
 
     def synthesize(
         self,
@@ -141,29 +104,17 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
         session_id: str | None = None,
         user_id: str | None = None,
     ) -> str:
-        """Execute text synthesis contract with primary/fallback failover and TelemetryPort.
-
-        Args:
-            prompt: Domain ChatPrompt containing sequential messages and optional system instruction.
-            temperature: Deprecated for Gemini 3.5+/4 (ignored; kept for port LSP parity).
-            trace_id: Optional trace ID (e.g. ContentId).
-            session_id: Pipeline session identifier.
-            user_id: Operator or channel identifier.
-
-        Returns:
-            Generated response text.
-        """
+        """Execute text synthesis contract with primary/fallback failover and TelemetryPort."""
         _ = temperature
+        trace = _TraceContext(trace_id=trace_id, session_id=session_id, user_id=user_id)
         return execute_with_model_failover(
-            primary_model=self.model_name,
-            fallback_model=self.fallback_model_name,
+            primary_model=self.model,
+            fallback_model=self.fallback_model,
             adapter_label=_GEMINI_ADAPTER_LABEL,
             operation=lambda target_model, is_fallback: self._run_model_generation(
                 model=target_model,
                 prompt=prompt,
-                trace_id=trace_id,
-                session_id=session_id,
-                user_id=user_id,
+                trace=trace,
                 fallback=is_fallback,
             ),
         )
@@ -186,9 +137,7 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
         *,
         model: str,
         prompt: ChatPrompt,
-        trace_id: str | None,
-        session_id: str | None,
-        user_id: str | None,
+        trace: _TraceContext,
         fallback: bool = False,
     ) -> str:
         """Build GenAI request, invoke credential pool with failover, and record generation span."""
@@ -237,9 +186,9 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
                     model=model,
                     prompt_tokens=prompt_tokens,
                     candidate_tokens=candidate_tokens,
-                    session_id=session_id,
-                    user_id=user_id,
-                    trace_id=trace_id,
+                    session_id=trace.session_id,
+                    user_id=trace.user_id,
+                    trace_id=trace.trace_id,
                     max_tokens=self.max_output_tokens,
                     thinking_level=effective_thinking_level,
                     thinking_tokens=thinking_tokens,

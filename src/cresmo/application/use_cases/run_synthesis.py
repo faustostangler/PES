@@ -12,24 +12,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sized
 from dataclasses import dataclass
-from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import structlog
 
-from cresmo.application.ports import (
-    MediaIngestionPort,
-    MetricName,
-    NoOpProcessRuntimePort,
-    ProcessRuntimePort,
-    VaultRepositoryPort,
-)
-from cresmo.application.services.preflight import PreflightHealthChecker
-from cresmo.application.use_cases.discovery.models import (
-    DEFAULT_CHANNEL_MAX_VIDEOS,
-    BatchDiscoveryQuery,
-    BatchSource,
+from cresmo.application.ports import MetricName, NoOpProcessRuntimePort
+from cresmo.application.use_cases.discovery.models import BatchDiscoveryQuery, BatchSource
+from cresmo.application.use_cases.run_synthesis_models import (
+    BatchItemEvent,
+    BatchItemEventKind,
+    RunExitStatus,
+    RunSynthesisDependencies,
+    RunSynthesisOutcome,
+    RunSynthesisRequest,
 )
 from cresmo.domain.exceptions import (
     IngestionNetworkError,
@@ -38,13 +34,25 @@ from cresmo.domain.exceptions import (
 )
 from cresmo.domain.value_objects import (
     BatchId,
-    DiscoveryPolicy,
     SourceModality,
     SyncFilterCriteria,
     is_processable_transcript_file,
 )
 
+if TYPE_CHECKING:
+    from cresmo.application.pipeline.coordinator import CresmoPipeline
+
 logger = structlog.get_logger(__name__)
+
+__all__ = [
+    "BatchItemEvent",
+    "BatchItemEventKind",
+    "RunExitStatus",
+    "RunSynthesisDependencies",
+    "RunSynthesisOutcome",
+    "RunSynthesisRequest",
+    "RunSynthesisUseCase",
+]
 
 ITEM_STATUS_COMPLETED: Final[str] = "completed"
 ITEM_STATUS_SKIPPED: Final[str] = "skipped"
@@ -56,119 +64,38 @@ METRIC_INCREMENT_ONE: Final[float] = 1.0
 METRIC_LABEL_GENERATION: Final[str] = "generation"
 METRIC_GC_GENERATION_ALL: Final[str] = "all"
 
-if TYPE_CHECKING:
-    from cresmo.application.pipeline.coordinator import CresmoPipeline
-    from cresmo.application.use_cases.concat_master import ConcatMasterUseCase
-    from cresmo.application.use_cases.discovery.discover_batch_sources import (
-        DiscoverBatchSourcesUseCase,
-    )
-
-
-class RunExitStatus(StrEnum):
-    """Canonical application termination status for synthesis runs."""
-
-    SUCCESS = "success"
-    RATE_LIMITED = "rate_limited"
-    INGESTION_ERROR = "ingestion_error"
-    INTERNAL_ERROR = "internal_error"
-
-
-class BatchItemEventKind(StrEnum):
-    """Event discriminators emitted during synthesis run execution."""
-
-    DISCOVERY_PROGRESS = "discovery_progress"
-    SKIPPED_ARTIFACT = "skipped_artifact"
-    SKIPPED_IDEMPOTENT = "skipped_idempotent"
-    COMPLETED = "completed"
-    DRY_RUN_TEXT = "dry_run_text"
-    DRY_RUN_URL = "dry_run_url"
-    DRY_RUN_FAILED = "dry_run_failed"
-    ITEM_RATE_LIMITED = "item_rate_limited"
-    ITEM_NETWORK_ERROR = "item_network_error"
-    ITEM_FAILED = "item_failed"
-    QUOTA_ABORT = "quota_abort"
-    MASTER_WARNING = "master_warning"
-    MASTER_CONSOLIDATED = "master_consolidated"
-
 
 @dataclass(frozen=True, slots=True)
-class BatchItemEvent:
-    """Immutable progress event emitted to driving adapters (CLI/UI)."""
-
-    kind: BatchItemEventKind
-    message: str
-
-
-@dataclass(frozen=True, slots=True)
-class RunSynthesisRequest:
-    """Immutable request DTO specifying synthesis run parameters."""
-
-    url: str | None = None
-    manifest: Path | None = None
-    passes: int | None = None
-    dry_run: bool = False
-    force_reprocess: bool = False
-    lookback: int | None = None
-    channel_max_videos: int = DEFAULT_CHANNEL_MAX_VIDEOS
-    scan_raw: bool = False
-    crawl: bool = False
-    llm_synthesis_providers: tuple[str, ...] | None = None
-    llm_judge_providers: tuple[str, ...] | None = None
-    channels: tuple[str, ...] = ()
-    categories: tuple[str, ...] = ()
-    video_ids: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class RunSynthesisOutcome:
-    """Immutable summary outcome returned by RunSynthesisUseCase."""
-
-    status: RunExitStatus
-    batch_id: BatchId | None = None
-    completed: int = 0
-    skipped: int = 0
-    failed: int = 0
-    total_items: int = 0
-    dry_run: bool = False
-    empty_sources: bool = False
-    dry_run_validated: int = 0
-    dry_run_total: int = 0
-    manifest_display: str = ""
-    scan_raw: bool = False
+class _BatchExecutionContext:
+    pipeline: CresmoPipeline
+    request: RunSynthesisRequest
+    batch_id: BatchId
+    on_event: Callable[[BatchItemEvent], None] | None = None
 
 
 def _emit(
     on_event: Callable[[BatchItemEvent], None] | None,
-    event: BatchItemEvent,
+    kind: BatchItemEventKind,
+    message: str,
 ) -> None:
     if on_event is not None:
-        on_event(event)
+        on_event(BatchItemEvent(kind=kind, message=message))
 
 
 class RunSynthesisUseCase:
     """Application orchestrator for single-video and prioritized batch synthesis."""
 
-    def __init__(
-        self,
-        discovery_policy: DiscoveryPolicy,
-        preflight_checker: PreflightHealthChecker,
-        pipeline_factory: Callable[[], CresmoPipeline],
-        discover_sources_factory: Callable[
-            [MediaIngestionPort, Callable[[str], object] | None],
-            DiscoverBatchSourcesUseCase,
-        ],
-        concat_master_factory: Callable[[VaultRepositoryPort], ConcatMasterUseCase],
-        runtime_port: ProcessRuntimePort | None = None,
-        default_manifest_path: Path | None = None,
-    ) -> None:
-        self._discovery_policy = discovery_policy
-        self._preflight_checker = preflight_checker
-        self._pipeline_factory = pipeline_factory
-        self._discover_sources_factory = discover_sources_factory
-        self._concat_master_factory = concat_master_factory
-        self._runtime_port = runtime_port or NoOpProcessRuntimePort()
+    def __init__(self, dependencies: RunSynthesisDependencies) -> None:
+        self._discovery_policy = dependencies.discovery_policy
+        self._preflight_checker = dependencies.preflight_checker
+        self._pipeline_factory = dependencies.pipeline_factory
+        self._discover_sources_factory = dependencies.discover_sources_factory
+        self._concat_master_factory = dependencies.concat_master_factory
+        self._runtime_port = dependencies.runtime_port or NoOpProcessRuntimePort()
         self._default_manifest_display = (
-            str(default_manifest_path) if default_manifest_path is not None else ""
+            str(dependencies.default_manifest_path)
+            if dependencies.default_manifest_path is not None
+            else ""
         )
 
     def execute(
@@ -226,13 +153,7 @@ class RunSynthesisUseCase:
         )
 
         def _on_progress(msg: str) -> None:
-            _emit(
-                on_event,
-                BatchItemEvent(
-                    kind=BatchItemEventKind.DISCOVERY_PROGRESS,
-                    message=msg,
-                ),
-            )
+            _emit(on_event, BatchItemEventKind.DISCOVERY_PROGRESS, msg)
 
         discover_use_case = self._discover_sources_factory(
             pipeline.media_ingestion_port,
@@ -294,22 +215,16 @@ class RunSynthesisUseCase:
                 if not is_processable_transcript_file(file_path):
                     _emit(
                         on_event,
-                        BatchItemEvent(
-                            kind=BatchItemEventKind.SKIPPED_ARTIFACT,
-                            message=f"{item_prefix} Dry-run skipped artifact: [{file_path.name}]",
-                        ),
+                        BatchItemEventKind.SKIPPED_ARTIFACT,
+                        f"{item_prefix} Dry-run skipped artifact: [{file_path.name}]",
                     )
                     continue
                 size_bytes = self._runtime_port.get_file_size_bytes(file_path)
                 validated += 1
                 _emit(
                     on_event,
-                    BatchItemEvent(
-                        kind=BatchItemEventKind.DRY_RUN_TEXT,
-                        message=(
-                            f"{item_prefix} Dry-run text: [{file_path.stem}] ({size_bytes} bytes)"
-                        ),
-                    ),
+                    BatchItemEventKind.DRY_RUN_TEXT,
+                    f"{item_prefix} Dry-run text: [{file_path.stem}] ({size_bytes} bytes)",
                 )
             else:
                 raw_transcript = pipeline.ingest_raw_transcript.execute(video_url=source.target)
@@ -318,21 +233,15 @@ class RunSynthesisUseCase:
                     content_id = raw_transcript.content.id.value
                     _emit(
                         on_event,
-                        BatchItemEvent(
-                            kind=BatchItemEventKind.DRY_RUN_URL,
-                            message=(
-                                f"{item_prefix} Dry-run ingested: [{content_id}] "
-                                f"({len(raw_transcript.content.text)} chars)"
-                            ),
-                        ),
+                        BatchItemEventKind.DRY_RUN_URL,
+                        f"{item_prefix} Dry-run ingested: [{content_id}] "
+                        f"({len(raw_transcript.content.text)} chars)",
                     )
                 else:
                     _emit(
                         on_event,
-                        BatchItemEvent(
-                            kind=BatchItemEventKind.DRY_RUN_FAILED,
-                            message=f"{item_prefix} Ingestion failed for: {source.target}",
-                        ),
+                        BatchItemEventKind.DRY_RUN_FAILED,
+                        f"{item_prefix} Ingestion failed for: {source.target}",
                     )
 
         return RunSynthesisOutcome(
@@ -360,16 +269,19 @@ class RunSynthesisUseCase:
         aborted_by_quota = False
         total_suffix = f"/{len(sources)}" if isinstance(sources, Sized) else ""
 
+        batch_context = _BatchExecutionContext(
+            pipeline=pipeline,
+            request=request,
+            batch_id=batch_id,
+            on_event=on_event,
+        )
         for source_index, source in enumerate(sources, 1):
             item_prefix = f"[{source_index}{total_suffix}]"
             try:
                 status = self._process_batch_item(
-                    pipeline=pipeline,
                     source=source,
-                    request=request,
                     item_prefix=item_prefix,
-                    batch_id=batch_id,
-                    on_event=on_event,
+                    batch_context=batch_context,
                 )
                 if status == ITEM_STATUS_COMPLETED:
                     completed += 1
@@ -382,13 +294,9 @@ class RunSynthesisUseCase:
                 aborted_by_quota = True
                 _emit(
                     on_event,
-                    BatchItemEvent(
-                        kind=BatchItemEventKind.QUOTA_ABORT,
-                        message=(
-                            f"{item_prefix} [COOLDOWN ABORT] {source.target}: {exc}\n"
-                            "Halting batch processing immediately (fail-fast cooldown)."
-                        ),
-                    ),
+                    BatchItemEventKind.QUOTA_ABORT,
+                    f"{item_prefix} [COOLDOWN ABORT] {source.target}: {exc}\n"
+                    "Halting batch processing immediately (fail-fast cooldown).",
                 )
                 break
             finally:
@@ -426,26 +334,23 @@ class RunSynthesisUseCase:
     def _process_batch_item(
         self,
         *,
-        pipeline: CresmoPipeline,
         source: BatchSource,
-        request: RunSynthesisRequest,
         item_prefix: str,
-        batch_id: BatchId,
-        on_event: Callable[[BatchItemEvent], None] | None,
+        batch_context: _BatchExecutionContext,
     ) -> str:
+        pipeline = batch_context.pipeline
+        request = batch_context.request
+        batch_id = batch_context.batch_id
+        on_event = batch_context.on_event
         try:
             if source.kind is SourceModality.FILE:
                 file_path = Path(source.target)
                 if not is_processable_transcript_file(file_path):
                     _emit(
                         on_event,
-                        BatchItemEvent(
-                            kind=BatchItemEventKind.SKIPPED_ARTIFACT,
-                            message=(
-                                f"{item_prefix} [SKIPPED] [{file_path.name}] "
-                                "Ignored internal Cresmo artifact or system index."
-                            ),
-                        ),
+                        BatchItemEventKind.SKIPPED_ARTIFACT,
+                        f"{item_prefix} [SKIPPED] [{file_path.name}] "
+                        "Ignored internal Cresmo artifact or system index.",
                     )
                     return ITEM_STATUS_SKIPPED
                 result = pipeline.run_for_text_file(
@@ -466,12 +371,8 @@ class RunSynthesisUseCase:
             if result.already_processed:
                 _emit(
                     on_event,
-                    BatchItemEvent(
-                        kind=BatchItemEventKind.SKIPPED_IDEMPOTENT,
-                        message=(
-                            f"{item_prefix} [SKIPPED] [{content_id}] Already processed in ledger."
-                        ),
-                    ),
+                    BatchItemEventKind.SKIPPED_IDEMPOTENT,
+                    f"{item_prefix} [SKIPPED] [{content_id}] Already processed in ledger.",
                 )
                 return ITEM_STATUS_SKIPPED
 
@@ -481,13 +382,9 @@ class RunSynthesisUseCase:
             )
             _emit(
                 on_event,
-                BatchItemEvent(
-                    kind=BatchItemEventKind.COMPLETED,
-                    message=(
-                        f"{item_prefix} [DONE] [{content_id}]: "
-                        f"{len(completed_stages)} stages completed ({final_stage})."
-                    ),
-                ),
+                BatchItemEventKind.COMPLETED,
+                f"{item_prefix} [DONE] [{content_id}]: "
+                f"{len(completed_stages)} stages completed ({final_stage}).",
             )
             return ITEM_STATUS_COMPLETED
         except QuotaPoolExhaustedError:
@@ -495,28 +392,28 @@ class RunSynthesisUseCase:
         except RateLimitExceededError as exc:
             _emit(
                 on_event,
-                BatchItemEvent(
-                    kind=BatchItemEventKind.ITEM_RATE_LIMITED,
-                    message=f"{item_prefix} [RATE LIMIT] {source.target}: {exc}",
-                ),
+                BatchItemEventKind.ITEM_RATE_LIMITED,
+                f"{item_prefix} [RATE LIMIT] {source.target}: {exc}",
             )
             return ITEM_STATUS_FAILED
         except IngestionNetworkError as exc:
             _emit(
                 on_event,
-                BatchItemEvent(
-                    kind=BatchItemEventKind.ITEM_NETWORK_ERROR,
-                    message=f"{item_prefix} [NETWORK ERROR] {source.target}: {exc}",
-                ),
+                BatchItemEventKind.ITEM_NETWORK_ERROR,
+                f"{item_prefix} [NETWORK ERROR] {source.target}: {exc}",
             )
             return ITEM_STATUS_FAILED
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
+            logger.warning(
+                "batch_item_failed",
+                target=source.target,
+                error=str(exc),
+                exc_info=True,
+            )
             _emit(
                 on_event,
-                BatchItemEvent(
-                    kind=BatchItemEventKind.ITEM_FAILED,
-                    message=f"{item_prefix} [FAILED] {source.target}: {exc}",
-                ),
+                BatchItemEventKind.ITEM_FAILED,
+                f"{item_prefix} [FAILED] {source.target}: {exc}",
             )
             return ITEM_STATUS_FAILED
 
@@ -532,21 +429,16 @@ class RunSynthesisUseCase:
             channels_count = len(master_results)
             _emit(
                 on_event,
-                BatchItemEvent(
-                    kind=BatchItemEventKind.MASTER_CONSOLIDATED,
-                    message=(
-                        f"Master consolidation complete: {total_parts} master document(s) "
-                        f"generated across {channels_count} channel(s)."
-                    ),
-                ),
+                BatchItemEventKind.MASTER_CONSOLIDATED,
+                f"Master consolidation complete: {total_parts} master document(s) "
+                f"generated across {channels_count} channel(s).",
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
+            logger.warning("master_consolidation_failed", error=str(exc), exc_info=True)
             _emit(
                 on_event,
-                BatchItemEvent(
-                    kind=BatchItemEventKind.MASTER_WARNING,
-                    message=f"Warning: Master consolidation failed: {exc}",
-                ),
+                BatchItemEventKind.MASTER_WARNING,
+                f"Warning: Master consolidation failed: {exc}",
             )
 
     def _drain_telemetry_and_memory(self, pipeline: CresmoPipeline) -> None:

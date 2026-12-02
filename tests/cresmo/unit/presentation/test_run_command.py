@@ -22,6 +22,7 @@ from cresmo.application.use_cases.run_synthesis import (
     RunSynthesisOutcome,
     RunSynthesisRequest,
 )
+from cresmo.bootstrap.composition import RunSynthesisOverrides
 from cresmo.domain.exceptions import (
     DomainValidationError,
     IngestionNetworkError,
@@ -83,9 +84,11 @@ class TestRunHumbleCommand:
         mock_settings_loader.assert_called_once_with()
         mock_builder.assert_called_once_with(
             settings=mock_settings,
-            lookback_override=14,
-            llm_synthesis_providers=("ollama", "gemini_api"),
-            llm_judge_providers=("typesafe", "ollama"),
+            overrides=RunSynthesisOverrides(
+                lookback_override=14,
+                llm_synthesis_providers=("ollama", "gemini_api"),
+                llm_judge_providers=("typesafe", "ollama"),
+            ),
             check_ffmpeg=True,
             enable_warmup=True,
         )

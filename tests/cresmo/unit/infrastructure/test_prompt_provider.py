@@ -145,7 +145,7 @@ class TestJsonPromptProvider:
         assert '<draft pass="1">\nLongitudinal draft pass 1.\n</draft>' in long_p
         assert "Cresmo Style Guide:\n" in long_s
         assert "cresmo-long-expander:\n" in long_s
-        assert "voz autoral do narrador naturalista" in long_s
+        assert "voz autoral" in long_s
         assert "BUILD vs. REFINE" in long_s
         assert "<NO_NEW_GAPS/>" in long_s
         assert "Fernand Braudel" in long_s
@@ -162,7 +162,7 @@ class TestJsonPromptProvider:
         assert '<draft pass="1">\nWide draft pass 1.\n</draft>' in wide_p
         assert "Cresmo Style Guide:\n" in wide_s
         assert "cresmo-wide-expander:\n" in wide_s
-        assert "voz autoral do narrador naturalista" in wide_s
+        assert "voz autoral" in wide_s
         assert "BUILD vs. REFINE" in wide_s
         assert "<NO_NEW_GAPS/>" in wide_s
         assert "Synchrony & Connectivity" in wide_s

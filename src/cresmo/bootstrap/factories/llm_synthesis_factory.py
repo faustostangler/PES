@@ -11,14 +11,16 @@ Conforms to:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Final
 
 from cresmo.application.ports import (
     LlmCritiqueSynthesisPort,
     LlmSynthesisPort,
-    MetricsPort,
     PromptProviderPort,
-    TelemetryPort,
+)
+from cresmo.bootstrap.factories.llm_wiring import LlmWiringContext
+from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+    GeminiAdapterConfig,
+    GeminiCredentials,
 )
 from cresmo.infrastructure.adapters.llm_synthesis.critique_adapter import (
     DEFAULT_CRITIQUE_TEMPERATURE,
@@ -31,17 +33,14 @@ from cresmo.infrastructure.adapters.llm_synthesis.metrics_decorator import (
     MetricsLlmSynthesisDecorator,
 )
 from cresmo.infrastructure.config import (
+    PROVIDER_GEMINI_API,
+    PROVIDER_GEMINI_WEB,
+    PROVIDER_OLLAMA,
     CresmoSettings,
     LlmSynthesisProviderName,
+    extract_non_empty_secrets,
     resolve_shared_settings,
 )
-
-if TYPE_CHECKING:
-    from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
-
-PROVIDER_GEMINI_API: Final[str] = "gemini_api"
-PROVIDER_OLLAMA: Final[str] = "ollama"
-PROVIDER_GEMINI_WEB: Final[str] = "gemini_web"
 
 
 def _build_provider_adapter(
@@ -49,71 +48,77 @@ def _build_provider_adapter(
     settings: CresmoSettings,
     *,
     model_override: str | None = None,
-    telemetry_port: TelemetryPort | None = None,
-    credential_pool: GeminiApiCredentialPool | None = None,
-    metrics_port: MetricsPort | None = None,
+    wiring: LlmWiringContext | None = None,
 ) -> LlmSynthesisPort:
     """Instantiate one concrete synthesis provider wrapped in optional OTLP metrics."""
-    synth_cfg = settings.llm_synthesis
-    providers_cfg = settings.llm_providers
+    resolved_wiring = wiring or LlmWiringContext()
+    synthesis_settings = settings.llm_synthesis
+    providers_settings = settings.llm_providers
 
     adapter: LlmSynthesisPort
     if provider == PROVIDER_GEMINI_API:
-        from cresmo.infrastructure.adapters.llm_synthesis.gemini_synthesis import (
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_synthesis import (  # ADR-055 lazy SDK
             GeminiLlmSynthesisAdapter,
         )
 
-        gemini_prov = providers_cfg.gemini_api
-        gemini_role = synth_cfg.gemini_api
+        gemini_provider = providers_settings.gemini_api
+        gemini_role = synthesis_settings.gemini_api
         adapter = GeminiLlmSynthesisAdapter(
-            api_keys=[k.get_secret_value() for k in gemini_prov.api_keys],
-            model_name=model_override or gemini_role.model,
-            fallback_model_name=gemini_prov.fallback_model,
-            max_output_tokens=gemini_prov.max_output_tokens,
-            thinking_level=gemini_role.thinking_level,
-            telemetry_port=telemetry_port,
-            credential_pool=credential_pool,
-            timeout_seconds=gemini_prov.timeout_seconds,
+            config=GeminiAdapterConfig(
+                model=model_override or gemini_role.model,
+                fallback_model=gemini_provider.fallback_model,
+                max_output_tokens=gemini_provider.max_output_tokens,
+                thinking_level=gemini_role.thinking_level,
+                timeout_seconds=gemini_provider.timeout_seconds,
+            ),
+            credentials=GeminiCredentials(
+                api_keys=extract_non_empty_secrets(gemini_provider.api_keys),
+                credential_pool=resolved_wiring.credential_pool,
+            ),
+            telemetry_port=resolved_wiring.telemetry_port,
         )
     elif provider == PROVIDER_OLLAMA:
-        from cresmo.infrastructure.adapters.llm_synthesis.ollama_synthesis import (
+        from cresmo.infrastructure.adapters.llm_synthesis.ollama_synthesis import (  # ADR-055 lazy adapter
             OllamaLlmSynthesisAdapter,
         )
 
-        ollama_prov = providers_cfg.ollama
-        ollama_role = synth_cfg.ollama
+        ollama_provider = providers_settings.ollama
+        ollama_role = synthesis_settings.ollama
         adapter = OllamaLlmSynthesisAdapter(
-            base_url=ollama_prov.base_url,
+            base_url=ollama_provider.base_url,
             model=model_override or ollama_role.model,
-            timeout_seconds=ollama_prov.timeout_seconds,
+            timeout_seconds=ollama_provider.timeout_seconds,
             default_temperature=ollama_role.indexing_temperature,
             num_predict=ollama_role.num_predict,
-            telemetry_port=telemetry_port,
-            keep_alive=ollama_prov.keep_alive,
-            warmup_timeout_seconds=ollama_prov.warmup_timeout_seconds,
+            telemetry_port=resolved_wiring.telemetry_port,
+            keep_alive=ollama_provider.keep_alive,
+            warmup_timeout_seconds=ollama_provider.warmup_timeout_seconds,
         )
     elif provider == PROVIDER_GEMINI_WEB:
-        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis import (
+        from cresmo.infrastructure.adapters.llm_synthesis.gemini_web_synthesis import (  # ADR-082 lazy Playwright
+            GeminiWebAdapterConfig,
             GeminiWebLlmSynthesisAdapter,
         )
 
-        web_cfg = providers_cfg.gemini_web
+        gemini_web_settings = providers_settings.gemini_web
         adapter = GeminiWebLlmSynthesisAdapter(
-            url=web_cfg.url,
-            user_data_dir=web_cfg.user_data_dir,
-            headless=web_cfg.headless,
-            timeout_seconds=web_cfg.timeout_seconds,
-            keep_thread=web_cfg.keep_thread,
-            browser_channel=web_cfg.browser_channel,
-            telemetry_port=telemetry_port,
+            config=GeminiWebAdapterConfig(
+                url=gemini_web_settings.url,
+                user_data_dir=gemini_web_settings.user_data_dir,
+                headless=gemini_web_settings.headless,
+                timeout_seconds=gemini_web_settings.timeout_seconds,
+                keep_thread=gemini_web_settings.keep_thread,
+                browser_channel=gemini_web_settings.browser_channel,
+            ),
+            telemetry_port=resolved_wiring.telemetry_port,
         )
     else:
         raise ValueError(f"Unsupported synthesis provider: '{provider}'.")
 
-    if metrics_port is not None:
+    if resolved_wiring.metrics_port is not None:
         return MetricsLlmSynthesisDecorator(
-            adapter,
-            metrics_port=metrics_port,
+            inner=adapter,
+            metrics_port=resolved_wiring.metrics_port,
             provider=provider,
         )
     return adapter
@@ -124,9 +129,7 @@ def build_llm_synthesis_adapter(
     *,
     providers: Sequence[LlmSynthesisProviderName] | None = None,
     model_override: str | None = None,
-    telemetry_port: TelemetryPort | None = None,
-    credential_pool: GeminiApiCredentialPool | None = None,
-    metrics_port: MetricsPort | None = None,
+    wiring: LlmWiringContext | None = None,
 ) -> LlmSynthesisPort:
     """Build a unified LlmSynthesisPort from an ordered synthesis provider chain."""
     resolved = resolve_shared_settings(settings)
@@ -139,9 +142,7 @@ def build_llm_synthesis_adapter(
             provider,
             resolved,
             model_override=model_override,
-            telemetry_port=telemetry_port,
-            credential_pool=credential_pool,
-            metrics_port=metrics_port,
+            wiring=wiring,
         )
         for provider in chain
     ]

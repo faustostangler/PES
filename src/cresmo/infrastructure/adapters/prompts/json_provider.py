@@ -64,7 +64,8 @@ class JsonPromptProvider(PromptProviderPort):
     def catalog(self) -> PromptCatalog:
         """Validated immutable prompt catalog."""
         self._ensure_loaded()
-        assert self._catalog is not None
+        if self._catalog is None:
+            raise RuntimeError("Prompt catalog failed to initialize.")
         return self._catalog
 
     def _resolve_spec(self, key: str | PromptKey) -> PromptSpec:

@@ -11,7 +11,8 @@ Conforms to:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any, Final
 
@@ -28,9 +29,17 @@ from tenacity import (
 
 from cresmo.infrastructure.adapters.llm_providers.gemini_pool import (
     CredentialPoolExhaustedError,
+    GeminiApiCredentialPool,
     is_quota_exhausted_error,
 )
-from cresmo.infrastructure.config import GEMINI_THINKING_LEVELS
+from cresmo.infrastructure.config import (
+    DEFAULT_GEMINI_FALLBACK_MODEL,
+    DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_GEMINI_THINKING_LEVEL,
+    DEFAULT_GEMINI_TIMEOUT_SECONDS,
+    GEMINI_THINKING_LEVELS,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -60,6 +69,8 @@ TRANSIENT_NETWORK_PATTERNS: tuple[str, ...] = (
 )
 
 GEMINI_MODEL_PREFIX: Final[str] = "gemini:"
+_MOCK_CREDENTIAL_KEY: Final[str] = "mock-key"
+_API_KEY_LIST_SEPARATOR: Final[str] = ","
 _THINKING_MINIMAL: Final[str] = "minimal"
 _THINKING_LOW: Final[str] = "low"
 _THINKING_MEDIUM: Final[str] = "medium"
@@ -256,8 +267,80 @@ def build_thinking_config(
     return types.ThinkingConfig.model_validate({_KEY_THINKING_LEVEL: effective})
 
 
+@dataclass(frozen=True, slots=True)
+class GeminiAdapterConfig:
+    """Immutable configuration shared across Gemini synthesis and judge adapters."""
+
+    model: str = DEFAULT_GEMINI_MODEL
+    fallback_model: str | None = DEFAULT_GEMINI_FALLBACK_MODEL
+    max_output_tokens: int = DEFAULT_GEMINI_MAX_OUTPUT_TOKENS
+    thinking_level: str | None = DEFAULT_GEMINI_THINKING_LEVEL
+    timeout_seconds: float = DEFAULT_GEMINI_TIMEOUT_SECONDS
+
+    def __post_init__(self) -> None:
+        """Strip optional provider routing prefix from primary and fallback models."""
+        object.__setattr__(self, "model", self.model.removeprefix(GEMINI_MODEL_PREFIX))
+        if self.fallback_model is not None:
+            object.__setattr__(
+                self,
+                "fallback_model",
+                self.fallback_model.removeprefix(GEMINI_MODEL_PREFIX),
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class GeminiCredentials:
+    """Immutable credential bundle for Gemini credential pool resolution."""
+
+    api_key: str | None = None
+    api_keys: Sequence[str] | None = None
+    credential_pool: GeminiApiCredentialPool | None = None
+    client: Any | None = None
+
+
+def resolve_gemini_credential_pool(
+    credentials: GeminiCredentials | None,
+    *,
+    timeout_seconds: float,
+    required: bool = True,
+) -> GeminiApiCredentialPool | None:
+    """Resolve GeminiApiCredentialPool via unified precedence across synthesis and judge adapters."""
+    if credentials is not None:
+        if credentials.credential_pool is not None:
+            return credentials.credential_pool
+        if credentials.api_keys is not None:
+            cleaned_keys = [item.strip() for item in credentials.api_keys if item and item.strip()]
+            if cleaned_keys:
+                return GeminiApiCredentialPool(keys=cleaned_keys, timeout=timeout_seconds)
+        if credentials.client is not None:
+            bound_client = credentials.client
+            return GeminiApiCredentialPool(
+                keys=[_MOCK_CREDENTIAL_KEY],
+                client_factory=lambda _: bound_client,
+                timeout=timeout_seconds,
+            )
+        if credentials.api_key:
+            parts = [
+                part.strip()
+                for part in credentials.api_key.split(_API_KEY_LIST_SEPARATOR)
+                if part.strip()
+            ]
+            if parts:
+                return GeminiApiCredentialPool(keys=parts, timeout=timeout_seconds)
+
+    if required:
+        raise ValueError(
+            "Gemini API key must be provided explicitly via api_key, api_keys, "
+            "credential_pool, or client."
+        )
+    return None
+
+
 __all__ = [
+    "GEMINI_MODEL_PREFIX",
     "TRANSIENT_NETWORK_PATTERNS",
+    "GeminiAdapterConfig",
+    "GeminiCredentials",
     "build_thinking_config",
     "execute_with_model_failover",
     "generate_content_with_retry",
@@ -265,4 +348,5 @@ __all__ = [
     "is_transient_genai_error",
     "log_gemini_retry_attempt",
     "resolve_effective_thinking_level",
+    "resolve_gemini_credential_pool",
 ]

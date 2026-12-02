@@ -13,6 +13,7 @@ Conforms to:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -20,8 +21,25 @@ from typing import Final
 from cresmo.application.ports.preflight import PreflightProbePort
 from cresmo.domain.exceptions import PreflightError
 
+__all__ = ["PreflightConfig", "PreflightHealthChecker", "PreflightResult"]
+
 PREFLIGHT_ERROR_SEPARATOR: Final[str] = "; "
 REQUIRED_FFMPEG_BINARY: Final[str] = "ffmpeg"
+
+
+@dataclass(frozen=True, slots=True)
+class PreflightConfig:
+    """Configuration parameter object for ``PreflightHealthChecker``."""
+
+    gemini_api_key: str | None
+    vault_dir: Path
+    sqlite_ledger_path: Path
+    check_ffmpeg: bool = True
+    require_gemini_api_key: bool = True
+    gemini_web_user_data_dir: Path | None = None
+    require_gemini_web_profile: bool = False
+    service_health_urls: Mapping[str, str] | None = None
+    probe_timeout_seconds: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,30 +62,27 @@ class PreflightHealthChecker:
     def __init__(
         self,
         *,
-        gemini_api_key: str | None,
-        vault_dir: Path,
-        sqlite_ledger_path: Path,
+        config: PreflightConfig,
         probe_port: PreflightProbePort,
-        check_ffmpeg: bool = True,
-        require_gemini_api_key: bool = True,
-        gemini_web_user_data_dir: Path | None = None,
-        require_gemini_web_profile: bool = False,
-        service_health_urls: dict[str, str] | None = None,
-        probe_timeout_seconds: float = 1.0,
     ) -> None:
         """Initialize preflight health checker with target coordinates and probe port."""
-        self._gemini_api_key = gemini_api_key
-        self._vault_dir = Path(vault_dir)
-        self._sqlite_ledger_path = Path(sqlite_ledger_path)
+        self._config = config
+        self._gemini_api_key = config.gemini_api_key
+        self._vault_dir = Path(config.vault_dir)
+        self._sqlite_ledger_path = Path(config.sqlite_ledger_path)
         self._probe_port = probe_port
-        self._check_ffmpeg = check_ffmpeg
-        self._require_gemini_api_key = require_gemini_api_key
+        self._check_ffmpeg = config.check_ffmpeg
+        self._require_gemini_api_key = config.require_gemini_api_key
         self._gemini_web_user_data_dir = (
-            Path(gemini_web_user_data_dir) if gemini_web_user_data_dir is not None else None
+            Path(config.gemini_web_user_data_dir)
+            if config.gemini_web_user_data_dir is not None
+            else None
         )
-        self._require_gemini_web_profile = require_gemini_web_profile
-        self._service_health_urls = dict(service_health_urls) if service_health_urls else {}
-        self._probe_timeout_seconds = probe_timeout_seconds
+        self._require_gemini_web_profile = config.require_gemini_web_profile
+        self._service_health_urls = (
+            dict(config.service_health_urls) if config.service_health_urls else {}
+        )
+        self._probe_timeout_seconds = config.probe_timeout_seconds
 
     def check_all(self) -> PreflightResult:
         """Execute all local diagnostics and return a comprehensive PreflightResult."""

@@ -7,7 +7,7 @@ process exit codes per SPEC-002 §4.1 & §4.2.
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from pydantic import SecretStr
@@ -22,6 +22,7 @@ from cresmo.domain.exceptions import (
     RateLimitExceededError,
 )
 from cresmo.domain.value_objects import (
+    BatchId,
     Channel,
     ChannelFeedQuery,
     ChannelName,
@@ -238,7 +239,9 @@ class TestCresmoCLI:
                 video_url="https://youtube.com/watch?v=dQw4w9WgXcQ",
                 expansion_max_passes=None,
                 force_reprocess=False,
+                batch_id=ANY,
             )
+            assert isinstance(mock_pipeline.run_for_video.call_args.kwargs["batch_id"], BatchId)
 
     def test_cli_run_with_flag_overrides(self) -> None:
         mock_checker = MagicMock()
@@ -275,7 +278,9 @@ class TestCresmoCLI:
                 video_url="https://youtube.com/watch?v=dQw4w9WgXcQ",
                 expansion_max_passes=3,
                 force_reprocess=False,
+                batch_id=ANY,
             )
+            assert isinstance(mock_pipeline.run_for_video.call_args.kwargs["batch_id"], BatchId)
 
     def test_cli_run_dry_run_invokes_only_ingest(self) -> None:
         mock_checker = MagicMock()
@@ -379,48 +384,34 @@ class TestCresmoCLI:
         assert exit_code == EXIT_CONFIG_OR_USAGE_ERROR
 
     def test_cli_maps_domain_validation_error_to_code_3(self) -> None:
-        mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
-        mock_pipeline = MagicMock()
-        mock_pipeline.run_for_video.side_effect = DomainValidationError("Invalid domain entity")
+        mock_use_case = MagicMock()
+        mock_use_case.execute.side_effect = DomainValidationError("Invalid domain entity")
 
-        with (
-            patch(
-                "cresmo.bootstrap.composition.build_preflight_checker", return_value=mock_checker
-            ),
-            patch("cresmo.bootstrap.composition.build_pipeline", return_value=mock_pipeline),
+        with patch(
+            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
+            return_value=mock_use_case,
         ):
             exit_code = main(["run", "--url", "https://youtube.com/watch?v=dQw4w9WgXcQ"])
             assert exit_code == EXIT_DOMAIN_VALIDATION_ERROR
 
     def test_cli_maps_rate_limit_error_to_code_4(self) -> None:
-        mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
-        mock_pipeline = MagicMock()
-        mock_pipeline.run_for_video.side_effect = RateLimitExceededError(
-            "HTTP 429 Too Many Requests"
-        )
+        mock_use_case = MagicMock()
+        mock_use_case.execute.side_effect = RateLimitExceededError("HTTP 429 Too Many Requests")
 
-        with (
-            patch(
-                "cresmo.bootstrap.composition.build_preflight_checker", return_value=mock_checker
-            ),
-            patch("cresmo.bootstrap.composition.build_pipeline", return_value=mock_pipeline),
+        with patch(
+            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
+            return_value=mock_use_case,
         ):
             exit_code = main(["run", "--url", "https://youtube.com/watch?v=dQw4w9WgXcQ"])
             assert exit_code == EXIT_RATE_LIMIT_EXCEEDED
 
     def test_cli_maps_ingestion_error_to_code_5(self) -> None:
-        mock_checker = MagicMock()
-        mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
-        mock_pipeline = MagicMock()
-        mock_pipeline.run_for_video.side_effect = IngestionNetworkError("Whisper failed")
+        mock_use_case = MagicMock()
+        mock_use_case.execute.side_effect = IngestionNetworkError("Whisper failed")
 
-        with (
-            patch(
-                "cresmo.bootstrap.composition.build_preflight_checker", return_value=mock_checker
-            ),
-            patch("cresmo.bootstrap.composition.build_pipeline", return_value=mock_pipeline),
+        with patch(
+            "cresmo.presentation.commands.run.build_run_synthesis_use_case",
+            return_value=mock_use_case,
         ):
             exit_code = main(["run", "--url", "https://youtube.com/watch?v=dQw4w9WgXcQ"])
             assert exit_code == EXIT_INGESTION_ERROR

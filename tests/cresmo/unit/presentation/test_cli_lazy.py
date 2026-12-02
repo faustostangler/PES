@@ -96,17 +96,20 @@ for mod in ("whisper", "faster_whisper", "ctranslate2", "torch"):
     def test_run_command_default_fast_no_crawl(self) -> None:
         """Verify RunSynthesisUseCase defaults to no crawling (fast path) unless crawl=True."""
         from cresmo.application.use_cases.run_synthesis import (
+            RunSynthesisDependencies,
             RunSynthesisRequest,
             RunSynthesisUseCase,
         )
         from cresmo.domain.value_objects import DiscoveryPolicy
 
         use_case = RunSynthesisUseCase(
-            discovery_policy=DiscoveryPolicy(),
-            preflight_checker=MagicMock(),
-            pipeline_factory=MagicMock(),
-            discover_sources_factory=MagicMock(),
-            concat_master_factory=MagicMock(),
+            RunSynthesisDependencies(
+                discovery_policy=DiscoveryPolicy(),
+                preflight_checker=MagicMock(),
+                pipeline_factory=MagicMock(),
+                discover_sources_factory=MagicMock(),
+                concat_master_factory=MagicMock(),
+            )
         )
         query_default = use_case._build_discovery_query(RunSynthesisRequest(crawl=False))
         assert query_default.enable_channel_crawler is False, (

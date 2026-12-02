@@ -23,17 +23,16 @@ from cresmo.domain.value_objects import (
 from cresmo.infrastructure.adapters.llm_judge.criterion_parser import JudgeResponseOutputSchema
 from cresmo.infrastructure.adapters.llm_judge.prompt_judge_runner import evaluate_prompt_judge
 from cresmo.infrastructure.adapters.llm_providers.gemini_common import (
+    GeminiAdapterConfig,
+    GeminiCredentials,
     build_thinking_config,
     execute_with_model_failover,
     generate_content_with_retry,
+    resolve_gemini_credential_pool,
 )
 from cresmo.infrastructure.adapters.llm_providers.gemini_pool import GeminiApiCredentialPool
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 from cresmo.infrastructure.config import (
-    DEFAULT_GEMINI_FALLBACK_MODEL,
-    DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
-    DEFAULT_GEMINI_THINKING_LEVEL,
-    DEFAULT_GEMINI_TIMEOUT_SECONDS,
     DEFAULT_JUDGE_GEMINI_MODEL,
     DEFAULT_JUDGE_PASS_THRESHOLD,
 )
@@ -41,9 +40,6 @@ from cresmo.infrastructure.config import (
 logger = structlog.get_logger(__name__)
 
 _GEMINI_PROVIDER_NAME: Final[str] = "gemini"
-_GEMINI_MODEL_PREFIX: Final[str] = "gemini:"
-_MOCK_CREDENTIAL_KEY: Final[str] = "mock-key"
-_API_KEY_LIST_SEPARATOR: Final[str] = ","
 _GENAI_ROLE_MODEL: Final[str] = "model"
 _GENAI_ROLE_USER: Final[str] = "user"
 _GEMINI_JUDGE_ADAPTER_LABEL: Final[str] = "GeminiLlmJudgeAdapter"
@@ -56,62 +52,26 @@ class GeminiLlmJudgeAdapter(LlmJudgePort):
 
     def __init__(
         self,
-        client: Any | None = None,
-        api_key: str | None = None,
-        model: str = DEFAULT_JUDGE_GEMINI_MODEL,
-        fallback_model: str | None = DEFAULT_GEMINI_FALLBACK_MODEL,
+        *,
+        config: GeminiAdapterConfig | None = None,
+        credentials: GeminiCredentials | None = None,
         pass_threshold: float = DEFAULT_JUDGE_PASS_THRESHOLD,
-        thinking_level: str | None = DEFAULT_GEMINI_THINKING_LEVEL,
-        max_output_tokens: int = DEFAULT_GEMINI_MAX_OUTPUT_TOKENS,
         prompt_provider: PromptProviderPort | None = None,
-        credential_pool: GeminiApiCredentialPool | None = None,
-        api_keys: list[str] | None = None,
-        timeout_seconds: float = DEFAULT_GEMINI_TIMEOUT_SECONDS,
     ) -> None:
-        """Initialize the Gemini judge adapter.
-
-        Args:
-            client: Pre-configured Google GenAI client instance.
-            api_key: Google Gemini API key string.
-            model: Gemini model name for evaluation.
-            fallback_model: Secondary Gemini model name used if primary fails after retries.
-            pass_threshold: Minimum score threshold for passing criteria and overall evaluation.
-            thinking_level: Reasoning effort level ('minimal', 'low', 'medium', 'high', 'xhigh').
-            max_output_tokens: Bounded token ceiling (thinking + JSON output).
-            prompt_provider: Optional PromptProviderPort for externalized prompt templates.
-            credential_pool: Optional injected GeminiApiCredentialPool for quota rotation.
-            api_keys: Optional list of raw API keys to initialize credential pool.
-            timeout_seconds: Socket and request timeout in seconds for GenAI HTTP calls.
-        """
-        # ACL boundary hygiene: strip optional provider routing prefix ("gemini:")
-        self._model = model.removeprefix(_GEMINI_MODEL_PREFIX)
-        self._fallback_model = (
-            fallback_model.removeprefix(_GEMINI_MODEL_PREFIX)
-            if fallback_model is not None
-            else None
-        )
+        """Initialize the Gemini judge adapter via symmetric config and credentials DTOs."""
+        resolved_config = config or GeminiAdapterConfig(model=DEFAULT_JUDGE_GEMINI_MODEL)
+        self._model = resolved_config.model
+        self._fallback_model = resolved_config.fallback_model
         self._pass_threshold = pass_threshold
-        self._thinking_level = thinking_level
-        self._max_output_tokens = max_output_tokens
+        self._thinking_level = resolved_config.thinking_level
+        self._max_output_tokens = resolved_config.max_output_tokens
+        self._timeout_seconds = resolved_config.timeout_seconds
         self._prompt_provider = prompt_provider or JsonPromptProvider()
-
-        # Initialize credential pool if configured
-        self._pool: GeminiApiCredentialPool | None = None
-        if credential_pool is not None:
-            self._pool = credential_pool
-        elif api_keys is not None and len(api_keys) > 0:
-            self._pool = GeminiApiCredentialPool(keys=api_keys, timeout=timeout_seconds)
-        elif client is not None:
-            self._pool = GeminiApiCredentialPool(
-                keys=[_MOCK_CREDENTIAL_KEY],
-                client_factory=lambda _: client,
-                timeout=timeout_seconds,
-            )
-        elif api_key:
-            parts = [p.strip() for p in api_key.split(_API_KEY_LIST_SEPARATOR) if p.strip()]
-            self._pool = GeminiApiCredentialPool(
-                keys=parts if parts else [api_key], timeout=timeout_seconds
-            )
+        self._pool: GeminiApiCredentialPool | None = resolve_gemini_credential_pool(
+            credentials,
+            timeout_seconds=resolved_config.timeout_seconds,
+            required=False,
+        )
 
     @property
     def client(self) -> Any:

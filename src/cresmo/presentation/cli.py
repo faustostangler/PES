@@ -105,7 +105,8 @@ class LazyCommand(TyperCommand):
             sub_app.command(name=self.name, help=self.help)(func)
             cmd = typer.main.get_command(sub_app)
             self._real_cmd = cmd
-        assert self._real_cmd is not None
+        if self._real_cmd is None:
+            raise RuntimeError(f"LazyCommand '{self.name}' failed to load target command.")
         return self._real_cmd
 
     def parse_args(self, ctx: Any, args: list[str]) -> list[str]:

@@ -8,6 +8,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from cresmo.application.ports import (
+    ChannelTaxonomyPort,
     LedgerRepositoryPort,
     LlmCritiqueSynthesisPort,
     LlmJudgePort,
@@ -23,6 +24,16 @@ from cresmo.domain.value_objects.policies import DEFAULT_JUDGE_MAX_ATTEMPTS
 
 if TYPE_CHECKING:
     from cresmo.application.pipeline.stage_factory import StageFactory
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineCoordinatorOptions:
+    """Optional collaborator ports injected into ``CresmoPipeline``."""
+
+    ledger_port: LedgerRepositoryPort | None = None
+    telemetry_port: TelemetryPort | None = None
+    metrics_port: MetricsPort | None = None
+    taxonomy_port: ChannelTaxonomyPort | None = None
 
 
 @dataclass(frozen=True, slots=True)

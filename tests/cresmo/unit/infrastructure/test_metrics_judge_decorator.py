@@ -57,7 +57,7 @@ def test_metrics_llm_judge_decorator_observes_success_and_duration(
     inner.evaluate.return_value = expected
 
     decorator = MetricsLlmJudgeDecorator(
-        inner_judge=inner,
+        inner=inner,
         metrics_port=mock_metrics,
         provider="gemini",
     )
@@ -80,7 +80,7 @@ def test_metrics_llm_judge_decorator_observes_error_and_reraises() -> None:
     inner.evaluate.side_effect = RuntimeError("judge timeout")
 
     decorator = MetricsLlmJudgeDecorator(
-        inner_judge=inner,
+        inner=inner,
         metrics_port=mock_metrics,
         provider="ollama",
     )
@@ -99,5 +99,5 @@ def test_metrics_llm_judge_decorator_defaults_to_noop_metrics_port() -> None:
     inner = MagicMock(spec=LlmJudgePort)
     inner.evaluate.return_value = expected
 
-    decorator = MetricsLlmJudgeDecorator(inner_judge=inner)
+    decorator = MetricsLlmJudgeDecorator(inner=inner)
     assert decorator.evaluate(_sample_context()) == expected

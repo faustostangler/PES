@@ -35,18 +35,20 @@ from cresmo.domain.exceptions import LLMInfrastructureError
 from cresmo.domain.value_objects import ChatPrompt
 from cresmo.infrastructure.adapters.telemetry.genai import build_genai_attributes
 from cresmo.infrastructure.config import DEFAULT_SYNTHESIS_OLLAMA_MODEL
+from cresmo.infrastructure.config.llm_providers import (
+    DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OLLAMA_KEEP_ALIVE,
+    DEFAULT_OLLAMA_WARMUP_TIMEOUT_SECONDS,
+)
 
 __all__ = ["OllamaLlmSynthesisAdapter"]
 
 logger = structlog.get_logger(__name__)
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS: Final[float] = 2.0
-DEFAULT_OLLAMA_BASE_URL: Final[str] = "http://localhost:11434"
 DEFAULT_OLLAMA_SYNTHESIS_MODEL: Final[str] = DEFAULT_SYNTHESIS_OLLAMA_MODEL
 DEFAULT_OLLAMA_TIMEOUT_SECONDS: Final[float] = 60.0
 DEFAULT_OLLAMA_TEMPERATURE: Final[float] = 0.2
-DEFAULT_OLLAMA_KEEP_ALIVE: Final[str] = "1h"
-DEFAULT_OLLAMA_WARMUP_TIMEOUT_SECONDS: Final[float] = 300.0
 _URL_TRAILING_SLASH: Final[str] = "/"
 _OLLAMA_PS_PATH: Final[str] = "/api/ps"
 _OLLAMA_GENERATE_PATH: Final[str] = "/api/generate"

@@ -26,15 +26,17 @@ from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile import (
     ProfileLockState,
     UnknownProfileStrategy,
     WindowsProfileStrategy,
-    _default_windows_lock_probe,
-    _is_pid_alive,
-    _windows_browser_candidates,
     bootstrap_gemini_web_profile,
     cleanup_stale_profile_locks,
     detect_host_platform,
     get_platform_profile_strategy,
     inspect_gemini_web_profile,
     resolve_native_browser_binary,
+)
+from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies import (
+    _default_windows_lock_probe,
+    _is_pid_alive,
+    _windows_browser_candidates,
 )
 
 
@@ -276,7 +278,7 @@ class TestBrowserDiscoveryAndBootstrap:
         with (
             patch("shutil.which", return_value=None),
             patch(
-                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile._MACOS_BROWSER_CANDIDATES",
+                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies._MACOS_BROWSER_CANDIDATES",
                 (str(fake_mac_chrome),),
             ),
         ):
@@ -289,7 +291,7 @@ class TestBrowserDiscoveryAndBootstrap:
         with (
             patch("shutil.which", return_value=None),
             patch(
-                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile._windows_browser_candidates",
+                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies._windows_browser_candidates",
                 return_value=(fake_win_chrome,),
             ),
         ):
@@ -380,7 +382,7 @@ class TestUnknownAndWindowsEdgePaths:
             assert unknown.resolve_browser_binary("chromium") == "/usr/bin/chromium"
 
     def test_windows_channel_ordering_and_default_lock_probe(self, tmp_path: Path) -> None:
-        from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile import (
+        from cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies import (
             _default_windows_lock_probe,
         )
 
@@ -699,7 +701,7 @@ class TestProfileEdgeCasesAndStrategies:
         with (
             patch("shutil.which", side_effect=_which_chromium),
             patch(
-                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile._MACOS_BROWSER_CANDIDATES",
+                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies._MACOS_BROWSER_CANDIDATES",
                 (),
             ),
         ):
@@ -721,14 +723,14 @@ class TestProfileEdgeCasesAndStrategies:
             )
 
             with patch(
-                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile._MACOS_BROWSER_CANDIDATES",
+                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies._MACOS_BROWSER_CANDIDATES",
                 (),
             ):
                 with pytest.raises(LLMInfrastructureError, match="for macOS\\."):
                     mac.resolve_browser_binary("chrome")
 
             with patch(
-                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile._windows_browser_candidates",
+                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies._windows_browser_candidates",
                 return_value=(),
             ):
                 with pytest.raises(LLMInfrastructureError, match="for Windows\\."):
@@ -746,7 +748,7 @@ class TestProfileEdgeCasesAndStrategies:
         with (
             patch("shutil.which", side_effect=_which_win),
             patch(
-                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile._windows_browser_candidates",
+                "cresmo.infrastructure.adapters.llm_providers.gemini_web_profile.strategies._windows_browser_candidates",
                 return_value=(),
             ),
         ):

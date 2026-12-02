@@ -16,6 +16,7 @@ import pytest
 
 from cresmo.application.ports.preflight import PreflightProbePort
 from cresmo.application.services.preflight import (
+    PreflightConfig,
     PreflightHealthChecker,
     PreflightResult,
 )
@@ -81,9 +82,11 @@ class TestPreflightHealthChecker:
     def test_default_check_ffmpeg_enabled_fails_when_binary_missing(self, tmp_path: Path) -> None:
         probe = FakePreflightProbe(binaries=set())
         checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=tmp_path / "vault",
-            sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=tmp_path / "vault",
+                sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+            ),
             probe_port=probe,
         )
         result = checker.check_all()
@@ -95,10 +98,12 @@ class TestPreflightHealthChecker:
         ledger_path = tmp_path / "data" / "ledger.db"
         probe = FakePreflightProbe()
         checker = PreflightHealthChecker(
-            gemini_api_key="valid_test_key",
-            vault_dir=vault_dir,
-            sqlite_ledger_path=ledger_path,
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_test_key",
+                vault_dir=vault_dir,
+                sqlite_ledger_path=ledger_path,
+                check_ffmpeg=False,
+            ),
             probe_port=probe,
         )
         result = checker.check_all()
@@ -110,10 +115,12 @@ class TestPreflightHealthChecker:
 
     def test_missing_api_key_fails(self, tmp_path: Path) -> None:
         checker = PreflightHealthChecker(
-            gemini_api_key="   ",
-            vault_dir=tmp_path / "vault",
-            sqlite_ledger_path=tmp_path / "data" / "ledger.db",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="   ",
+                vault_dir=tmp_path / "vault",
+                sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+                check_ffmpeg=False,
+            ),
             probe_port=FakePreflightProbe(),
         )
         result = checker.check_all()
@@ -124,10 +131,12 @@ class TestPreflightHealthChecker:
 
     def test_missing_ffmpeg_binary_fails_when_enabled(self, tmp_path: Path) -> None:
         checker = PreflightHealthChecker(
-            gemini_api_key="valid_test_key",
-            vault_dir=tmp_path / "vault",
-            sqlite_ledger_path=tmp_path / "data" / "ledger.db",
-            check_ffmpeg=True,
+            config=PreflightConfig(
+                gemini_api_key="valid_test_key",
+                vault_dir=tmp_path / "vault",
+                sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+                check_ffmpeg=True,
+            ),
             probe_port=FakePreflightProbe(binaries=set()),
         )
         result = checker.check_all()
@@ -136,10 +145,12 @@ class TestPreflightHealthChecker:
 
     def test_found_ffmpeg_binary_passes_when_enabled(self, tmp_path: Path) -> None:
         checker = PreflightHealthChecker(
-            gemini_api_key="valid_test_key",
-            vault_dir=tmp_path / "vault",
-            sqlite_ledger_path=tmp_path / "data" / "ledger.db",
-            check_ffmpeg=True,
+            config=PreflightConfig(
+                gemini_api_key="valid_test_key",
+                vault_dir=tmp_path / "vault",
+                sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+                check_ffmpeg=True,
+            ),
             probe_port=FakePreflightProbe(binaries={"ffmpeg"}),
         )
         result = checker.check_all()
@@ -148,10 +159,12 @@ class TestPreflightHealthChecker:
     def test_unwritable_directory_fails(self, tmp_path: Path) -> None:
         vault_dir = tmp_path / "vault"
         checker = PreflightHealthChecker(
-            gemini_api_key="valid_test_key",
-            vault_dir=vault_dir,
-            sqlite_ledger_path=tmp_path / "data" / "ledger.db",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_test_key",
+                vault_dir=vault_dir,
+                sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+                check_ffmpeg=False,
+            ),
             probe_port=FakePreflightProbe(unwritable_paths={vault_dir}),
         )
         result = checker.check_all()
@@ -168,10 +181,12 @@ class TestPreflightHealthChecker:
             }
         )
         checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=vault_dir,
-            sqlite_ledger_path=ledger_path,
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=vault_dir,
+                sqlite_ledger_path=ledger_path,
+                check_ffmpeg=False,
+            ),
             probe_port=probe,
         )
 
@@ -188,10 +203,12 @@ class TestPreflightHealthChecker:
         ledger_path = tmp_path / "ledger" / "db.sqlite"
         probe = FakePreflightProbe(unwritable_paths={ledger_path.parent})
         checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=vault_dir,
-            sqlite_ledger_path=ledger_path,
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=vault_dir,
+                sqlite_ledger_path=ledger_path,
+                check_ffmpeg=False,
+            ),
             probe_port=probe,
         )
 
@@ -201,19 +218,23 @@ class TestPreflightHealthChecker:
 
     def test_check_all_api_key_variants(self, tmp_path: Path) -> None:
         c1 = PreflightHealthChecker(
-            gemini_api_key="valid_plain_str",
-            vault_dir=tmp_path / "vault1",
-            sqlite_ledger_path=tmp_path / "db1.sqlite",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_plain_str",
+                vault_dir=tmp_path / "vault1",
+                sqlite_ledger_path=tmp_path / "db1.sqlite",
+                check_ffmpeg=False,
+            ),
             probe_port=FakePreflightProbe(),
         )
         assert c1.check_all().is_healthy is True
 
         c2 = PreflightHealthChecker(
-            gemini_api_key=None,
-            vault_dir=tmp_path / "vault2",
-            sqlite_ledger_path=tmp_path / "db2.sqlite",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key=None,
+                vault_dir=tmp_path / "vault2",
+                sqlite_ledger_path=tmp_path / "db2.sqlite",
+                check_ffmpeg=False,
+            ),
             probe_port=FakePreflightProbe(),
         )
         res2 = c2.check_all()
@@ -221,10 +242,12 @@ class TestPreflightHealthChecker:
         assert "Missing required GEMINI_API_KEY credential" in res2.errors
 
         c3 = PreflightHealthChecker(
-            gemini_api_key="   ",
-            vault_dir=tmp_path / "vault3",
-            sqlite_ledger_path=tmp_path / "db3.sqlite",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="   ",
+                vault_dir=tmp_path / "vault3",
+                sqlite_ledger_path=tmp_path / "db3.sqlite",
+                check_ffmpeg=False,
+            ),
             probe_port=FakePreflightProbe(),
         )
         res3 = c3.check_all()
@@ -232,11 +255,13 @@ class TestPreflightHealthChecker:
         assert "Missing required GEMINI_API_KEY credential" in res3.errors
 
         c4 = PreflightHealthChecker(
-            gemini_api_key="",
-            vault_dir=tmp_path / "vault4",
-            sqlite_ledger_path=tmp_path / "db4.sqlite",
-            check_ffmpeg=False,
-            require_gemini_api_key=False,
+            config=PreflightConfig(
+                gemini_api_key="",
+                vault_dir=tmp_path / "vault4",
+                sqlite_ledger_path=tmp_path / "db4.sqlite",
+                check_ffmpeg=False,
+                require_gemini_api_key=False,
+            ),
             probe_port=FakePreflightProbe(),
         )
         res4 = c4.check_all()
@@ -261,13 +286,15 @@ class TestPreflightHealthChecker:
         }
         healthy_probe = FakePreflightProbe(default_http_ok=True)
         healthy_checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=tmp_path / "vault",
-            sqlite_ledger_path=tmp_path / "data" / "ledger.db",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=tmp_path / "vault",
+                sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+                check_ffmpeg=False,
+                service_health_urls=urls,
+                probe_timeout_seconds=0.5,
+            ),
             probe_port=healthy_probe,
-            service_health_urls=urls,
-            probe_timeout_seconds=0.5,
         )
         assert healthy_checker.check_all().is_healthy is True
         assert healthy_probe.http_calls == [
@@ -280,13 +307,15 @@ class TestPreflightHealthChecker:
             default_http_ok=True,
         )
         down_checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=tmp_path / "vault",
-            sqlite_ledger_path=tmp_path / "data" / "ledger.db",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=tmp_path / "vault",
+                sqlite_ledger_path=tmp_path / "data" / "ledger.db",
+                check_ffmpeg=False,
+                service_health_urls=urls,
+                probe_timeout_seconds=0.5,
+            ),
             probe_port=down_probe,
-            service_health_urls=urls,
-            probe_timeout_seconds=0.5,
         )
         res = down_checker.check_all()
         assert res.is_healthy is False
@@ -299,12 +328,14 @@ class TestPreflightHealthChecker:
 
         default_timeout_probe = FakePreflightProbe(default_http_ok=True)
         default_timeout_checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=tmp_path / "vault_default_to",
-            sqlite_ledger_path=tmp_path / "data_default_to" / "ledger.db",
-            check_ffmpeg=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=tmp_path / "vault_default_to",
+                sqlite_ledger_path=tmp_path / "data_default_to" / "ledger.db",
+                check_ffmpeg=False,
+                service_health_urls={"langfuse": "http://localhost:3000/api/public/health"},
+            ),
             probe_port=default_timeout_probe,
-            service_health_urls={"langfuse": "http://localhost:3000/api/public/health"},
         )
         assert default_timeout_checker.check_all().is_healthy is True
         assert default_timeout_probe.http_calls == [
@@ -318,11 +349,13 @@ class TestPreflightHealthChecker:
         )
         # Skipped by default (require_gemini_web_profile defaults to False)
         default_checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=tmp_path / "vault_default",
-            sqlite_ledger_path=tmp_path / "data_default" / "ledger.db",
-            check_ffmpeg=False,
-            gemini_web_user_data_dir=profile_dir,
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=tmp_path / "vault_default",
+                sqlite_ledger_path=tmp_path / "data_default" / "ledger.db",
+                check_ffmpeg=False,
+                gemini_web_user_data_dir=profile_dir,
+            ),
             probe_port=failing_probe,
         )
         assert default_checker.check_all().is_healthy is True
@@ -330,12 +363,14 @@ class TestPreflightHealthChecker:
 
         # Skipped when require_gemini_web_profile=False
         optional_checker = PreflightHealthChecker(
-            gemini_api_key="valid_key",
-            vault_dir=tmp_path / "vault_opt",
-            sqlite_ledger_path=tmp_path / "data_opt" / "ledger.db",
-            check_ffmpeg=False,
-            gemini_web_user_data_dir=profile_dir,
-            require_gemini_web_profile=False,
+            config=PreflightConfig(
+                gemini_api_key="valid_key",
+                vault_dir=tmp_path / "vault_opt",
+                sqlite_ledger_path=tmp_path / "data_opt" / "ledger.db",
+                check_ffmpeg=False,
+                gemini_web_user_data_dir=profile_dir,
+                require_gemini_web_profile=False,
+            ),
             probe_port=failing_probe,
         )
         assert optional_checker.check_all().is_healthy is True
@@ -343,13 +378,15 @@ class TestPreflightHealthChecker:
 
         # Fails when require_gemini_web_profile=True and probe returns diagnostic error
         required_checker = PreflightHealthChecker(
-            gemini_api_key=None,
-            require_gemini_api_key=False,
-            vault_dir=tmp_path / "vault_req",
-            sqlite_ledger_path=tmp_path / "data_req" / "ledger.db",
-            check_ffmpeg=False,
-            gemini_web_user_data_dir=profile_dir,
-            require_gemini_web_profile=True,
+            config=PreflightConfig(
+                gemini_api_key=None,
+                require_gemini_api_key=False,
+                vault_dir=tmp_path / "vault_req",
+                sqlite_ledger_path=tmp_path / "data_req" / "ledger.db",
+                check_ffmpeg=False,
+                gemini_web_user_data_dir=profile_dir,
+                require_gemini_web_profile=True,
+            ),
             probe_port=failing_probe,
         )
         res = required_checker.check_all()
@@ -360,13 +397,15 @@ class TestPreflightHealthChecker:
         # Passes when probe returns None
         healthy_probe = FakePreflightProbe(gemini_web_profile_error=None)
         healthy_checker = PreflightHealthChecker(
-            gemini_api_key=None,
-            require_gemini_api_key=False,
-            vault_dir=tmp_path / "vault_ok",
-            sqlite_ledger_path=tmp_path / "data_ok" / "ledger.db",
-            check_ffmpeg=False,
-            gemini_web_user_data_dir=profile_dir,
-            require_gemini_web_profile=True,
+            config=PreflightConfig(
+                gemini_api_key=None,
+                require_gemini_api_key=False,
+                vault_dir=tmp_path / "vault_ok",
+                sqlite_ledger_path=tmp_path / "data_ok" / "ledger.db",
+                check_ffmpeg=False,
+                gemini_web_user_data_dir=profile_dir,
+                require_gemini_web_profile=True,
+            ),
             probe_port=healthy_probe,
         )
         assert healthy_checker.check_all().is_healthy is True

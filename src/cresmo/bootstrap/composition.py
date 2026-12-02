@@ -15,11 +15,15 @@ Conforms to:
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Final
 
 from pydantic import TypeAdapter
 
-from cresmo.application.pipeline.coordinator import CresmoPipeline
+from cresmo.application.pipeline.coordinator import (
+    CresmoPipeline,
+    PipelineCoordinatorOptions,
+)
 from cresmo.application.pipeline.models import PipelineDependencies
 from cresmo.application.pipeline.stage_factory import StageFactory
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
@@ -28,11 +32,13 @@ from cresmo.application.use_cases.concat_master import ConcatMasterUseCase
 from cresmo.application.use_cases.discovery.discover_batch_sources import (
     DiscoverBatchSourcesUseCase,
 )
-from cresmo.application.use_cases.run_synthesis import RunSynthesisUseCase
+from cresmo.application.use_cases.run_synthesis import (
+    RunSynthesisDependencies,
+    RunSynthesisUseCase,
+)
 from cresmo.application.use_cases.sync_batch import SyncBatchUseCase
 from cresmo.application.use_cases.sync_channel import SyncChannelUseCase
 from cresmo.bootstrap.factories.adapter_factory import (
-    PROVIDER_GEMINI_API,
     build_embedding_adapter,
     build_gemini_api_credential_pool,
     build_local_prompt_provider,
@@ -49,6 +55,7 @@ from cresmo.bootstrap.factories.llm_synthesis_factory import (
     build_critique_adapter,
     build_llm_synthesis_adapter,
 )
+from cresmo.bootstrap.factories.llm_wiring import LlmWiringContext
 from cresmo.bootstrap.factories.telemetry_factory import (
     build_anonymizer_adapter,
     build_metrics_adapter,
@@ -71,6 +78,8 @@ from cresmo.infrastructure.adapters.scrapers.cookie_extractor import (
     has_valid_auth_cookies,
 )
 from cresmo.infrastructure.config import (
+    PROVIDER_GEMINI_API,
+    PROVIDER_GEMINI_WEB,
     CresmoSettings,
     LlmJudgeProviderName,
     LlmSynthesisProviderName,
@@ -94,27 +103,35 @@ _JUDGE_CHAIN_ADAPTER: TypeAdapter[tuple[LlmJudgeProviderName, ...]] = TypeAdapte
 )
 
 
+@dataclass(frozen=True, slots=True)
+class RunSynthesisOverrides:
+    """Immutable optional CLI/use-case overrides applied to CresmoSettings."""
+
+    lookback_override: int | None = None
+    llm_synthesis_providers: Sequence[str] | None = None
+    llm_judge_providers: Sequence[str] | None = None
+
+
 def _apply_run_overrides(
     settings: CresmoSettings,
-    *,
-    lookback_override: int | None = None,
-    llm_synthesis_providers: Sequence[str] | None = None,
-    llm_judge_providers: Sequence[str] | None = None,
+    overrides: RunSynthesisOverrides | None,
 ) -> CresmoSettings:
     """Validate and apply optional CLI/use-case overrides onto CresmoSettings."""
+    if overrides is None:
+        return settings
     updates: dict[str, object] = {}
-    if lookback_override is not None:
+    if overrides.lookback_override is not None:
         updates[_SETTINGS_KEY_INGESTION] = settings.ingestion.model_copy(
-            update={_SETTINGS_KEY_DAYS_LOOKBACK: lookback_override}
+            update={_SETTINGS_KEY_DAYS_LOOKBACK: overrides.lookback_override}
         )
-    if llm_synthesis_providers is not None:
-        parsed_synth = parse_provider_chain(list(llm_synthesis_providers))
+    if overrides.llm_synthesis_providers is not None:
+        parsed_synth = parse_provider_chain(list(overrides.llm_synthesis_providers))
         validated_synth = _SYNTHESIS_CHAIN_ADAPTER.validate_python(parsed_synth)
         updates[_SETTINGS_KEY_LLM_SYNTHESIS] = settings.llm_synthesis.model_copy(
             update={_SETTINGS_KEY_PROVIDERS: validated_synth}
         )
-    if llm_judge_providers is not None:
-        parsed_judge = parse_provider_chain(list(llm_judge_providers))
+    if overrides.llm_judge_providers is not None:
+        parsed_judge = parse_provider_chain(list(overrides.llm_judge_providers))
         validated_judge = _JUDGE_CHAIN_ADAPTER.validate_python(parsed_judge)
         updates[_SETTINGS_KEY_LLM_JUDGE] = settings.llm_judge.model_copy(
             update={_SETTINGS_KEY_PROVIDERS: validated_judge}
@@ -167,18 +184,19 @@ def build_pipeline(
         if uses_gemini_api
         else None
     )
-    llm_synthesis_port = build_llm_synthesis_adapter(
-        resolved,
-        telemetry_port=telemetry_port,
-        credential_pool=gemini_api_pool,
-        metrics_port=metrics_port,
-    )
-    llm_judge_port = build_llm_judge_adapter(
-        resolved,
+    llm_wiring = LlmWiringContext(
         telemetry_port=telemetry_port,
         prompt_provider=prompt_provider,
         metrics_port=metrics_port,
         credential_pool=gemini_api_pool,
+    )
+    llm_synthesis_port = build_llm_synthesis_adapter(
+        resolved,
+        wiring=llm_wiring,
+    )
+    llm_judge_port = build_llm_judge_adapter(
+        resolved,
+        wiring=llm_wiring,
     )
     critique_synthesizer = build_critique_adapter(
         llm_synthesis_port=llm_synthesis_port,
@@ -214,8 +232,10 @@ def build_pipeline(
         media_ingestion_port=media_ingestion_port,
         vault_port=vault_port,
         stage_runner=stage_runner,
-        ledger_port=ledger_port,
-        taxonomy_port=taxonomy_port,
+        options=PipelineCoordinatorOptions(
+            ledger_port=ledger_port,
+            taxonomy_port=taxonomy_port,
+        ),
     )
 
 
@@ -244,20 +264,13 @@ def build_sync_channel_use_case(
 def build_run_synthesis_use_case(
     settings: CresmoSettings | None = None,
     *,
-    lookback_override: int | None = None,
-    llm_synthesis_providers: Sequence[str] | None = None,
-    llm_judge_providers: Sequence[str] | None = None,
+    overrides: RunSynthesisOverrides | None = None,
     check_ffmpeg: bool = True,
     enable_warmup: bool = False,
 ) -> RunSynthesisUseCase:
     """Construct RunSynthesisUseCase with fail-fast preflight and lazy pipeline factories."""
     resolved = resolve_shared_settings(settings)
-    resolved = _apply_run_overrides(
-        resolved,
-        lookback_override=lookback_override,
-        llm_synthesis_providers=llm_synthesis_providers,
-        llm_judge_providers=llm_judge_providers,
-    )
+    resolved = _apply_run_overrides(resolved, overrides)
 
     def _discover_factory(
         media_port: MediaIngestionPort,
@@ -274,13 +287,15 @@ def build_run_synthesis_use_case(
         return build_concat_master_use_case(settings=resolved, vault_port=vault_port)
 
     return RunSynthesisUseCase(
-        discovery_policy=resolved.to_discovery_policy(),
-        preflight_checker=build_preflight_checker(settings=resolved, check_ffmpeg=check_ffmpeg),
-        pipeline_factory=lambda: build_pipeline(settings=resolved, enable_warmup=enable_warmup),
-        discover_sources_factory=_discover_factory,
-        concat_master_factory=_concat_factory,
-        runtime_port=build_process_runtime_adapter(),
-        default_manifest_path=resolved.storage.playlist_path,
+        RunSynthesisDependencies(
+            discovery_policy=resolved.to_discovery_policy(),
+            preflight_checker=build_preflight_checker(settings=resolved, check_ffmpeg=check_ffmpeg),
+            pipeline_factory=lambda: build_pipeline(settings=resolved, enable_warmup=enable_warmup),
+            discover_sources_factory=_discover_factory,
+            concat_master_factory=_concat_factory,
+            runtime_port=build_process_runtime_adapter(),
+            default_manifest_path=resolved.storage.playlist_path,
+        )
     )
 
 
@@ -307,6 +322,9 @@ def build_sync_batch_use_case(
 
 
 __all__ = [
+    "PROVIDER_GEMINI_WEB",
+    "LlmWiringContext",
+    "RunSynthesisOverrides",
     "build_concat_master_use_case",
     "build_index_raw_use_case",
     "build_local_prompt_provider",

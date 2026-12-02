@@ -240,8 +240,9 @@ class TestGeminiQuotaAndErrorScoping:
         pool = GeminiApiCredentialPool(keys=["k1", "k2"], client_factory=lambda k: clients[k])
 
         from cresmo.domain.value_objects import PromptKey
+        from cresmo.infrastructure.adapters.llm_providers.gemini_common import GeminiCredentials
 
-        judge = GeminiLlmJudgeAdapter(credential_pool=pool)
+        judge = GeminiLlmJudgeAdapter(credentials=GeminiCredentials(credential_pool=pool))
         context = EvaluationContext(
             stage_name="fluid_prose",
             raw_text="raw sample",

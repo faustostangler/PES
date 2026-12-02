@@ -6,7 +6,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from cresmo.application.pipeline.coordinator import CresmoPipeline
+from cresmo.application.pipeline.coordinator import (
+    CresmoPipeline,
+    PipelineCoordinatorOptions,
+)
 from cresmo.application.pipeline.stage_factory import StageFactory
 from cresmo.application.pipeline.stage_runner import PipelineStageRunner
 from cresmo.application.ports import (
@@ -172,8 +175,10 @@ def test_sqlite_vault_taxonomy_pipeline_roundtrip_and_idempotency(tmp_path: Path
         media_ingestion_port=MockMediaIngestionPort(),
         vault_port=vault_adapter,
         stage_runner=stage_runner,
-        ledger_port=ledger_adapter,
-        taxonomy_port=taxonomy_adapter,
+        options=PipelineCoordinatorOptions(
+            ledger_port=ledger_adapter,
+            taxonomy_port=taxonomy_adapter,
+        ),
     )
 
     raw_input = tmp_path / "incoming" / "ancapsu" / "abc123xyz00.md"

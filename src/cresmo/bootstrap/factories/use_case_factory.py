@@ -11,7 +11,6 @@ Conforms to:
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import Final
 
 from cresmo.application.ports import MediaIngestionPort, MetricsPort, VaultRepositoryPort
 from cresmo.application.use_cases.concat_master import ConcatMasterUseCase
@@ -30,19 +29,19 @@ from cresmo.bootstrap.factories.adapter_factory import (
 )
 from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
 from cresmo.bootstrap.factories.llm_synthesis_factory import build_llm_synthesis_adapter
+from cresmo.bootstrap.factories.llm_wiring import LlmWiringContext
 from cresmo.bootstrap.factories.telemetry_factory import (
     build_anonymizer_adapter,
     build_telemetry_adapter,
     resolve_langfuse_client,
 )
 from cresmo.infrastructure.config import (
+    PROVIDER_GEMINI_API,
     CresmoSettings,
     LlmJudgeProviderName,
     LlmSynthesisProviderName,
     resolve_shared_settings,
 )
-
-PROVIDER_GEMINI_API: Final[str] = "gemini_api"
 
 
 def build_unify_duplicates_use_case(
@@ -133,19 +132,21 @@ def build_index_raw_use_case(
         if uses_gemini_api
         else None
     )
+    wiring = LlmWiringContext(
+        telemetry_port=telemetry_port,
+        prompt_provider=prompt_provider,
+        credential_pool=gemini_api_pool,
+    )
     llm_synthesis_port = build_llm_synthesis_adapter(
         resolved,
         providers=resolved_synth_providers,
         model_override=model_override,
-        telemetry_port=telemetry_port,
-        credential_pool=gemini_api_pool,
+        wiring=wiring,
     )
     llm_judge_port = build_llm_judge_adapter(
         resolved,
         providers=resolved_judge_providers,
-        telemetry_port=telemetry_port,
-        prompt_provider=prompt_provider,
-        credential_pool=gemini_api_pool,
+        wiring=wiring,
     )
 
     taxonomy_port = build_taxonomy_adapter(resolved.storage)

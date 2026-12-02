@@ -21,6 +21,12 @@ DEFAULT_TAXONOMY_RESOURCE_PACKAGE: str = "cresmo.infrastructure.resources"
 DEFAULT_TAXONOMY_RESOURCE_NAME: str = "taxonomy.json"
 DEFAULT_JUDGE_PASS_THRESHOLD: float = 0.9
 
+PROVIDER_GEMINI_API: Final[str] = "gemini_api"
+PROVIDER_GEMINI_WEB: Final[str] = "gemini_web"
+PROVIDER_OLLAMA: Final[str] = "ollama"
+PROVIDER_TYPESAFE: Final[str] = "typesafe"
+PROVIDER_TFIDF: Final[str] = "tfidf"
+
 GEMINI_FREE_TIER_MODELS: tuple[str, ...] = (
     "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
@@ -129,6 +135,11 @@ __all__ = [
     "GEMINI_FREE_TIER_MODELS",
     "GEMINI_THINKING_LEVELS",
     "LANGFUSE_ENVIRONMENT_PATTERN",
+    "PROVIDER_GEMINI_API",
+    "PROVIDER_GEMINI_WEB",
+    "PROVIDER_OLLAMA",
+    "PROVIDER_TFIDF",
+    "PROVIDER_TYPESAFE",
     "GeminiThinkingLevel",
     "normalize_str_choice",
     "parse_comma_separated_strings",

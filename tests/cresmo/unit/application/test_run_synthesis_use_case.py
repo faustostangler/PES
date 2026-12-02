@@ -21,6 +21,7 @@ from cresmo.application.use_cases.run_synthesis import (
     BatchItemEvent,
     BatchItemEventKind,
     RunExitStatus,
+    RunSynthesisDependencies,
     RunSynthesisRequest,
     RunSynthesisUseCase,
 )
@@ -92,13 +93,15 @@ def _make_use_case(
     concat_factory = MagicMock(return_value=mock_concat)
 
     use_case = RunSynthesisUseCase(
-        discovery_policy=cfg,
-        preflight_checker=preflight_checker,
-        pipeline_factory=pipeline_factory,
-        discover_sources_factory=_discover_factory,
-        concat_master_factory=concat_factory,
-        runtime_port=runtime_port,
-        default_manifest_path=default_manifest_path,
+        RunSynthesisDependencies(
+            discovery_policy=cfg,
+            preflight_checker=preflight_checker,
+            pipeline_factory=pipeline_factory,
+            discover_sources_factory=_discover_factory,
+            concat_master_factory=concat_factory,
+            runtime_port=runtime_port,
+            default_manifest_path=default_manifest_path,
+        )
     )
     return use_case, preflight_checker, pipeline_factory, concat_factory
 
@@ -683,6 +686,8 @@ class TestRunSynthesisUseCase:
         )
         req = RunSynthesisRequest()
 
+        from cresmo.application.use_cases.run_synthesis import _BatchExecutionContext
+
         for exc in (
             RateLimitExceededError("429"),
             IngestionNetworkError("reset"),
@@ -692,12 +697,14 @@ class TestRunSynthesisUseCase:
             pipeline.run_for_video.side_effect = exc
             assert (
                 use_case._process_batch_item(
-                    pipeline=pipeline,
                     source=source,
-                    request=req,
                     item_prefix="[1/1]",
-                    batch_id=batch_id,
-                    on_event=None,
+                    batch_context=_BatchExecutionContext(
+                        pipeline=pipeline,
+                        request=req,
+                        batch_id=batch_id,
+                        on_event=None,
+                    ),
                 )
                 == "failed"
             )

@@ -25,11 +25,11 @@ class MetricsLlmJudgeDecorator(LlmJudgePort):
 
     def __init__(
         self,
-        inner_judge: LlmJudgePort,
+        inner: LlmJudgePort,
         metrics_port: MetricsPort | None = None,
         provider: str = DEFAULT_JUDGE_PROVIDER_LABEL,
     ) -> None:
-        self._inner_judge = inner_judge
+        self._inner = inner
         self._metrics_port: MetricsPort = metrics_port or NoOpMetricsPort()
         self._provider = provider
 
@@ -38,7 +38,7 @@ class MetricsLlmJudgeDecorator(LlmJudgePort):
         start_time = time.perf_counter()
         status = _STATUS_SUCCESS
         try:
-            return self._inner_judge.evaluate(context)
+            return self._inner.evaluate(context)
         except Exception:
             status = _STATUS_ERROR
             raise

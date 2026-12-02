@@ -27,6 +27,7 @@ from cresmo.domain.value_objects import (
 from cresmo.infrastructure.adapters.llm_judge.gemini_judge import GeminiLlmJudgeAdapter
 from cresmo.infrastructure.adapters.llm_judge.ollama_judge import OllamaLlmJudgeAdapter
 from cresmo.infrastructure.adapters.llm_judge.prompt_judge_runner import evaluate_prompt_judge
+from cresmo.infrastructure.adapters.llm_providers.gemini_common import GeminiCredentials
 from cresmo.infrastructure.adapters.llm_synthesis.metrics_decorator import (
     MetricsLlmSynthesisDecorator,
 )
@@ -101,7 +102,10 @@ def test_prompt_judges_fail_fast_when_judge_prompt_key_is_none() -> None:
             invoke_llm=lambda _prompt: "{}",
         )
 
-    gemini_judge = GeminiLlmJudgeAdapter(client=MagicMock(), prompt_provider=provider)
+    gemini_judge = GeminiLlmJudgeAdapter(
+        credentials=GeminiCredentials(client=MagicMock()),
+        prompt_provider=provider,
+    )
     with pytest.raises(ValueError, match="EvaluationContext.judge_prompt_key is required"):
         gemini_judge.evaluate(ctx)
 

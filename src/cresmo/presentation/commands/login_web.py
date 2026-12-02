@@ -17,7 +17,6 @@ from typing import Annotated, Any
 
 import typer
 
-from cresmo.domain.exceptions import LLMInfrastructureError
 from cresmo.presentation.error_handler import handle_cli_exception
 from cresmo.presentation.exit_codes import (
     EXIT_CONFIG_OR_USAGE_ERROR,
@@ -138,8 +137,5 @@ def handle_login_web(
 
         sys.stdout.write(f"[gemini-web] Profile authenticated successfully: {resolved_dir}\n")
         return EXIT_SUCCESS
-    except LLMInfrastructureError as exc:
-        sys.stderr.write(f"[gemini-web] ERROR: {exc}\n")
-        return EXIT_CONFIG_OR_USAGE_ERROR
     except Exception as exc:  # noqa: BLE001
         return handle_cli_exception(exc, fallback_prefix="Gemini Web login failed")

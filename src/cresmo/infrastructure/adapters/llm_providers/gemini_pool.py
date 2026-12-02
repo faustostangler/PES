@@ -23,7 +23,7 @@ import threading
 import time
 from collections.abc import Callable
 from http import HTTPStatus
-from typing import Any, Final, TypeVar
+from typing import Any, Final
 
 import structlog
 from google import genai
@@ -40,8 +40,6 @@ __all__ = [
 ]
 
 logger = structlog.get_logger(__name__)
-
-T = TypeVar("T")
 
 DEFAULT_RETRY_DELAY_SECONDS: Final[float] = 60.0
 _MIN_COOLDOWN_FLOOR_SECONDS: Final[float] = 0.0
@@ -120,7 +118,7 @@ def parse_retry_delay_from_error(
             try:
                 return float(match.group(1))
             except (ValueError, TypeError):
-                pass
+                logger.debug("gemini_retry_delay_parse_failed", raw_value=match.group(1))
 
     return default_delay
 
@@ -149,11 +147,11 @@ def is_quota_exhausted_error(exc: BaseException) -> bool:
     msg = str(exc)
 
     # Explicitly exclude 503 and high demand first
-    if any(p in msg for p in _EXCLUDED_503_MARKERS):
+    if any(marker in msg for marker in _EXCLUDED_503_MARKERS):
         return False
 
     # Match 429 / ResourceExhausted indicators
-    return any(p in msg for p in _QUOTA_429_MARKERS)
+    return any(marker in msg for marker in _QUOTA_429_MARKERS)
 
 
 class GeminiApiCredentialPool:
@@ -180,7 +178,7 @@ class GeminiApiCredentialPool:
             client_factory: Optional factory callable to instantiate GenAI clients.
             timeout: Socket and request timeout in seconds for GenAI HTTP clients.
         """
-        cleaned_keys = [k.strip() for k in keys if k and k.strip()]
+        cleaned_keys = [api_key.strip() for api_key in keys if api_key and api_key.strip()]
         if not cleaned_keys:
             raise ValueError("GeminiApiCredentialPool requires at least one API key.")
 
@@ -282,7 +280,7 @@ class GeminiApiCredentialPool:
             delay,
         )
 
-    def execute_with_failover(
+    def execute_with_failover[T](
         self,
         operation: Callable[[Any], T],
     ) -> T:
@@ -305,7 +303,7 @@ class GeminiApiCredentialPool:
             if key in attempted_keys and len(attempted_keys) >= len(self._keys):
                 # We already attempted all keys in this single operation attempt
                 now = time.monotonic()
-                min_wait = min(self._cooldown_until[k] for k in self._keys) - now
+                min_wait = min(self._cooldown_until[api_key] for api_key in self._keys) - now
                 raise CredentialPoolExhaustedError(
                     retry_after_seconds=max(_MIN_REMAINING_WAIT_SECONDS, min_wait)
                 )
@@ -314,7 +312,8 @@ class GeminiApiCredentialPool:
 
             try:
                 return operation(client)
-            except BaseException as exc:
+            except Exception as exc:
+                # Intentional generic exception boundary for HTTP 429/503 classification.
                 if is_quota_exhausted_error(exc):
                     delay = parse_retry_delay_from_error(exc)
                     self.report_quota_exhausted(key, delay)
