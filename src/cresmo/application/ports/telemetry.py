@@ -21,6 +21,7 @@ from cresmo.domain.entities import (
     PipelineSessionId,
     UserIdentity,
 )
+from cresmo.domain.value_objects import DEFAULT_PROMPT_SET_SLUG
 
 PIPELINE_TRACE_NAME: Final[str] = "cresmo.pipeline"
 PIPELINE_ROOT_SPAN_NAME: Final[str] = "cresmo.coordinator"
@@ -75,6 +76,7 @@ class SessionTelemetrySpec:
     batch_id: str | None = None
     video_url: str | None = None
     publication_date: str | None = None
+    prompt_set: str = DEFAULT_PROMPT_SET_SLUG
 
     def __post_init__(self) -> None:
         if isinstance(self.raw_characters, bool) or self.raw_characters < 0:

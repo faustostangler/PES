@@ -64,6 +64,7 @@ def evaluate_prompt_judge(
     criteria_names = [criterion.value for criterion in context.required_criteria]
     chat_prompt = prompt_provider.get_prompt(
         context.judge_prompt_key,
+        prompt_set=context.prompt_set,
         stage_name=context.stage_name,
         criteria_json=json.dumps(criteria_names),
         source_text=context.raw_text,

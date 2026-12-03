@@ -13,7 +13,15 @@ import pytest
 
 from cresmo.application.pipeline.context import PipelineExecutionContext
 from cresmo.domain.entities import UserIdentity
-from cresmo.domain.value_objects import Channel, ChannelId, ChannelName, Content, ContentId
+from cresmo.domain.value_objects import (
+    DEFAULT_PROMPT_SET_ID,
+    Channel,
+    ChannelId,
+    ChannelName,
+    Content,
+    ContentId,
+    PromptSetId,
+)
 
 
 class TestPipelineExecutionContext:
@@ -97,3 +105,31 @@ class TestPipelineExecutionContext:
 
         with pytest.raises(FrozenInstanceError):
             ctx.user_identity = UserIdentity.anonymous()  # type: ignore[misc]
+
+    def test_prompt_set_defaults_and_validates_type(self) -> None:
+        user_identity = UserIdentity.worker()
+        channel = Channel(name=ChannelName("TechChannel"))
+        content = Content(id=ContentId("c1234567"), title="Episode 1")
+
+        ctx_default = PipelineExecutionContext(
+            user_identity=user_identity,
+            channel=channel,
+            content=content,
+        )
+        assert ctx_default.prompt_set == DEFAULT_PROMPT_SET_ID
+
+        ctx_custom = PipelineExecutionContext(
+            user_identity=user_identity,
+            channel=channel,
+            content=content,
+            prompt_set=PromptSetId("tech_ai"),
+        )
+        assert ctx_custom.prompt_set == PromptSetId("tech_ai")
+
+        with pytest.raises(TypeError, match=r"^prompt_set must be PromptSetId, got <class 'str'>$"):
+            PipelineExecutionContext(
+                user_identity=user_identity,
+                channel=channel,
+                content=content,
+                prompt_set="tech_ai",  # type: ignore[arg-type]
+            )

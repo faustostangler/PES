@@ -11,7 +11,7 @@ from cresmo.application.ports import (
     LlmSynthesisPort,
     PromptProviderPort,
 )
-from cresmo.domain.value_objects import PromptKey
+from cresmo.domain.value_objects import DEFAULT_PROMPT_SET_ID, PromptKey, PromptSetId
 from cresmo.domain.value_objects.quality import JudgeEvaluation
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 
@@ -38,6 +38,8 @@ class LlmCritiqueAdapter(LlmCritiqueSynthesisPort):
         self,
         evaluation: JudgeEvaluation,
         stage_name: str,
+        *,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
     ) -> str:
         """Convert structured JudgeEvaluation failures into directed natural language critique."""
         if evaluation.passed:
@@ -50,6 +52,7 @@ class LlmCritiqueAdapter(LlmCritiqueSynthesisPort):
 
         chat_prompt = self._prompt_provider.get_prompt(
             PromptKey.CRITIQUE_SYNTHESIS,
+            prompt_set=prompt_set,
             stage_name=stage_name,
             overall_score=f"{evaluation.overall_score:.2f}",
             criteria_failures=fallback_critique,

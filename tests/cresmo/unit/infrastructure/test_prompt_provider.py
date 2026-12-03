@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from cresmo.domain.value_objects import ChannelName, PromptKey
+from cresmo.domain.value_objects import ChannelName, PromptKey, PromptSetId
 from cresmo.infrastructure.adapters.prompts.catalog import PromptCatalogError, load_prompt_catalog
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 
@@ -15,12 +15,14 @@ from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvi
 def _write_custom_prompt_bundle(
     root: Path,
     overrides: dict[str, dict[str, object]],
+    *,
+    extra_sets: dict[str, dict[str, dict[str, object]]] | None = None,
 ) -> Path:
-    """Write a complete manifest JSON and sibling `prompts/<key>/{system,user}.md`."""
+    """Write a complete manifest JSON and sibling `prompts/default/<key>/{system,user}.md`."""
     bundled = load_prompt_catalog()
-    prompts_dir = root / "prompts"
+    prompts_dir = root / "prompts" / "default"
     prompts_dir.mkdir(parents=True, exist_ok=True)
-    manifest: dict[str, dict[str, object]] = {}
+    default_manifest: dict[str, dict[str, object]] = {}
 
     for key, spec in bundled.items():
         override = overrides.get(key.value, {})
@@ -40,10 +42,16 @@ def _write_custom_prompt_bundle(
         }
         if spec.langfuse_slug is not None:
             entry["langfuse_slug"] = spec.langfuse_slug
-        manifest[key.value] = entry
+        default_manifest[key.value] = entry
+
+    sets_payload: dict[str, dict[str, dict[str, object]]] = {"default": default_manifest}
+    if extra_sets:
+        sets_payload.update(extra_sets)
 
     manifest_file = root / "prompts.json"
-    manifest_file.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    manifest_file.write_text(
+        json.dumps({"sets": sets_payload}, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return manifest_file
 
 
@@ -387,6 +395,48 @@ class TestJsonPromptProvider:
             ValueError, match=r"Unresolved Mustache placeholder: '\{\{missing_sys_var\}\}'"
         ):
             provider.get_prompt(PromptKey.FLUID_PROSE, raw_text="Transcript")
+
+    def test_json_provider_resolves_sparse_prompt_set_overlay(self, tmp_path: Path) -> None:
+        manifest_file = _write_custom_prompt_bundle(
+            tmp_path,
+            {
+                "fluid_prose": {
+                    "skills": [],
+                    "system_prompt": "Default Fluid System",
+                    "user_prompt": "User {{raw_text}}",
+                }
+            },
+            extra_sets={
+                "tech_ai": {
+                    "fluid_prose": {"description": "Tech Overlay"},
+                }
+            },
+        )
+        overlay_dir = tmp_path / "prompts" / "tech_ai" / "fluid_prose"
+        overlay_dir.mkdir(parents=True, exist_ok=True)
+        (overlay_dir / "system.md").write_text("Tech System: {{description}}", encoding="utf-8")
+
+        provider = JsonPromptProvider(prompts_path=manifest_file)
+        tech_set = PromptSetId("tech_ai")
+        assert provider.resolve_prompt_set(tech_set) == tech_set
+        assert provider.resolve_prompt_set(PromptSetId("missing")) == PromptSetId("default")
+
+        tech_prompt = provider.get_prompt(
+            PromptKey.FLUID_PROSE, prompt_set=tech_set, raw_text="Kernel"
+        )
+        assert tech_prompt.system_prompt == "Tech System: Tech Overlay"
+        assert tech_prompt.messages[-1].content == "User Kernel"
+        assert tech_prompt.prompt_name == "tech_ai/cresmo-fluid-prose"
+
+        inherited_judge = provider.get_prompt(
+            PromptKey.JUDGE_FLUID_PROSE,
+            prompt_set=tech_set,
+            stage_name="fluid_prose",
+            criteria_json="[]",
+            source_text="A",
+            candidate_text="B",
+        )
+        assert inherited_judge.prompt_name == "default/cresmo-judge-fluid-prose"
 
 
 def test_noop_prompt_provider_supports_expander_and_judge_keys() -> None:

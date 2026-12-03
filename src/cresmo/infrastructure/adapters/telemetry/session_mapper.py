@@ -29,6 +29,7 @@ _TENANT_CHANNEL_PREFIX: Final[str] = "channel:"
 _TAG_AUTH_PREFIX: Final[str] = "auth:"
 _TAG_GIT_PREFIX: Final[str] = "git:"
 _TAG_BATCH_PREFIX: Final[str] = "batch:"
+_TAG_PROMPT_SET_PREFIX: Final[str] = "prompt_set:"
 _OBS_TYPE_SPAN: Final[str] = "span"
 _ATTR_OBS_TYPE: Final[str] = "langfuse.observation.type"
 _ATTR_SESSION_ID: Final[str] = "langfuse.session.id"
@@ -52,6 +53,7 @@ _ATTR_PUBLICATION_DATE: Final[str] = "cresmo.content.publication_date"
 _ATTR_GIT_SHA: Final[str] = "cresmo.pipeline.git_sha"
 _ATTR_USER_SUBJECT: Final[str] = "cresmo.user.subject"
 _ATTR_BATCH_ID: Final[str] = "cresmo.batch_id"
+_ATTR_PROMPT_SET: Final[str] = "cresmo.pipeline.prompt_set"
 _KEY_CHANNEL_ID: Final[str] = "channel_id"
 _KEY_CONTENT_ID: Final[str] = "content_id"
 _KEY_CHANNEL_NAME: Final[str] = "channel_name"
@@ -60,6 +62,7 @@ _KEY_RAW_CHARACTERS: Final[str] = "raw_characters"
 _KEY_RAW_WORDS: Final[str] = "raw_words"
 _KEY_BATCH_ID: Final[str] = "batch_id"
 _KEY_VIDEO_URL: Final[str] = "video_url"
+_KEY_PROMPT_SET: Final[str] = "prompt_set"
 
 
 def short_git_sha(git_sha: str | None) -> str | None:
@@ -108,7 +111,10 @@ def build_session_span_attributes(
         if resolved_trace_name is not None
         else resolve_root_operation_name(spec.trace_name)[0]
     )
+    clean_prompt_set = spec.prompt_set.strip() if spec.prompt_set else ""
     tags = [resolved_channel_name, pipeline_version, f"{_TAG_AUTH_PREFIX}{user.provider}"]
+    if clean_prompt_set:
+        tags.append(f"{_TAG_PROMPT_SET_PREFIX}{clean_prompt_set}")
 
     attributes: dict[str, Any] = {
         _ATTR_OBS_TYPE: _OBS_TYPE_SPAN,
@@ -128,6 +134,8 @@ def build_session_span_attributes(
         _ATTR_CHAR_COUNT: spec.raw_characters,
         _ATTR_FORCE_REPROCESS: spec.force_reprocess,
     }
+    if clean_prompt_set:
+        attributes[_ATTR_PROMPT_SET] = clean_prompt_set
 
     if spec.expansion_max_passes is not None:
         attributes[_ATTR_EXPANSION_MAX_PASSES] = spec.expansion_max_passes
@@ -173,6 +181,7 @@ def build_propagated_trace_metadata(attributes: Mapping[str, Any]) -> dict[str, 
         _KEY_CHANNEL_NAME: attributes.get(_ATTR_CHANNEL_NAME),
         _KEY_CONTENT_ID: attributes.get(_ATTR_CONTENT_ID),
         _KEY_CONTENT_TITLE: attributes.get(_ATTR_CONTENT_TITLE),
+        _KEY_PROMPT_SET: attributes.get(_ATTR_PROMPT_SET),
         _KEY_BATCH_ID: attributes.get(_ATTR_BATCH_ID),
     }
     return {

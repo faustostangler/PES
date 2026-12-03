@@ -1,121 +1,125 @@
 {
-  "fluid_prose": {
-    "description": "You are the Fluid Prose agent within the Cresmo ecosystem. Your task is to transform raw audio transcripts and drafts into continuous, dense, precise, and authoritative text.",
-    "type": "chat",
-    "skills": [
-      "cresmo-style-guide",
-      "cresmo-fluid-prose"
-    ]
-  },
-  "judge_fluid_prose": {
-    "description": "LLM-as-a-judge quality evaluation for fluid_prose stage verifying orality removal, semantic faithfulness, NER preservation, and authorial voice.",
-    "type": "chat",
-    "skills": []
-  },
-  "gap_filler": {
-    "description": "You are the Gap Filler agent within the Cresmo ecosystem. Your task is to perform systematic knowledge gap audits and narrative expansions on existing texts, using a two-stage process, start with an internal Socratic & Historical-Scientific audit followed by textual expansion, to enrich text with realistic data, precise statistics, verified real-world examples, and precursor history, applying the cresmo-style-guide",
-    "type": "chat",
-    "skills": [
-      "cresmo-style-guide",
-      "cresmo-gap-filler"
-    ]
-  },
-  "judge_gap_filler": {
-    "description": "LLM-as-a-judge quality evaluation for gap_filler stage verifying epistemic grounding and segregation, ontological/mechanical decomposition, Braudelian stratification, genealogy and hidden agency, competing hypotheses, Extra Info granularity, and linear stylistic naturalism.",
-    "type": "chat",
-    "skills": []
-  },
-  "critique_synthesis": {
-    "description": "Converts structured judge evaluation failures into directed natural language corrective directives.",
-    "type": "chat",
-    "skills": []
-  },
-  "long_expander": {
-    "description": "Braudelian longue durée and multi-secular longitudinal structural expansion adhering to cresmo-style-guide.",
-    "type": "chat",
-    "skills": [
-      "cresmo-style-guide",
-      "cresmo-long-expander"
-    ]
-  },
-  "judge_long_expander": {
-    "description": "LLM-as-a-judge quality evaluation for long_expander stage verifying longue durée stratification, empirical historical grounding, historical palimpsest deconstruction, Extra Info granularity, and implicit framing naturalism.",
-    "type": "chat",
-    "skills": []
-  },
-  "wide_expander": {
-    "description": "Synchronic cross-sectional and comparative global history expansion adhering to cresmo-style-guide.",
-    "type": "chat",
-    "skills": [
-      "cresmo-style-guide",
-      "cresmo-wide-expander"
-    ]
-  },
-  "judge_wide_expander": {
-    "description": "LLM-as-a-judge quality evaluation for wide_expander stage verifying synchronic connectivity, comparative parallelism, empirical historical grounding, Extra Info granularity, and implicit framing naturalism.",
-    "type": "chat",
-    "skills": []
-  },
-  "raw_index_summary": {
-    "description": "Executive summary generation for raw transcripts lake indexing.",
-    "type": "chat",
-    "skills": []
-  },
-  "judge_raw_index_summary": {
-    "description": "LLM-as-a-judge summary compliance and quality verification.",
-    "type": "chat",
-    "skills": []
-  },
-  "raw_index_concepts": {
-    "description": "Canonical domain concept extraction for raw transcripts lake indexing.",
-    "type": "chat",
-    "skills": []
-  },
-  "judge_raw_index_concepts": {
-    "description": "LLM-as-a-judge concepts compliance and delimiter verification.",
-    "type": "chat",
-    "skills": []
-  },
-  "raw_index_concepts_rewrite": {
-    "description": "Corrective rewrite prompt when key concepts violate format or syntax rules.",
-    "type": "chat",
-    "skills": []
-  },
-  "raw_index_synthesis": {
-    "description": "Dense paratactic synthesis paragraph generation for raw transcript indexing.",
-    "type": "chat",
-    "skills": []
-  },
-  "judge_raw_index_synthesis": {
-    "description": "LLM-as-a-judge synthesis compliance and parataxis verification.",
-    "type": "chat",
-    "skills": []
-  },
-  "atomic_inventory": {
-    "description": "Candidate entity extraction from expanded compendium.",
-    "type": "chat",
-    "skills": [
-      "cresmo-atomic"
-    ]
-  },
-  "judge_atomic_inventory": {
-    "description": "LLM-as-a-judge candidate entity extraction verification for Obsidian Second Brain.",
-    "type": "chat",
-    "skills": []
-  },
-  "atomic_batch": {
-    "description": "Batch synthesis of atomic notes adhering to Obsidian vault format.",
-    "type": "chat",
-    "skills": [
-      "cresmo-atomic"
-    ]
-  },
-  "reconcile_mocs": {
-    "description": "Maps of Content reconciliation and cross-linking with zero orphans.",
-    "type": "chat",
-    "skills": [
-      "cresmo-moc-manager"
-    ],
-    "langfuse_slug": "cresmo-mocs-reconciliation"
+  "sets": {
+    "default": {
+      "fluid_prose": {
+        "description": "You are the Fluid Prose agent within the Cresmo ecosystem. Your task is to transform raw audio transcripts and drafts into continuous, dense, precise, and authoritative text.",
+        "type": "chat",
+        "skills": [
+          "cresmo-style-guide",
+          "cresmo-fluid-prose"
+        ]
+      },
+      "judge_fluid_prose": {
+        "description": "LLM-as-a-judge quality evaluation for fluid_prose stage verifying orality removal, semantic faithfulness, NER preservation, and authorial voice.",
+        "type": "chat",
+        "skills": []
+      },
+      "gap_filler": {
+        "description": "You are the Gap Filler agent within the Cresmo ecosystem. Your task is to perform systematic knowledge gap audits and narrative expansions on existing texts, using a two-stage process, start with an internal Socratic & Historical-Scientific audit followed by textual expansion, to enrich text with realistic data, precise statistics, verified real-world examples, and precursor history, applying the cresmo-style-guide",
+        "type": "chat",
+        "skills": [
+          "cresmo-style-guide",
+          "cresmo-gap-filler"
+        ]
+      },
+      "judge_gap_filler": {
+        "description": "LLM-as-a-judge quality evaluation for gap_filler stage verifying epistemic grounding and segregation, ontological/mechanical decomposition, Braudelian stratification, genealogy and hidden agency, competing hypotheses, Extra Info granularity, and linear stylistic naturalism.",
+        "type": "chat",
+        "skills": []
+      },
+      "critique_synthesis": {
+        "description": "Converts structured judge evaluation failures into directed natural language corrective directives.",
+        "type": "chat",
+        "skills": []
+      },
+      "long_expander": {
+        "description": "Braudelian longue durée and multi-secular longitudinal structural expansion adhering to cresmo-style-guide.",
+        "type": "chat",
+        "skills": [
+          "cresmo-style-guide",
+          "cresmo-long-expander"
+        ]
+      },
+      "judge_long_expander": {
+        "description": "LLM-as-a-judge quality evaluation for long_expander stage verifying longue durée stratification, empirical historical grounding, historical palimpsest deconstruction, Extra Info granularity, and implicit framing naturalism.",
+        "type": "chat",
+        "skills": []
+      },
+      "wide_expander": {
+        "description": "Synchronic cross-sectional and comparative global history expansion adhering to cresmo-style-guide.",
+        "type": "chat",
+        "skills": [
+          "cresmo-style-guide",
+          "cresmo-wide-expander"
+        ]
+      },
+      "judge_wide_expander": {
+        "description": "LLM-as-a-judge quality evaluation for wide_expander stage verifying synchronic connectivity, comparative parallelism, empirical historical grounding, Extra Info granularity, and implicit framing naturalism.",
+        "type": "chat",
+        "skills": []
+      },
+      "raw_index_summary": {
+        "description": "Executive summary generation for raw transcripts lake indexing.",
+        "type": "chat",
+        "skills": []
+      },
+      "judge_raw_index_summary": {
+        "description": "LLM-as-a-judge summary compliance and quality verification.",
+        "type": "chat",
+        "skills": []
+      },
+      "raw_index_concepts": {
+        "description": "Canonical domain concept extraction for raw transcripts lake indexing.",
+        "type": "chat",
+        "skills": []
+      },
+      "judge_raw_index_concepts": {
+        "description": "LLM-as-a-judge concepts compliance and delimiter verification.",
+        "type": "chat",
+        "skills": []
+      },
+      "raw_index_concepts_rewrite": {
+        "description": "Corrective rewrite prompt when key concepts violate format or syntax rules.",
+        "type": "chat",
+        "skills": []
+      },
+      "raw_index_synthesis": {
+        "description": "Dense paratactic synthesis paragraph generation for raw transcript indexing.",
+        "type": "chat",
+        "skills": []
+      },
+      "judge_raw_index_synthesis": {
+        "description": "LLM-as-a-judge synthesis compliance and parataxis verification.",
+        "type": "chat",
+        "skills": []
+      },
+      "atomic_inventory": {
+        "description": "Candidate entity extraction from expanded compendium.",
+        "type": "chat",
+        "skills": [
+          "cresmo-atomic"
+        ]
+      },
+      "judge_atomic_inventory": {
+        "description": "LLM-as-a-judge candidate entity extraction verification for Obsidian Second Brain.",
+        "type": "chat",
+        "skills": []
+      },
+      "atomic_batch": {
+        "description": "Batch synthesis of atomic notes adhering to Obsidian vault format.",
+        "type": "chat",
+        "skills": [
+          "cresmo-atomic"
+        ]
+      },
+      "reconcile_mocs": {
+        "description": "Maps of Content reconciliation and cross-linking with zero orphans.",
+        "type": "chat",
+        "skills": [
+          "cresmo-moc-manager"
+        ],
+        "langfuse_slug": "cresmo-mocs-reconciliation"
+      }
+    }
   }
 }

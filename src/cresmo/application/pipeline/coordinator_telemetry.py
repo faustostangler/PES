@@ -75,6 +75,7 @@ def build_session_telemetry_spec(
         publication_date=(
             raw.provenance.publication_date.isoformat() if raw.provenance.publication_date else None
         ),
+        prompt_set=execution_context.prompt_set.value,
     )
 
 

@@ -51,6 +51,7 @@ class TestSessionMapper:
             batch_id="20261122_130000_abc123",
             video_url="https://youtube.com/watch?v=vid_01",
             publication_date="2024-05-20",
+            prompt_set="tech_ai",
         )
 
         attrs, tags, input_payload = build_session_span_attributes(
@@ -65,6 +66,7 @@ class TestSessionMapper:
         assert attrs["langfuse.trace.name"] == PIPELINE_TRACE_NAME
         assert attrs["cresmo.pipeline.version"] == "cresmo:v0.1.0"
         assert attrs["cresmo.pipeline.git_sha"] == "abcdef12"
+        assert attrs["cresmo.pipeline.prompt_set"] == "tech_ai"
         assert attrs["cresmo.channel.id"] == "UC_econ"
         assert attrs["cresmo.content.id"] == "vid_01"
         assert attrs["cresmo.channel.name"] == "Economics"
@@ -87,6 +89,7 @@ class TestSessionMapper:
             "Economics",
             "cresmo:v0.1.0",
             "auth:system",
+            "prompt_set:tech_ai",
             "git:abcdef12",
             "batch:20261122_130000_abc123",
         ]
@@ -120,7 +123,8 @@ class TestSessionMapper:
         assert "cresmo.user.subject" not in attrs
         assert "cresmo.batch_id" not in attrs
         assert "cresmo.content.publication_date" not in attrs
-        assert tags == ["sandeco", "cresmo:v0.1.0", "auth:anonymous"]
+        assert attrs["cresmo.pipeline.prompt_set"] == "default"
+        assert tags == ["sandeco", "cresmo:v0.1.0", "auth:anonymous", "prompt_set:default"]
         assert "video_url" not in input_payload
         assert "batch_id" not in input_payload
 
@@ -146,12 +150,14 @@ class TestSessionMapper:
                 "cresmo.channel.name": "Chan",
                 "cresmo.content.id": "vid_1",
                 "cresmo.content.title": long_title,
+                "cresmo.pipeline.prompt_set": "tech_ai",
                 "cresmo.batch_id": "",
             }
         )
         assert meta["channel_id"] == "UC_1"
         assert meta["channel_name"] == "Chan"
         assert meta["content_id"] == "vid_1"
+        assert meta["prompt_set"] == "tech_ai"
         assert len(meta["content_title"]) == 200
         assert "batch_id" not in meta
 

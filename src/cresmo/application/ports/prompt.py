@@ -4,6 +4,7 @@ Conforms to:
 - ADR-001: Modular Monolith Domain Integrity (Ports & Adapters)
 - ADR-017: Context & Privacy Isolation
 - ADR-022: Multi-Model Prompt Registry & Evaluation
+- ADR-085: Taxonomy-Scoped Sparse Prompt Overlay
 """
 
 from __future__ import annotations
@@ -12,7 +13,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import Any, Final
 
-from cresmo.domain.value_objects import DEFAULT_LANGUAGE, ChatPrompt, PromptKey
+from cresmo.domain.value_objects import (
+    DEFAULT_LANGUAGE,
+    DEFAULT_PROMPT_SET_ID,
+    ChatPrompt,
+    PromptKey,
+    PromptSetId,
+)
 
 _NOOP_JUDGE_SYSTEM_PROMPT: Final[str] = (
     "You are a rigorous, calibrated Quality Evaluation Judge for knowledge synthesis pipelines. "
@@ -28,27 +35,35 @@ _CTX_KEY_CANDIDATE_TEXT: Final[str] = "candidate_text"
 class PromptProviderPort(ABC):
     """Hexagonal Port for loading decoupled LLM prompt templates and skill specifications.
 
-    Conforms to ADR-001, ADR-017, ADR-022, and ADR-036. Separates raw prompt templates from use cases,
-    enabling versioning, prompt mutation testing, and multi-model configuration via a unified
-    dispatcher keyed by canonical PromptKey and returning a rich ChatPrompt value object.
+    Conforms to ADR-001, ADR-017, ADR-022, ADR-036, and ADR-085. Separates raw prompt
+    templates from use cases, enabling versioning, sparse taxonomy overlays, and multi-model
+    configuration via a unified dispatcher keyed by canonical PromptKey and PromptSetId.
     """
 
     @abstractmethod
     def get_prompt(
         self,
         key: PromptKey,
+        *,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
         **context: Any,
     ) -> ChatPrompt:
-        """Dispatch prompt resolution by canonical PromptKey.
+        """Dispatch prompt resolution by canonical PromptKey and optional PromptSetId.
 
         Args:
             key: Canonical prompt identifier from registry.
+            prompt_set: Scoped PromptSetId resolving sparse taxonomy overlays.
             **context: Template variable substitutions (prompt-specific kwargs).
 
         Returns:
             Canonical ChatPrompt value object supporting multi-turn and few-shot messages.
         """
         raise NotImplementedError("Implement prompt dispatch contract.")
+
+    def resolve_prompt_set(self, prompt_set: PromptSetId) -> PromptSetId:
+        """Return ``prompt_set`` if registered as a prompt overlay, else ``DEFAULT_PROMPT_SET_ID``."""
+        _ = prompt_set
+        return DEFAULT_PROMPT_SET_ID
 
 
 def _build_judge_noop_prompt(c: dict[str, Any]) -> tuple[str, str]:
@@ -137,6 +152,8 @@ class NoOpPromptProviderPort(PromptProviderPort):
     def get_prompt(
         self,
         key: PromptKey,
+        *,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
         **context: Any,
     ) -> ChatPrompt:
         """Format basic system and user prompts without external template dependencies."""
@@ -144,4 +161,9 @@ class NoOpPromptProviderPort(PromptProviderPort):
         if builder is None:
             raise ValueError(f"Unsupported prompt key: {key}")
         sys_inst, user_prompt = builder(context)
-        return ChatPrompt.single_turn(user_prompt=user_prompt, system_prompt=sys_inst)
+        prompt_name = f"{prompt_set.value}/cresmo-{key.value.replace('_', '-')}"
+        return ChatPrompt.single_turn(
+            user_prompt=user_prompt,
+            system_prompt=sys_inst,
+            prompt_name=prompt_name,
+        )

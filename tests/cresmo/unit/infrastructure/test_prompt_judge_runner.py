@@ -14,6 +14,7 @@ from cresmo.domain.value_objects import (
     EvaluationContext,
     JudgeCriterion,
     PromptKey,
+    PromptSetId,
 )
 from cresmo.infrastructure.adapters.llm_judge import prompt_judge_runner
 from cresmo.infrastructure.adapters.llm_judge.prompt_judge_runner import evaluate_prompt_judge
@@ -78,10 +79,31 @@ class TestPromptJudgeRunner:
 
         _, kwargs = provider.get_prompt.call_args
         assert kwargs["criteria_json"] == '["orality_removal", "semantic_faithfulness"]'
+        assert kwargs["prompt_set"] == PromptSetId("default")
         assert evaluation.provider == "custom-judge"
         assert evaluation.trace_id == "tr-runner-1"
         assert evaluation.latency_ms == pytest.approx(250.0)
         assert evaluation.passed is True
+
+    def test_forwards_custom_prompt_set_to_prompt_provider(self) -> None:
+        provider = _make_provider()
+        ctx = EvaluationContext(
+            stage_name="fluid_prose",
+            raw_text="Raw.",
+            candidate_text="Cand.",
+            required_criteria=(JudgeCriterion.ORALITY_REMOVAL,),
+            judge_prompt_key=PromptKey.JUDGE_FLUID_PROSE,
+            prompt_set=PromptSetId("tech_ai"),
+        )
+        evaluate_prompt_judge(
+            context=ctx,
+            prompt_provider=provider,
+            pass_threshold=0.8,
+            provider_name="gemini",
+            invoke_llm=lambda _prompt: '{"criteria": []}',
+        )
+        _, kwargs = provider.get_prompt.call_args
+        assert kwargs["prompt_set"] == PromptSetId("tech_ai")
 
     def test_logs_warning_and_reraises_when_invoke_llm_fails(
         self,

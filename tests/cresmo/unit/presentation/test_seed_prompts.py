@@ -9,6 +9,8 @@ Conforms to:
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace as Namespace
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -16,6 +18,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from cresmo import __version__
+from cresmo.domain.value_objects import PromptSetId
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 from cresmo.presentation.cli import main
 from cresmo.presentation.commands.seed_prompts import (
@@ -136,7 +139,7 @@ class TestSeedPromptsCLI:
                 in captured.out
             )
             assert (
-                "✔ Registered 'cresmo-gap-filler' in Langfuse [type=chat, label=production"
+                "✔ Registered 'default/cresmo-gap-filler' in Langfuse [type=chat, label=production"
                 in captured.out
             )
 
@@ -242,3 +245,70 @@ class TestSeedPromptsCLI:
             assert (
                 handle_seed_prompts(Namespace(label="prod", dry_run=False)) == EXIT_INTERNAL_ERROR
             )
+
+    def test_seed_prompts_filtered_by_prompt_set_and_rejects_unknown_set(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Verify --prompt-set seeds only explicit overlay specs and rejects unknown prompt sets."""
+        from cresmo.infrastructure.adapters.prompts.catalog import load_prompt_catalog
+
+        bundled = load_prompt_catalog()
+        default_dir = tmp_path / "prompts" / "default"
+        default_dir.mkdir(parents=True)
+        default_manifest: dict[str, dict[str, object]] = {}
+        for key, spec in bundled.items():
+            kd = default_dir / key.value
+            kd.mkdir()
+            (kd / "system.md").write_text(spec.system_prompt, encoding="utf-8")
+            (kd / "user.md").write_text(spec.user_prompt, encoding="utf-8")
+            entry: dict[str, object] = {
+                "description": spec.description,
+                "type": "chat",
+                "skills": list(spec.skills),
+            }
+            if spec.langfuse_slug is not None:
+                entry["langfuse_slug"] = spec.langfuse_slug
+            default_manifest[key.value] = entry
+
+        overlay_dir = tmp_path / "prompts" / "tech_ai" / "fluid_prose"
+        overlay_dir.mkdir(parents=True)
+        (overlay_dir / "system.md").write_text(
+            "Tech AI System {{description}}\n{{skill_block}}",
+            encoding="utf-8",
+        )
+        manifest_path = tmp_path / "prompts.json"
+        manifest_path.write_text(
+            json.dumps({"sets": {"default": default_manifest, "tech_ai": {"fluid_prose": {}}}}),
+            encoding="utf-8",
+        )
+
+        overlay_provider = JsonPromptProvider(prompts_path=manifest_path)
+        mock_client = MagicMock()
+
+        with (
+            patch(
+                "cresmo.presentation.commands.seed_prompts.build_local_prompt_provider",
+                return_value=overlay_provider,
+            ),
+            patch(
+                "cresmo.presentation.commands.seed_prompts.load_local_prompt_catalog",
+                return_value=overlay_provider.catalog,
+            ),
+            patch(
+                "cresmo.presentation.commands.seed_prompts.resolve_langfuse_client",
+                return_value=mock_client,
+            ),
+        ):
+            code = main(["seed-prompts", "--prompt-set", "tech_ai"])
+            assert code == EXIT_SUCCESS
+            assert mock_client.create_prompt.call_count == 1
+            call_kw = mock_client.create_prompt.call_args.kwargs
+            assert call_kw["name"] == "tech_ai/cresmo-fluid-prose"
+            assert "set:tech_ai" in call_kw["tags"]
+            assert call_kw["config"]["prompt_set"] == "tech_ai"
+
+            bad_code = main(["seed-prompts", "--prompt-set", "nonexistent_set"])
+            assert bad_code == EXIT_CONFIG_OR_USAGE_ERROR
+            captured = capsys.readouterr()
+            assert "nonexistent_set" in captured.err
+            assert PromptSetId("tech_ai").value == "tech_ai"

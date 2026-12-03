@@ -50,6 +50,8 @@ from cresmo.bootstrap.factories.adapter_factory import (
     build_taxonomy_adapter,
     build_vault_adapter,
     load_local_prompt_catalog,
+    validate_storage_taxonomy_prompt_sets,
+    validate_taxonomy_prompt_sets,
 )
 from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter
 from cresmo.bootstrap.factories.llm_synthesis_factory import (
@@ -252,8 +254,15 @@ def build_pipeline(
         )
     )
 
-    # 6. Pipeline Assembly
+    # 6. Pipeline Assembly & Boot Cross-Validation (ADR-085)
     taxonomy_port = build_taxonomy_adapter(resolved.storage)
+    from cresmo.infrastructure.adapters.prompts.catalog import PromptCatalog
+
+    active_catalog = getattr(prompt_provider, "catalog", None) or getattr(
+        getattr(prompt_provider, "_fallback", None), "catalog", None
+    )
+    if isinstance(active_catalog, PromptCatalog):
+        validate_taxonomy_prompt_sets(taxonomy_port, active_catalog)
 
     return CresmoPipeline(
         media_ingestion_port=media_ingestion_port,
@@ -488,4 +497,6 @@ __all__ = [
     "open_sync_channel_use_case",
     "resolve_langfuse_client",
     "resolve_shared_settings",
+    "validate_storage_taxonomy_prompt_sets",
+    "validate_taxonomy_prompt_sets",
 ]

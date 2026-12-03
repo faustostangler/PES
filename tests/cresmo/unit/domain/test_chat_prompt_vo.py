@@ -11,10 +11,13 @@ import pytest
 
 from cresmo.domain.exceptions import DomainValidationError
 from cresmo.domain.value_objects.prompt import (
+    DEFAULT_PROMPT_SET_ID,
+    DEFAULT_PROMPT_SET_SLUG,
     ChatMessage,
     ChatPrompt,
     MessageRole,
     PromptKey,
+    PromptSetId,
 )
 
 
@@ -145,3 +148,88 @@ class TestChatPromptValueObject:
         assert dict_list == [
             {"role": "user", "content": "Hello"},
         ]
+
+    def test_chat_prompt_provenance_defaults_and_validation(self) -> None:
+        default_prompt = ChatPrompt.single_turn("Hi")
+        assert default_prompt.prompt_name is None
+        assert default_prompt.prompt_version is None
+
+        provenance_prompt = ChatPrompt.single_turn(
+            "Hi",
+            system_prompt="Sys",
+            prompt_name="tech_ai/cresmo-gap-filler",
+            prompt_version=3,
+        )
+        assert provenance_prompt.prompt_name == "tech_ai/cresmo-gap-filler"
+        assert provenance_prompt.prompt_version == 3
+
+        blank_name_prompt = ChatPrompt.single_turn("Hi", prompt_name="   ")
+        assert blank_name_prompt.prompt_name is None
+
+        min_version_prompt = ChatPrompt.single_turn("Hi", prompt_version=1)
+        assert min_version_prompt.prompt_version == 1
+
+        with pytest.raises(DomainValidationError, match="prompt_version"):
+            ChatPrompt.single_turn("Hi", prompt_version=0)
+
+        with pytest.raises(DomainValidationError, match="prompt_version"):
+            ChatPrompt.single_turn("Hi", prompt_version=True)
+
+
+class TestPromptSetIdValueObject:
+    """Test suite verifying PromptSetId invariants and normalization (ADR-085)."""
+
+    def test_default_prompt_set_constants(self) -> None:
+        assert DEFAULT_PROMPT_SET_SLUG == "default"
+        assert DEFAULT_PROMPT_SET_ID.value == "default"
+        assert str(DEFAULT_PROMPT_SET_ID) == "default"
+
+    @pytest.mark.parametrize(
+        ("raw_value", "expected"),
+        [
+            ("default", "default"),
+            ("  Tech_AI  ", "tech_ai"),
+            ("politics-br", "politics-br"),
+            ("a", "a"),
+            ("set123", "set123"),
+        ],
+    )
+    def test_valid_prompt_set_id_normalization(self, raw_value: str, expected: str) -> None:
+        ps = PromptSetId(raw_value)
+        assert ps.value == expected
+        assert str(ps) == expected
+        assert PromptSetId.from_string(raw_value) == ps
+        assert PromptSetId.from_string(ps) is ps
+
+    def test_from_string_none_returns_default(self) -> None:
+        assert PromptSetId.from_string(None) == DEFAULT_PROMPT_SET_ID
+
+    @pytest.mark.parametrize(
+        "invalid_value",
+        [
+            "",
+            "   ",
+            "tech/ai",
+            "../etc",
+            "tech\\ai",
+            "-leading-dash",
+            "_leading_underscore",
+            "has space",
+            "a" * 65,
+        ],
+    )
+    def test_invalid_prompt_set_id_raises_domain_validation_error(self, invalid_value: str) -> None:
+        with pytest.raises(DomainValidationError, match=r"^Invalid PromptSetId .*: must match "):
+            PromptSetId(invalid_value)
+
+    def test_non_string_prompt_set_id_raises_domain_validation_error(self) -> None:
+        with pytest.raises(
+            DomainValidationError,
+            match=r"^PromptSetId value must be a string\.$",
+        ):
+            PromptSetId(123)  # type: ignore[arg-type]
+
+    def test_try_from_string_or_default_falls_back_safely(self) -> None:
+        assert PromptSetId.try_from_string_or_default("  Tech_AI ") == PromptSetId("tech_ai")
+        assert PromptSetId.try_from_string_or_default("../bad/path") == DEFAULT_PROMPT_SET_ID
+        assert PromptSetId.try_from_string_or_default(None) == DEFAULT_PROMPT_SET_ID

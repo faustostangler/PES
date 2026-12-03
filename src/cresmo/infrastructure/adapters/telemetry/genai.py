@@ -28,6 +28,8 @@ _ATTR_GENAI_MAX_TOKENS: Final[str] = "gen_ai.request.max_tokens"
 _ATTR_CRESMO_THINKING_LEVEL: Final[str] = "cresmo.thinking_level"
 _ATTR_GENAI_REASONING_TOKENS: Final[str] = "gen_ai.usage.reasoning_tokens"
 _ATTR_CRESMO_PASS_NUM: Final[str] = "cresmo.pass_num"
+_ATTR_LANGFUSE_PROMPT_NAME: Final[str] = "langfuse.observation.prompt.name"
+_ATTR_LANGFUSE_PROMPT_VERSION: Final[str] = "langfuse.observation.prompt.version"
 
 
 def build_genai_attributes(
@@ -44,6 +46,8 @@ def build_genai_attributes(
     thinking_level: str | None = None,
     thinking_tokens: int | None = None,
     pass_num: int | None = None,
+    prompt_name: str | None = None,
+    prompt_version: int | None = None,
 ) -> dict[str, TelemetryAttributeValue]:
     """Build standardized GenAI and Cresmo span attributes for LLM generation observations."""
     attrs: dict[str, TelemetryAttributeValue] = {
@@ -66,6 +70,10 @@ def build_genai_attributes(
         attrs[_ATTR_CRESMO_THINKING_LEVEL] = thinking_level
     if thinking_tokens is not None:
         attrs[_ATTR_GENAI_REASONING_TOKENS] = thinking_tokens
+    if prompt_name:
+        attrs[_ATTR_LANGFUSE_PROMPT_NAME] = prompt_name
+    if prompt_version is not None:
+        attrs[_ATTR_LANGFUSE_PROMPT_VERSION] = prompt_version
 
     effective_pass = pass_num if pass_num is not None else get_active_telemetry_pass()
     if effective_pass is not None:

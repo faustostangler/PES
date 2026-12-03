@@ -37,7 +37,13 @@ from cresmo.application.evals.specs import (  # noqa: E402
 from cresmo.application.evals.suite import run_calibration_suite  # noqa: E402
 from cresmo.application.ports.llm_judge_port import LlmJudgePort  # noqa: E402
 from cresmo.bootstrap.factories.llm_judge_factory import build_llm_judge_adapter  # noqa: E402
-from cresmo.domain.value_objects.prompt import PromptKey  # noqa: E402
+from cresmo.domain.exceptions import DomainValidationError  # noqa: E402
+from cresmo.domain.value_objects.prompt import (  # noqa: E402
+    DEFAULT_PROMPT_SET_ID,
+    DEFAULT_PROMPT_SET_SLUG,
+    PromptKey,
+    PromptSetId,
+)
 from cresmo.infrastructure.adapters.evals.file_report_writer import (  # noqa: E402
     FileCalibrationReportWriter,
 )
@@ -73,14 +79,16 @@ app = typer.Typer(
 )
 
 
-def _build_prompt_lookup() -> PromptTemplateLookup:
+def _build_prompt_lookup(
+    prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
+) -> PromptTemplateLookup:
     """Resolve prompt system/user templates for calibration config hashing."""
     catalog = load_prompt_catalog()
 
     def _lookup(prompt_key: PromptKey) -> dict[str, str]:
         if prompt_key not in catalog:
             return {"system_prompt": "", "user_prompt": ""}
-        spec = catalog[prompt_key]
+        spec = catalog.resolve(prompt_key, prompt_set)
         return {"system_prompt": spec.system_prompt, "user_prompt": spec.user_prompt}
 
     return _lookup
@@ -175,11 +183,31 @@ def run_cli(
             help="Explicit output directory (multi-target) or file path (single target).",
         ),
     ] = None,
+    prompt_set: Annotated[
+        str,
+        typer.Option(
+            "--prompt-set",
+            help="PromptSetId overlay to calibrate (defaults to 'default').",
+        ),
+    ] = DEFAULT_PROMPT_SET_SLUG,
 ) -> None:
     """Execute unified zero-fallback calibration across selected stages and models."""
     load_dotenv(REPO_ROOT / ".env", override=False)
     base_settings = CresmoSettings()
     stage_specs = build_stage_specs(datasets_dir=DEFAULT_DATASETS_DIR)
+
+    try:
+        resolved_prompt_set = PromptSetId.from_string(prompt_set)
+    except DomainValidationError as exc:
+        raise typer.BadParameter(str(exc), param_hint="--prompt-set") from exc
+
+    catalog = load_prompt_catalog()
+    if not catalog.has_prompt_set(resolved_prompt_set):
+        available = ", ".join(s.value for s in catalog.prompt_sets)
+        raise typer.BadParameter(
+            f"Unknown prompt_set '{resolved_prompt_set.value}'. Available sets: [{available}].",
+            param_hint="--prompt-set",
+        )
 
     try:
         selected_stages = parse_stage_specs(stages, stage, stage_specs=stage_specs)
@@ -249,10 +277,11 @@ def run_cli(
         delay=delay,
         jitter=jitter,
         max_retry_wait=max_retry_wait,
-        prompt_lookup=_build_prompt_lookup(),
+        prompt_lookup=_build_prompt_lookup(resolved_prompt_set),
         is_quota_exhausted=is_quota_exhausted_error,
         report_builder=format_calibration_report,
         on_event=render_calibration_event,
+        prompt_set=resolved_prompt_set,
     )
     sys.stdout.write(format_benchmark_summary(outcome.summaries))
     if outcome.has_errors:

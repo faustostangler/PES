@@ -26,6 +26,7 @@ from cresmo.application.evals.specs import StageCalibrationSpec
 from cresmo.application.ports.evals import CalibrationCheckpointPort
 from cresmo.application.ports.llm_judge_port import LlmJudgePort
 from cresmo.domain.exceptions import QuotaPoolExhaustedError, RateLimitExceededError
+from cresmo.domain.value_objects import DEFAULT_PROMPT_SET_ID, PromptSetId
 from cresmo.domain.value_objects.quality import EvaluationContext, JudgeCriterion
 
 DEFAULT_CALIBRATION_DELAY_SECONDS: Final[float] = 4.2
@@ -170,6 +171,8 @@ def evaluate_single_item(
     judge: LlmJudgePort,
     spec: StageCalibrationSpec,
     item: dict[str, Any],
+    *,
+    prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
 ) -> ItemEvaluationResult:
     """Invoke `judge.evaluate` for one golden set item uniformly across stages.
 
@@ -177,6 +180,7 @@ def evaluate_single_item(
         judge: Configured zero-fallback judge adapter.
         spec: Stage calibration specification.
         item: Golden set or seed evaluation item payload.
+        prompt_set: Scoped PromptSetId for sparse judge prompt evaluation.
 
     Returns:
         ``ItemEvaluationResult`` containing global and target-isolated outcomes.
@@ -192,6 +196,7 @@ def evaluate_single_item(
         candidate_text=candidate_text,
         required_criteria=spec.required_criteria,
         judge_prompt_key=spec.prompt_key,
+        prompt_set=prompt_set,
     )
 
     evaluation = judge.evaluate(context)
@@ -278,6 +283,7 @@ def run_stage_calibration(
     sleep_fn: Callable[[float], None] = time.sleep,
     uniform_fn: Callable[[float, float], float] = random.uniform,
     on_event: Callable[[CalibrationEvent], None] | None = None,
+    prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
 ) -> CalibrationResultSet:
     """Run incremental checkpointed calibration for one `(stage, provider, model)` target.
 
@@ -389,7 +395,7 @@ def run_stage_calibration(
 
         while True:
             try:
-                eval_res = evaluate_single_item(judge, spec, item)
+                eval_res = evaluate_single_item(judge, spec, item, prompt_set=prompt_set)
                 break
             except Exception as exc:
                 retry_after = extract_cooldown_seconds(exc)

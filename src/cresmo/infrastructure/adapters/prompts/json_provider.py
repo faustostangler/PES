@@ -4,7 +4,8 @@ Conforms to:
     - ADR-010: Canonical Naming & Zero Legacy Shims
     - ADR-052: Langfuse Chat-Native Prompt Catalog & Local JSON Fallback
     - ADR-071: Langfuse-Mirrored Prompt Resources, Context Normalization Parity & Taxonomy Relocation
-    - SPEC-071: Langfuse-Mirrored Prompt Resources, Context Normalization Parity & Taxonomy Relocation
+    - ADR-085: Taxonomy-Scoped Sparse Hierarchical Prompt Overlay
+    - SPEC-071 & SPEC-085
 """
 
 from __future__ import annotations
@@ -13,7 +14,11 @@ from pathlib import Path
 from typing import Any, Final
 
 from cresmo.application.ports import PromptProviderPort
-from cresmo.domain.value_objects import PromptKey
+from cresmo.domain.value_objects import (
+    DEFAULT_PROMPT_SET_ID,
+    PromptKey,
+    PromptSetId,
+)
 from cresmo.domain.value_objects.prompt import ChatPrompt
 from cresmo.infrastructure.adapters.prompts.catalog import (
     PromptCatalog,
@@ -32,7 +37,7 @@ _KEY_LANGUAGE: Final[str] = "language"
 
 
 class JsonPromptProvider(PromptProviderPort):
-    """Local prompt provider backed by `prompts.json` manifest + Markdown chat turns."""
+    """Local prompt provider backed by ``prompts.json`` manifest + Markdown chat turns."""
 
     def __init__(
         self,
@@ -68,8 +73,16 @@ class JsonPromptProvider(PromptProviderPort):
             raise RuntimeError("Prompt catalog failed to initialize.")
         return self._catalog
 
-    def _resolve_spec(self, key: str | PromptKey) -> PromptSpec:
-        return self.catalog[key]
+    def resolve_prompt_set(self, prompt_set: PromptSetId) -> PromptSetId:
+        """Return ``prompt_set`` if registered in catalog, else ``DEFAULT_PROMPT_SET_ID``."""
+        return prompt_set if self.catalog.has_prompt_set(prompt_set) else DEFAULT_PROMPT_SET_ID
+
+    def _resolve_spec(
+        self,
+        key: str | PromptKey,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
+    ) -> PromptSpec:
+        return self.catalog.resolve(key, prompt_set)
 
     def _build_static_replacements(self, spec: PromptSpec) -> dict[str, str]:
         replacements = self._skill_loader.build_skill_replacements(
@@ -80,29 +93,41 @@ class JsonPromptProvider(PromptProviderPort):
         replacements[_KEY_LANGUAGE] = self.default_language
         return replacements
 
-    def get_chat_prompt_template(self, key: str | PromptKey) -> tuple[str, str]:
-        """Return `(system_template, user_template)` with skills resolved and runtime Mustache intact.
+    def get_chat_prompt_template(
+        self,
+        key: str | PromptKey,
+        *,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
+    ) -> tuple[str, str]:
+        """Return ``(system_template, user_template)`` with skills resolved and runtime Mustache intact.
 
-        Used by `cresmo seed-prompts` to upload Langfuse Chat-Native prompts while keeping
-        runtime placeholders (`{{raw_text}}`, `{{draft_section}}`, etc.) uncompiled.
+        Used by ``cresmo seed-prompts`` to upload Langfuse Chat-Native prompts while keeping
+        runtime placeholders (``{{raw_text}}``, ``{{draft_section}}``, etc.) uncompiled.
         """
-        spec = self._resolve_spec(key)
+        spec = self._resolve_spec(key, prompt_set)
         static_vars = self._build_static_replacements(spec)
         system_tpl = self._renderer.render(spec.system_prompt, static_vars)
         user_tpl = self._renderer.render(spec.user_prompt, static_vars)
         return system_tpl, user_tpl
 
-    def get_prompt(self, key: PromptKey, **context: Any) -> ChatPrompt:
+    def get_prompt(
+        self,
+        key: PromptKey,
+        *,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
+        **context: Any,
+    ) -> ChatPrompt:
         """Render a complete local ChatPrompt with shared normalization and Mustache rendering.
 
         Args:
             key: Canonical PromptKey enum member.
+            prompt_set: Scoped PromptSetId resolving sparse taxonomy overlays.
             **context: Runtime template variables (including optional Domain VOs).
 
         Returns:
-            Rendered ``ChatPrompt`` with both system and user turns preserved.
+            Rendered ``ChatPrompt`` with system turn, user turn, and ``prompt_name``.
         """
-        spec = self._resolve_spec(key)
+        spec = self._resolve_spec(key, prompt_set)
         variables = self._build_static_replacements(spec)
         variables.update(
             normalize_prompt_context(
@@ -116,4 +141,5 @@ class JsonPromptProvider(PromptProviderPort):
         return ChatPrompt.single_turn(
             user_prompt=user_rendered,
             system_prompt=system_rendered,
+            prompt_name=spec.langfuse_name,
         )

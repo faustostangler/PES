@@ -36,6 +36,7 @@ from cresmo.domain.value_objects import (
     JudgeEvaluation,
     MediaProvenance,
     PromptKey,
+    PromptSetId,
     StageEvaluationSpec,
 )
 from tests.doubles.telemetry_fake import InMemoryTelemetryPort
@@ -346,7 +347,11 @@ class TestStageRunnerResolution:
         )
         eval_mock = MagicMock(spec=JudgeEvaluation)
         assert runner_synth._synthesize_critique(eval_mock, "fluid_prose") == "Synthesized critique"
-        mock_synth.synthesize.assert_called_once_with(eval_mock, "fluid_prose")
+        mock_synth.synthesize.assert_called_once_with(
+            eval_mock,
+            "fluid_prose",
+            prompt_set=PromptSetId("default"),
+        )
 
         runner_default = _make_runner(telemetry_port=mock_t, metrics_port=mock_m)
         eval_mock.extract_critique.return_value = "Extracted critique"
@@ -1706,7 +1711,11 @@ class TestStageRunnerStageExecutionAndFallback:
             "cresmo.application.pipeline.stage_runner.record_stage_quarantine"
         ) as mock_record_q:
             runner_block_bare.execute_stage(cfg_bare_q, BareSourceNoProv(), context=ctx)
-            mock_synth_empty.synthesize.assert_called_once_with(eval_with_suggestion, "fluid_prose")
+            mock_synth_empty.synthesize.assert_called_once_with(
+                eval_with_suggestion,
+                "fluid_prose",
+                prompt_set=PromptSetId("default"),
+            )
             assert mock_record_q.call_args.kwargs["provenance"] is None
             assert (
                 mock_record_q.call_args.kwargs["critique"]

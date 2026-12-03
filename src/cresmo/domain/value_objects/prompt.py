@@ -7,6 +7,7 @@ Conforms to:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
@@ -15,6 +16,51 @@ from cresmo.domain.exceptions import DomainValidationError
 
 CHAT_MESSAGE_KEY_ROLE: Final[str] = "role"
 CHAT_MESSAGE_KEY_CONTENT: Final[str] = "content"
+DEFAULT_PROMPT_SET_SLUG: Final[str] = "default"
+PROMPT_SET_SLUG_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+MIN_PROMPT_VERSION: Final[int] = 1
+
+
+@dataclass(frozen=True, slots=True)
+class PromptSetId:
+    """Validated slug identifier for a hierarchical prompt overlay set (ADR-085)."""
+
+    value: str = DEFAULT_PROMPT_SET_SLUG
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.value, str):
+            raise DomainValidationError("PromptSetId value must be a string.")
+        normalized = self.value.strip().lower()
+        if not PROMPT_SET_SLUG_PATTERN.fullmatch(normalized):
+            raise DomainValidationError(
+                f"Invalid PromptSetId '{self.value}': must match {PROMPT_SET_SLUG_PATTERN.pattern}."
+            )
+        object.__setattr__(self, "value", normalized)
+
+    @classmethod
+    def from_string(cls, raw: PromptSetId | str | None) -> PromptSetId:
+        """Normalize string or PromptSetId into a validated PromptSetId (None -> default)."""
+        if raw is None:
+            return DEFAULT_PROMPT_SET_ID
+        if isinstance(raw, PromptSetId):
+            return raw
+        return cls(raw)
+
+    @classmethod
+    def try_from_string_or_default(cls, raw: str | None) -> PromptSetId:
+        """Convert an untrusted string into PromptSetId, falling back to default on invalid slugs."""
+        if raw is None:
+            return DEFAULT_PROMPT_SET_ID
+        try:
+            return cls(raw)
+        except DomainValidationError:
+            return DEFAULT_PROMPT_SET_ID
+
+    def __str__(self) -> str:
+        return self.value
+
+
+DEFAULT_PROMPT_SET_ID: Final[PromptSetId] = PromptSetId(DEFAULT_PROMPT_SET_SLUG)
 
 
 class PromptKey(StrEnum):
@@ -73,11 +119,25 @@ class ChatPrompt:
 
     messages: tuple[ChatMessage, ...]
     system_prompt: str | None = None
+    prompt_name: str | None = None
+    prompt_version: int | None = None
 
     def __post_init__(self) -> None:
         if not self.messages and (not self.system_prompt or not self.system_prompt.strip()):
             raise DomainValidationError(
                 "ChatPrompt must have at least one message or system_prompt."
+            )
+        if self.prompt_name is not None:
+            clean_name = self.prompt_name.strip()
+            object.__setattr__(self, "prompt_name", clean_name or None)
+        if self.prompt_version is not None and (
+            isinstance(self.prompt_version, bool)
+            or not isinstance(self.prompt_version, int)
+            or self.prompt_version < MIN_PROMPT_VERSION
+        ):
+            raise DomainValidationError(
+                f"ChatPrompt prompt_version must be an integer >= {MIN_PROMPT_VERSION}, "
+                f"got {self.prompt_version!r}."
             )
 
     @classmethod
@@ -85,11 +145,16 @@ class ChatPrompt:
         cls,
         user_prompt: str,
         system_prompt: str | None = None,
+        *,
+        prompt_name: str | None = None,
+        prompt_version: int | None = None,
     ) -> ChatPrompt:
         """Convenience factory creating a single-turn user prompt."""
         return cls(
             system_prompt=system_prompt,
             messages=(ChatMessage(role=MessageRole.USER, content=user_prompt),),
+            prompt_name=prompt_name,
+            prompt_version=prompt_version,
         )
 
     def to_dict_list(self) -> list[dict[str, str]]:

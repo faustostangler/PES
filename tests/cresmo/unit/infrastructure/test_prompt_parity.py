@@ -133,7 +133,7 @@ class TestPromptNormalizationParity:
         expected_vars = normalize_prompt_context(key, ctx)
 
         mock_prompt = MagicMock()
-        mock_prompt.name = f"cresmo-{key.value}"
+        mock_prompt.name = f"default/cresmo-{key.value.replace('_', '-')}"
         mock_prompt.version = 1
         mock_prompt.compile.return_value = [
             {"role": "system", "content": "sys"},

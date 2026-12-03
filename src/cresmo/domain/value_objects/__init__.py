@@ -60,10 +60,13 @@ from cresmo.domain.value_objects.policies import (
     StageExecutionPolicy,
 )
 from cresmo.domain.value_objects.prompt import (
+    DEFAULT_PROMPT_SET_ID,
+    DEFAULT_PROMPT_SET_SLUG,
     ChatMessage,
     ChatPrompt,
     MessageRole,
     PromptKey,
+    PromptSetId,
 )
 from cresmo.domain.value_objects.quality import (
     GAP_FILLER_CANONICAL_WEIGHTS,
@@ -87,6 +90,8 @@ from cresmo.domain.value_objects.sync import (
 
 __all__ = [
     "DEFAULT_LANGUAGE",
+    "DEFAULT_PROMPT_SET_ID",
+    "DEFAULT_PROMPT_SET_SLUG",
     "EXTRA_INFO_HEADING_PATTERN",
     "GAP_FILLER_CANONICAL_WEIGHTS",
     "GAP_FILLER_MECHANICAL_VETO_CRITERIA",
@@ -125,6 +130,7 @@ __all__ = [
     "NoteType",
     "PipelineStatus",
     "PromptKey",
+    "PromptSetId",
     "RawIndexEntry",
     "SaturationPolicy",
     "SaturationReason",

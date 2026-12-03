@@ -116,6 +116,8 @@ class GeminiWebLlmSynthesisAdapter(LlmSynthesisPort):
                     session_id=session_id,
                     user_id=user_id,
                     trace_id=trace_id,
+                    prompt_name=prompt.prompt_name,
+                    prompt_version=prompt.prompt_version,
                 )
             )
             span.set_output(generated_text)

@@ -43,6 +43,7 @@ from cresmo.application.ports.evals import (
     CalibrationDatasetPort,
     CalibrationReportWriterPort,
 )
+from cresmo.domain.value_objects import DEFAULT_PROMPT_SET_ID, PromptSetId
 
 DEFAULT_SUITE_DELAY_SECONDS: Final[float] = 4.2
 DEFAULT_SUITE_JITTER_SECONDS: Final[float] = 0.8
@@ -76,6 +77,7 @@ def run_calibration_suite(
     now_fn: Callable[[], float] = time.time,
     sleep_fn: Callable[[float], None] = time.sleep,
     on_event: Callable[[CalibrationEvent], None] | None = None,
+    prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
 ) -> CalibrationSuiteOutcome:
     """Orchestrate zero-fallback calibration across selected stages and model targets.
 
@@ -205,6 +207,7 @@ def run_calibration_suite(
                     now_fn=now_fn,
                     sleep_fn=sleep_fn,
                     on_event=on_event,
+                    prompt_set=prompt_set,
                 )
                 tm = results.target_isolated
                 verdict = classify_verdict(tm, verdict_thresholds)

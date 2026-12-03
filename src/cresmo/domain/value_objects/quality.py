@@ -13,7 +13,11 @@ from enum import StrEnum
 from typing import Any, Final
 
 from cresmo.domain.exceptions import DomainValidationError
-from cresmo.domain.value_objects.prompt import PromptKey
+from cresmo.domain.value_objects.prompt import (
+    DEFAULT_PROMPT_SET_ID,
+    PromptKey,
+    PromptSetId,
+)
 
 SCORE_MIN_BOUND: Final[float] = 0.0
 SCORE_MAX_BOUND: Final[float] = 1.0
@@ -367,6 +371,7 @@ class EvaluationContext:
         required_criteria: Criteria tuple that must be evaluated for this stage.
         observation_id: Optional parent OpenTelemetry / Langfuse observation ID.
         judge_prompt_key: Canonical PromptKey selecting the judge prompt template.
+        prompt_set: Scoped PromptSetId resolving sparse judge prompt overlays.
     """
 
     stage_name: str
@@ -377,6 +382,7 @@ class EvaluationContext:
     required_criteria: tuple[JudgeCriterion, ...] = ()
     observation_id: str | None = None
     judge_prompt_key: PromptKey | None = None
+    prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID
 
 
 @dataclass(frozen=True, slots=True)

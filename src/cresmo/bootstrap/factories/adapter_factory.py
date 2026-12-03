@@ -35,7 +35,10 @@ from cresmo.infrastructure.adapters.system.preflight_probe_adapter import Prefli
 from cresmo.infrastructure.adapters.system.process_runtime_adapter import (
     SystemProcessRuntimeAdapter,
 )
-from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import JsonTaxonomyCatalogAdapter
+from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import (
+    JsonTaxonomyCatalogAdapter,
+    TaxonomyCatalogError,
+)
 from cresmo.infrastructure.config import (
     PROVIDER_GEMINI_API,
     PROVIDER_GEMINI_WEB,
@@ -249,6 +252,33 @@ def build_local_prompt_provider() -> JsonPromptProvider:
     return JsonPromptProvider()
 
 
-def load_local_prompt_catalog() -> PromptCatalog:
+def load_local_prompt_catalog(prompts_path: Path | None = None) -> PromptCatalog:
     """Load validated local PromptCatalog via bootstrap boundary."""
-    return load_prompt_catalog()
+    return load_prompt_catalog(path=prompts_path)
+
+
+def validate_taxonomy_prompt_sets(
+    taxonomy_port: ChannelTaxonomyPort,
+    catalog: PromptCatalog,
+) -> None:
+    """Fail fast if any taxonomy entry declares an explicit prompt_set missing from PromptCatalog."""
+    available = ", ".join(s.value for s in catalog.prompt_sets)
+    for entry in taxonomy_port.iter_entries():
+        if entry.has_explicit_prompt_set and not catalog.has_prompt_set(entry.prompt_set):
+            raise TaxonomyCatalogError(
+                f"Taxonomy domain '{entry.domain}' declares explicit prompt_set "
+                f"'{entry.prompt_set.value}', which does not exist in PromptCatalog "
+                f"(available sets: [{available}])."
+            )
+
+
+def validate_storage_taxonomy_prompt_sets(storage: Any) -> None:
+    """Validate taxonomy-to-prompt-catalog cross-references from StorageSettings (ADR-085)."""
+    raw_tax = getattr(storage, "taxonomy_path", None)
+    raw_prompts = getattr(storage, "prompts_path", None)
+    taxonomy_path = raw_tax if isinstance(raw_tax, Path) else None
+    prompts_path = raw_prompts if isinstance(raw_prompts, Path) else None
+    validate_taxonomy_prompt_sets(
+        JsonTaxonomyCatalogAdapter(taxonomy_path=taxonomy_path),
+        load_prompt_catalog(path=prompts_path),
+    )

@@ -39,6 +39,7 @@ SPAN_ATTR_STAGE_CHANNEL_ID: Final[str] = "cresmo.stage.channel.id"
 SPAN_ATTR_STAGE_CONTENT_ID: Final[str] = "cresmo.stage.content.id"
 SPAN_ATTR_STAGE_CHANNEL_NAME: Final[str] = "cresmo.stage.channel.name"
 SPAN_ATTR_STAGE_CONTENT_TITLE: Final[str] = "cresmo.stage.content.title"
+SPAN_ATTR_STAGE_PROMPT_SET: Final[str] = "cresmo.stage.prompt_set"
 
 _EVAL_OUT_KEY_VERDICT: Final[str] = "verdict"
 _EVAL_OUT_KEY_OVERALL_SCORE: Final[str] = "overall_score"
@@ -194,6 +195,7 @@ def measure_stage_execution(
         SPAN_ATTR_STAGE_CONTENT_ID: effective_content.id.value,
         SPAN_ATTR_STAGE_CHANNEL_NAME: effective_channel.name,
         SPAN_ATTR_STAGE_CONTENT_TITLE: effective_content.title,
+        SPAN_ATTR_STAGE_PROMPT_SET: context.prompt_set.value,
     }
 
     with telemetry_port.start_span(

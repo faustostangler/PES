@@ -49,6 +49,13 @@ def inspect_gemini_web_profile(*args: Any, **kwargs: Any) -> Any:
     return _helper(*args, **kwargs)
 
 
+def validate_storage_taxonomy_prompt_sets(*args: Any, **kwargs: Any) -> Any:
+    """Lazily import taxonomy-to-prompt-catalog cross-validator (ADR-055, ADR-085)."""
+    from cresmo.bootstrap.composition import validate_storage_taxonomy_prompt_sets as _helper
+
+    return _helper(*args, **kwargs)
+
+
 def _get_gemini_web_provider_name() -> str:
     """Lazily resolve canonical gemini_web provider identifier from composition (ADR-055)."""
     from cresmo.bootstrap.composition import PROVIDER_GEMINI_WEB  # ADR-055 lazy CLI
@@ -127,6 +134,13 @@ def handle_check_config() -> int:
             sys.stderr.write("Preflight environmental checks failed:\n")
             for err in preflight.errors:
                 sys.stderr.write(f"- {err}\n")
+            return EXIT_CONFIG_OR_USAGE_ERROR
+
+        try:
+            validate_storage_taxonomy_prompt_sets(settings.storage)
+        except Exception as exc:  # noqa: BLE001
+            sys.stderr.write("Taxonomy/PromptCatalog cross-validation failed:\n")
+            sys.stderr.write(f"- {exc}\n")
             return EXIT_CONFIG_OR_USAGE_ERROR
 
         sys.stdout.write("Configuration and environment verified successfully:\n")

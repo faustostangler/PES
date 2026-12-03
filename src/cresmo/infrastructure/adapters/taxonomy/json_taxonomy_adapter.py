@@ -1,11 +1,13 @@
 """Decoupled JSON Channel Taxonomy Catalog Adapter.
 
-Loads deterministic channel-to-domain and volatility classifications from
-externalized JSON resources, isolating Domain/Application logic from static datasets.
+Loads deterministic channel-to-domain, volatility, and optional prompt_set
+classifications from externalized JSON resources, isolating Domain/Application
+logic from static datasets.
 
 Conforms to:
     - ADR-001: Modular Monolith Domain Integrity
     - ADR-062: Structural Refactoring & Hexagonal Purity
+    - ADR-085: Taxonomy-Scoped Sparse Prompt Overlay
 """
 
 from __future__ import annotations
@@ -18,7 +20,14 @@ from typing import TYPE_CHECKING, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from cresmo.application.ports.taxonomy import ChannelTaxonomyPort
-from cresmo.domain.taxonomy import TaxonomyCatalog, classify_channel_from_catalog
+from cresmo.domain.exceptions import DomainValidationError
+from cresmo.domain.taxonomy import (
+    ChannelClassification,
+    TaxonomyCatalog,
+    TaxonomyDomainEntry,
+    resolve_channel_classification,
+)
+from cresmo.domain.value_objects import PromptSetId
 from cresmo.infrastructure.config.catalog import (
     DEFAULT_TAXONOMY_RESOURCE_NAME,
     DEFAULT_TAXONOMY_RESOURCE_PACKAGE,
@@ -42,6 +51,7 @@ class TaxonomyDomainSpec(BaseModel):
 
     volatility: Literal["volatile", "perennial"]
     channels: list[str] = Field(default_factory=list)
+    prompt_set: str | None = None
 
 
 def load_taxonomy_catalog(taxonomy_path: Path | None = None) -> TaxonomyCatalog:
@@ -51,7 +61,7 @@ def load_taxonomy_catalog(taxonomy_path: Path | None = None) -> TaxonomyCatalog:
         taxonomy_path: Optional explicit filesystem path overriding bundled taxonomy.json.
 
     Returns:
-        Immutable TaxonomyCatalog mapping domain -> (volatility, frozenset[channel_tokens]).
+        Immutable TaxonomyCatalog mapping domain -> TaxonomyDomainEntry.
 
     Raises:
         TaxonomyCatalogError: If JSON cannot be read, parsed, or validated.
@@ -82,22 +92,39 @@ def load_taxonomy_catalog(taxonomy_path: Path | None = None) -> TaxonomyCatalog:
     if not isinstance(raw_data, dict):
         raise TaxonomyCatalogError("Taxonomy catalog root must be a JSON object.")
 
-    catalog: dict[str, tuple[str, frozenset[str]]] = {}
+    catalog: dict[str, TaxonomyDomainEntry] = {}
     for domain, entry in raw_data.items():
         if not isinstance(domain, str) or not domain.strip():
             raise TaxonomyCatalogError("Taxonomy domain keys must be non-empty strings.")
+        clean_domain = domain.strip()
         if not isinstance(entry, dict):
-            raise TaxonomyCatalogError(f"Taxonomy entry '{domain}' must be a JSON object.")
+            raise TaxonomyCatalogError(f"Taxonomy entry '{clean_domain}' must be a JSON object.")
         try:
             spec = TaxonomyDomainSpec(**entry)
         except Exception as exc:
             raise TaxonomyCatalogError(
-                f"Failed validating taxonomy entry for '{domain}': {exc}"
+                f"Failed validating taxonomy entry for '{clean_domain}': {exc}"
             ) from exc
+
+        has_explicit_prompt_set = spec.prompt_set is not None
+        raw_prompt_set = spec.prompt_set if spec.prompt_set is not None else clean_domain
+        try:
+            resolved_prompt_set = PromptSetId.from_string(raw_prompt_set)
+        except DomainValidationError as exc:
+            raise TaxonomyCatalogError(
+                f"Invalid prompt_set for taxonomy entry '{clean_domain}': {exc}"
+            ) from exc
+
         normalized_channels = frozenset(
             ch.lower().strip() for ch in spec.channels if isinstance(ch, str) and ch.strip()
         )
-        catalog[domain.strip()] = (spec.volatility, normalized_channels)
+        catalog[clean_domain] = TaxonomyDomainEntry(
+            domain=clean_domain,
+            volatility=spec.volatility,
+            channels=normalized_channels,
+            prompt_set=resolved_prompt_set,
+            has_explicit_prompt_set=has_explicit_prompt_set,
+        )
 
     return catalog
 
@@ -109,9 +136,27 @@ class JsonTaxonomyCatalogAdapter(ChannelTaxonomyPort):
         """Initialize adapter and eagerly validate the taxonomy JSON catalog."""
         self._catalog: TaxonomyCatalog = load_taxonomy_catalog(taxonomy_path=taxonomy_path)
 
+    def resolve(
+        self,
+        channel_name: ChannelName | str,
+        *,
+        category_override: str = "",
+    ) -> ChannelClassification:
+        """Resolve full channel classification via loaded catalog."""
+        return resolve_channel_classification(
+            channel_name,
+            self._catalog,
+            category_override=category_override,
+        )
+
     def classify(self, channel_name: ChannelName | str) -> tuple[str, str]:
         """Classify source channel deterministically via loaded catalog."""
-        return classify_channel_from_catalog(channel_name, self._catalog)
+        resolved = self.resolve(channel_name)
+        return (resolved.domain, resolved.volatility)
+
+    def iter_entries(self) -> tuple[TaxonomyDomainEntry, ...]:
+        """Return immutable tuple of configured taxonomy entries."""
+        return tuple(self._catalog.values())
 
 
 __all__ = [

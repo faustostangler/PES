@@ -1,13 +1,15 @@
 """Command handler for cresmo seed-prompts.
 
-Synchronizes canonical prompt templates from prompts.json into Langfuse prompt management.
+Synchronizes canonical prompt templates and sparse overlays from prompts.json
+into Langfuse v4 virtual folders (<prompt_set>/<base_slug>).
 
 Conforms to:
     - ADR-002: Presentation CLI & Humble Object
     - ADR-005: Multi-Role 12-Factor Container & Settings
     - ADR-014: Active Preflight Probes & Fail-Fast Observability
     - ADR-017: Langfuse v4 Prompt Management & Anonymizer Governance
-    - SPEC-002: CLI Controller & Exit Codes
+    - ADR-085: Taxonomy-Scoped Sparse Hierarchical Prompt Overlay
+    - SPEC-002 & SPEC-085
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ from typing import Annotated, Any, Final
 import typer
 
 from cresmo import __version__
+from cresmo.domain.exceptions import DomainValidationError
+from cresmo.domain.value_objects import DEFAULT_PROMPT_SET_ID, PromptSetId
 from cresmo.presentation.exit_codes import (
     EXIT_CONFIG_OR_USAGE_ERROR,
     EXIT_INTERNAL_ERROR,
@@ -34,8 +38,10 @@ _PROMPT_PREVIEW_MAX_CHARS: Final[int] = 50
 _CRESMO_TAG: Final[str] = "cresmo"
 _VERSION_TAG_PREFIX: Final[str] = "v"
 _GIT_TAG_PREFIX: Final[str] = "git:"
+_SET_TAG_PREFIX: Final[str] = "set:"
 _KEY_GIT_SHA: Final[str] = "git_sha"
 _KEY_VERSION: Final[str] = "version"
+_KEY_PROMPT_SET: Final[str] = "prompt_set"
 _KEY_ROLE: Final[str] = "role"
 _KEY_CONTENT: Final[str] = "content"
 _ROLE_SYSTEM: Final[str] = "system"
@@ -77,7 +83,8 @@ def _get_prompt_mappings() -> dict[str, str]:
     if isinstance(cached, dict):
         return cached
     mappings: dict[str, str] = {
-        spec.langfuse_name: spec.key.value for spec in load_local_prompt_catalog().values()
+        spec.langfuse_name: spec.key.value
+        for spec in load_local_prompt_catalog().iter_seedable_specs()
     }
     globals()[_PROMPT_MAPPINGS_ATTR] = mappings
     return mappings
@@ -108,6 +115,35 @@ def _resolve_git_sha(configured_sha: str | None = None) -> str:
     return _UNKNOWN_GIT_SHA
 
 
+def _resolve_seed_targets(
+    provider: Any,
+    prompt_set: str | None,
+) -> list[tuple[str, str, PromptSetId]]:
+    """Resolve ``(langfuse_name, key_value, prompt_set_id)`` targets for seeding."""
+    catalog = getattr(provider, "catalog", None) or load_local_prompt_catalog()
+    if prompt_set is not None:
+        resolved_set = PromptSetId.from_string(prompt_set)
+        if not catalog.has_prompt_set(resolved_set):
+            available = ", ".join(s.value for s in catalog.prompt_sets)
+            raise KeyError(
+                f"Unknown prompt_set '{resolved_set.value}'. Available sets: [{available}]"
+            )
+        return [
+            (spec.langfuse_name, spec.key.value, spec.prompt_set)
+            for spec in catalog.iter_seedable_specs(prompt_set=resolved_set)
+        ]
+
+    prompt_mappings = _get_prompt_mappings()
+    targets: list[tuple[str, str, PromptSetId]] = []
+    for name, key in prompt_mappings.items():
+        if name in catalog:
+            spec = catalog[name]
+            targets.append((name, key, spec.prompt_set))
+        else:
+            targets.append((name, key, DEFAULT_PROMPT_SET_ID))
+    return targets
+
+
 def seed_prompts(
     label: Annotated[
         str,
@@ -117,9 +153,13 @@ def seed_prompts(
         bool,
         typer.Option("--dry-run", help="Render prompts without transmitting to Langfuse server"),
     ] = False,
+    prompt_set: Annotated[
+        str | None,
+        typer.Option("--prompt-set", help="Optional PromptSetId overlay to synchronize"),
+    ] = None,
 ) -> None:
     """Synchronize local prompt definitions to the active Langfuse server."""
-    code = handle_seed_prompts(label=label, dry_run=dry_run)
+    code = handle_seed_prompts(label=label, dry_run=dry_run, prompt_set=prompt_set)
     if code != EXIT_SUCCESS:
         raise typer.Exit(code=code)
 
@@ -127,12 +167,14 @@ def seed_prompts(
 def handle_seed_prompts(
     label: str = DEFAULT_LANGFUSE_PROMPT_LABEL,
     dry_run: bool = False,
+    prompt_set: str | None = None,
 ) -> int:
     """Synchronize local prompt definitions to the active Langfuse server.
 
     Args:
         label: Target prompt label string.
         dry_run: Whether to simulate prompt rendering.
+        prompt_set: Optional PromptSetId slug filtering targets to one prompt set.
 
     Returns:
         Process exit code conforming to exit_codes.py.
@@ -141,20 +183,25 @@ def handle_seed_prompts(
 
     settings = load_fresh_settings()
     provider = build_local_prompt_provider()
-    prompt_mappings = _get_prompt_mappings()
+    try:
+        targets = _resolve_seed_targets(provider, prompt_set)
+    except (DomainValidationError, KeyError) as exc:
+        sys.stderr.write(f"Invalid --prompt-set: {exc}\n")
+        return EXIT_CONFIG_OR_USAGE_ERROR
 
     if dry_run:
-        sys.stdout.write(
-            f"[dry-run] Rendering {len(prompt_mappings)} Chat-Native prompt templates:\n"
-        )
-        for name, key in prompt_mappings.items():
-            system_prompt, user_prompt = provider.get_chat_prompt_template(key)
+        sys.stdout.write(f"[dry-run] Rendering {len(targets)} Chat-Native prompt templates:\n")
+        for name, key, target_set in targets:
+            system_prompt, user_prompt = provider.get_chat_prompt_template(
+                key,
+                prompt_set=target_set,
+            )
             preview_sys = system_prompt[:_PROMPT_PREVIEW_MAX_CHARS].replace("\n", " ")
             preview_usr = user_prompt[:_PROMPT_PREVIEW_MAX_CHARS].replace("\n", " ")
             sys.stdout.write(
                 f"- {name} (key={key}): [system] {preview_sys}... | [user] {preview_usr}...\n"
             )
-        sys.stdout.write(f"[dry-run] Completed preview of {len(prompt_mappings)} chat prompts.\n")
+        sys.stdout.write(f"[dry-run] Completed preview of {len(targets)} chat prompts.\n")
         return EXIT_SUCCESS
 
     client = resolve_langfuse_client(settings.observability)
@@ -168,15 +215,23 @@ def handle_seed_prompts(
     success_count = 0
     failure_count = 0
     git_sha = _resolve_git_sha(settings.observability.runtime.git_sha)
-    tags = [_CRESMO_TAG, f"{_VERSION_TAG_PREFIX}{__version__}", f"{_GIT_TAG_PREFIX}{git_sha}"]
-    prompt_config = {_KEY_GIT_SHA: git_sha, _KEY_VERSION: __version__}
+    base_tags = [_CRESMO_TAG, f"{_VERSION_TAG_PREFIX}{__version__}", f"{_GIT_TAG_PREFIX}{git_sha}"]
 
-    for name, key in prompt_mappings.items():
-        system_prompt, user_prompt = provider.get_chat_prompt_template(key)
+    for name, key, target_set in targets:
+        system_prompt, user_prompt = provider.get_chat_prompt_template(
+            key,
+            prompt_set=target_set,
+        )
         chat_prompt = [
             {_KEY_ROLE: _ROLE_SYSTEM, _KEY_CONTENT: system_prompt},
             {_KEY_ROLE: _ROLE_USER, _KEY_CONTENT: user_prompt},
         ]
+        tags = [*base_tags, f"{_SET_TAG_PREFIX}{target_set.value}"]
+        prompt_config = {
+            _KEY_GIT_SHA: git_sha,
+            _KEY_VERSION: __version__,
+            _KEY_PROMPT_SET: target_set.value,
+        }
         try:
             client.create_prompt(
                 name=name,
@@ -195,7 +250,7 @@ def handle_seed_prompts(
             failure_count += 1
 
     sys.stdout.write(
-        f"\nCompleted: {success_count}/{len(prompt_mappings)} prompts synchronized to Langfuse.\n"
+        f"\nCompleted: {success_count}/{len(targets)} prompts synchronized to Langfuse.\n"
     )
     if failure_count > 0 and success_count == 0:
         return EXIT_INTERNAL_ERROR

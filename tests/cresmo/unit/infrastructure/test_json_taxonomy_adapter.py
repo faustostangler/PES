@@ -7,7 +7,16 @@ Conforms to:
 
 from __future__ import annotations
 
-from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import JsonTaxonomyCatalogAdapter
+from pathlib import Path
+
+import pytest
+
+from cresmo.domain.taxonomy import DEFAULT_CHANNEL_CLASSIFICATION
+from cresmo.domain.value_objects import PromptSetId
+from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import (
+    JsonTaxonomyCatalogAdapter,
+    TaxonomyCatalogError,
+)
 
 
 class TestJsonTaxonomyCatalogAdapter:
@@ -34,3 +43,45 @@ class TestJsonTaxonomyCatalogAdapter:
         )
         assert category == "uncategorized"
         assert volatility == "volatile"
+
+    def test_resolve_implicit_and_explicit_prompt_set(self, tmp_path: Path) -> None:
+        taxonomy_file = tmp_path / "taxonomy.json"
+        taxonomy_file.write_text(
+            """
+            {
+              "politics_br": {
+                "volatility": "volatile",
+                "prompt_set": "current_affairs",
+                "channels": ["ancapsu"]
+              },
+              "tech_ai": {
+                "volatility": "perennial",
+                "channels": ["fabio akita"]
+              }
+            }
+            """,
+            encoding="utf-8",
+        )
+        adapter = JsonTaxonomyCatalogAdapter(taxonomy_path=taxonomy_file)
+
+        explicit_res = adapter.resolve("ancapsu")
+        assert explicit_res.domain == "politics_br"
+        assert explicit_res.prompt_set == PromptSetId("current_affairs")
+        assert explicit_res.has_explicit_prompt_set is True
+
+        implicit_res = adapter.resolve("fabio akita")
+        assert implicit_res.domain == "tech_ai"
+        assert implicit_res.prompt_set == PromptSetId("tech_ai")
+        assert implicit_res.has_explicit_prompt_set is False
+
+        assert adapter.resolve("unknown") == DEFAULT_CHANNEL_CLASSIFICATION
+        assert len(adapter.iter_entries()) == 2
+
+    def test_invalid_prompt_set_slug_in_taxonomy_raises_catalog_error(self, tmp_path: Path) -> None:
+        taxonomy_file = tmp_path / "bad_prompt_set_taxonomy.json"
+        taxonomy_file.write_text(
+            '{"tech_ai": {"volatility": "perennial", "prompt_set": "../bad", "channels": []}}',
+            encoding="utf-8",
+        )
+        with pytest.raises(TaxonomyCatalogError, match="prompt_set"):
+            JsonTaxonomyCatalogAdapter(taxonomy_path=taxonomy_file)

@@ -19,6 +19,7 @@ from cresmo.application.evals.executor import evaluate_single_item, run_stage_ca
 from cresmo.application.evals.specs import build_stage_specs, parse_model_specs, parse_stage_specs
 from cresmo.application.evals.suite import run_calibration_suite
 from cresmo.application.ports.llm_judge_port import LlmJudgePort
+from cresmo.domain.value_objects import PromptSetId
 from cresmo.domain.value_objects.quality import (
     CriterionScore,
     JudgeCriterion,
@@ -491,3 +492,72 @@ def test_parse_helpers_handle_comma_and_repeated_flags() -> None:
         ("gemini_api", "b"),
         ("ollama", "c"),
     ]
+
+
+def test_calibration_suite_propagates_prompt_set_and_isolates_checkpoints(tmp_path: Path) -> None:
+    stage_specs = build_stage_specs()
+    seen_prompt_sets: list[PromptSetId] = []
+
+    def _fake_factory(
+        *, provider: str, model: str, threshold: float, enable_fallback: bool
+    ) -> LlmJudgePort:
+        mock_judge = MagicMock(spec=LlmJudgePort)
+
+        def _eval(ctx):  # type: ignore[no-untyped-def]
+            seen_prompt_sets.append(ctx.prompt_set)
+            return JudgeEvaluation(
+                target_stage=ctx.stage_name,
+                passed=True,
+                overall_score=0.95,
+                criteria_scores=tuple(
+                    CriterionScore(criterion=c, score=0.95, passed=True, reasoning="ok")
+                    for c in ctx.required_criteria
+                ),
+                provider=provider,
+            )
+
+        mock_judge.evaluate.side_effect = _eval
+        return mock_judge
+
+    tech_set = PromptSetId("tech_ai")
+    store = JsonCalibrationCheckpointStore(checkpoint_dir=tmp_path / "checkpoints")
+
+    run_calibration_suite(
+        selected_stages=["fluid_prose"],
+        selected_models=[("gemini_api", "gemini-4-hydrogen")],
+        judge_factory=_fake_factory,
+        stage_thresholds={"fluid_prose": 0.75},
+        stage_specs=stage_specs,
+        checkpoint_store=store,
+        dataset_loader=JsonCalibrationDatasetLoader(),
+        report_writer=FileCalibrationReportWriter(),
+        seed_only=True,
+        reports_dir=tmp_path / "reports",
+        delay=0.0,
+        jitter=0.0,
+        prompt_set=tech_set,
+        prompt_lookup=lambda _k: {"system_prompt": "tech sys", "user_prompt": "tech usr"},
+    )
+    assert seen_prompt_sets
+    assert all(ps == tech_set for ps in seen_prompt_sets)
+
+    # Different prompt_lookup for default produces distinct config_hash -> does NOT hit tech_ai checkpoint
+    seen_prompt_sets.clear()
+    run_calibration_suite(
+        selected_stages=["fluid_prose"],
+        selected_models=[("gemini_api", "gemini-4-hydrogen")],
+        judge_factory=_fake_factory,
+        stage_thresholds={"fluid_prose": 0.75},
+        stage_specs=stage_specs,
+        checkpoint_store=store,
+        dataset_loader=JsonCalibrationDatasetLoader(),
+        report_writer=FileCalibrationReportWriter(),
+        seed_only=True,
+        reports_dir=tmp_path / "reports",
+        delay=0.0,
+        jitter=0.0,
+        prompt_set=PromptSetId("default"),
+        prompt_lookup=lambda _k: {"system_prompt": "default sys", "user_prompt": "default usr"},
+    )
+    assert seen_prompt_sets
+    assert all(ps == PromptSetId("default") for ps in seen_prompt_sets)

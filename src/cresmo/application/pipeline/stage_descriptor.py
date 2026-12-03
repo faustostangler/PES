@@ -59,9 +59,17 @@ def _append_to_last_user_message(prompt: ChatPrompt, suffix: str) -> ChatPrompt:
     if not appended:
         updated_messages.append(ChatMessage(role=MessageRole.USER, content=suffix.strip()))
 
+    prompt_name = prompt.prompt_name if isinstance(prompt.prompt_name, str) else None
+    prompt_version = (
+        prompt.prompt_version
+        if isinstance(prompt.prompt_version, int) and not isinstance(prompt.prompt_version, bool)
+        else None
+    )
     return ChatPrompt(
         messages=tuple(updated_messages),
         system_prompt=prompt.system_prompt,
+        prompt_name=prompt_name,
+        prompt_version=prompt_version,
     )
 
 
@@ -136,6 +144,7 @@ class StageConfig[TSource, TOutput]:
 
         base_prompt: ChatPrompt = prompt_provider.get_prompt(
             self.transform_prompt_key,
+            prompt_set=context.prompt_set,
             channel_name=context.channel.name,
             channel_id=effective_channel_id,
             content_id=context.content.id.value,

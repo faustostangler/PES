@@ -192,6 +192,8 @@ class GeminiLlmSynthesisAdapter(LlmSynthesisPort):
                     max_tokens=self.max_output_tokens,
                     thinking_level=effective_thinking_level,
                     thinking_tokens=thinking_tokens,
+                    prompt_name=prompt.prompt_name,
+                    prompt_version=prompt.prompt_version,
                 )
             )
             span.set_output(response_text)

@@ -217,6 +217,36 @@ class TestCresmoCLI:
             assert "Preflight environmental checks failed:\n" in captured.err
             assert "- Missing GEMINI_API_KEY\n" in captured.err
 
+    def test_cli_check_config_fails_fast_on_invalid_explicit_taxonomy_prompt_set(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        bad_tax = tmp_path / "taxonomy.json"
+        bad_tax.write_text(
+            '{"tech_ai": {"volatility": "perennial", "prompt_set": "missing_overlay", "channels": []}}',
+            encoding="utf-8",
+        )
+        with (
+            patch(
+                "cresmo.presentation.commands.check_config.load_fresh_settings"
+            ) as mock_settings_cls,
+            patch(
+                "cresmo.presentation.commands.check_config.build_preflight_checker"
+            ) as mock_checker_builder,
+        ):
+            mock_settings = MagicMock(spec=CresmoSettings(_env_file=None))
+            mock_settings.storage.taxonomy_path = bad_tax
+            mock_settings.storage.prompts_path = None
+            mock_settings_cls.return_value = mock_settings
+
+            mock_checker = MagicMock()
+            mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())
+            mock_checker_builder.return_value = mock_checker
+
+            exit_code = main(["check-config"])
+            assert exit_code == EXIT_CONFIG_OR_USAGE_ERROR
+            captured = capsys.readouterr()
+            assert "missing_overlay" in captured.err
+
     def test_cli_run_success_returns_code_0(self) -> None:
         mock_checker = MagicMock()
         mock_checker.check_all.return_value = PreflightResult(is_healthy=True, errors=())

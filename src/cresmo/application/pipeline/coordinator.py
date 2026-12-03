@@ -52,12 +52,20 @@ from cresmo.application.use_cases.ingest_raw_transcript import IngestRawTranscri
 from cresmo.domain.entities import StageTranscript, UserIdentity
 from cresmo.domain.exceptions import CresmoDomainError, StageQuarantinedError
 from cresmo.domain.stage_registry import StageName, StageRegistry
+from cresmo.domain.taxonomy import (
+    DEFAULT_CHANNEL_CLASSIFICATION,
+    DEFAULT_CHANNEL_DOMAIN,
+    ChannelClassification,
+)
 from cresmo.domain.value_objects import (
+    DEFAULT_PROMPT_SET_ID,
     BatchId,
+    Channel,
     ChannelName,
     ConvergenceMode,
     LedgerEntry,
     PipelineStatus,
+    PromptSetId,
     is_processable_transcript_file,
 )
 from cresmo.domain.value_objects.media import ALLOWED_URL_SCHEMES
@@ -137,10 +145,33 @@ class CresmoPipeline:
         channel = raw.channel
         content = raw.content
         user_identity = user or UserIdentity.anonymous()
+        raw_classification = self.taxonomy_port.resolve(
+            channel.name, category_override=channel.category
+        )
+        classification = (
+            raw_classification
+            if isinstance(raw_classification, ChannelClassification)
+            else DEFAULT_CHANNEL_CLASSIFICATION
+        )
+        prompt_provider = getattr(self.stage_runner, "prompt_provider", None)
+        if classification.prompt_set == DEFAULT_PROMPT_SET_ID or prompt_provider is None:
+            effective_prompt_set = DEFAULT_PROMPT_SET_ID
+        else:
+            candidate_set = prompt_provider.resolve_prompt_set(classification.prompt_set)
+            effective_prompt_set = (
+                candidate_set if isinstance(candidate_set, PromptSetId) else DEFAULT_PROMPT_SET_ID
+            )
+        resolved_channel = (
+            Channel(name=channel.name, id=channel.id, category=classification.domain)
+            if (not channel.category or channel.category == DEFAULT_CHANNEL_DOMAIN)
+            and classification.domain != DEFAULT_CHANNEL_DOMAIN
+            else channel
+        )
         execution_context = PipelineExecutionContext(
             user_identity=user_identity,
-            channel=channel,
+            channel=resolved_channel,
             content=content,
+            prompt_set=effective_prompt_set,
         )
         session_spec = build_session_telemetry_spec(
             raw,

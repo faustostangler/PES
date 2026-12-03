@@ -39,6 +39,7 @@ from cresmo.domain.value_objects import (
     MediaProvenance,
     MessageRole,
     PromptKey,
+    PromptSetId,
     StageEvaluationSpec,
 )
 
@@ -513,6 +514,7 @@ class TestStageConfigPromptBuilding:
         )
         mock_provider.get_prompt.assert_called_once_with(
             PromptKey.FLUID_PROSE,
+            prompt_set=PromptSetId("default"),
             channel_name="MyChan",
             channel_id="UC_chan",
             content_id="vid_c123",
@@ -569,6 +571,7 @@ class TestStageConfigPromptBuilding:
         )
         mock_provider.get_prompt.assert_called_once_with(
             PromptKey.FLUID_PROSE,
+            prompt_set=PromptSetId("default"),
             channel_name="CustomChan",
             channel_id="UC_chan",
             content_id="vid_c456",

@@ -30,7 +30,12 @@ from cresmo.application.ports import MetricName
 from cresmo.domain.entities import StageTranscript
 from cresmo.domain.entities.transcripts import extract_source_text
 from cresmo.domain.exceptions import DomainValidationError
-from cresmo.domain.value_objects import CandidateText, JudgeEvaluation
+from cresmo.domain.value_objects import (
+    DEFAULT_PROMPT_SET_ID,
+    CandidateText,
+    JudgeEvaluation,
+    PromptSetId,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -168,7 +173,11 @@ class PipelineStageRunner:
                     evaluation.passed,
                 )
 
-                critique = self._synthesize_critique(evaluation, stage_name)
+                critique = self._synthesize_critique(
+                    evaluation,
+                    stage_name,
+                    prompt_set=context.prompt_set,
+                )
                 if attempt < effective_max_attempts:
                     self.metrics_port.increment_counter(
                         MetricName.JUDGE_RETRY_COUNT,
@@ -245,7 +254,17 @@ class PipelineStageRunner:
             return built_stage
         return stage
 
-    def _synthesize_critique(self, evaluation: JudgeEvaluation, stage_name: str) -> str:
+    def _synthesize_critique(
+        self,
+        evaluation: JudgeEvaluation,
+        stage_name: str,
+        *,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
+    ) -> str:
         if self.critique_synthesizer is not None:
-            return self.critique_synthesizer.synthesize(evaluation, stage_name)
+            return self.critique_synthesizer.synthesize(
+                evaluation,
+                stage_name,
+                prompt_set=prompt_set,
+            )
         return evaluation.extract_critique()

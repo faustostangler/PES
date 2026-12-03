@@ -123,7 +123,7 @@ def test_critique_synthesizer_resilient_fallback_on_exception() -> None:
 
 def test_critique_synthesizer_uses_custom_prompt_provider() -> None:
     """Verify that LlmCritiqueAdapter delegates prompt resolution to PromptProviderPort."""
-    from cresmo.domain.value_objects import PromptKey
+    from cresmo.domain.value_objects import PromptKey, PromptSetId
     from cresmo.domain.value_objects.prompt import ChatPrompt
 
     mock_llm = MagicMock(spec=LlmSynthesisPort)
@@ -153,11 +153,12 @@ def test_critique_synthesizer_uses_custom_prompt_provider() -> None:
         ),
     )
 
-    result = adapter.synthesize(evaluation, "fluid_prose")
+    result = adapter.synthesize(evaluation, "fluid_prose", prompt_set=PromptSetId("tech_ai"))
     assert result == "1. Direct instruction."
     mock_prompt_provider.get_prompt.assert_called_once()
     args, kwargs = mock_prompt_provider.get_prompt.call_args
     assert args[0] == PromptKey.CRITIQUE_SYNTHESIS
+    assert kwargs["prompt_set"] == PromptSetId("tech_ai")
     assert kwargs["stage_name"] == "fluid_prose"
     assert kwargs["overall_score"] == "0.40"
     assert "orality_removal" in kwargs["criteria_failures"]

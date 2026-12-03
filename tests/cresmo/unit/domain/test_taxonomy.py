@@ -13,12 +13,16 @@ import pytest
 from cresmo.application.ports import ChannelTaxonomyPort, NoOpChannelTaxonomyPort
 from cresmo.domain.taxonomy import (
     DEFAULT_CHANNEL_CATEGORY,
+    DEFAULT_CHANNEL_CLASSIFICATION,
     DEFAULT_CHANNEL_DOMAIN,
+    ChannelClassification,
     TaxonomyCatalog,
+    TaxonomyDomainEntry,
     _extract_channel_candidates,
     classify_channel_from_catalog,
+    resolve_channel_classification,
 )
-from cresmo.domain.value_objects import ChannelName
+from cresmo.domain.value_objects import DEFAULT_PROMPT_SET_ID, ChannelName, PromptSetId
 from cresmo.infrastructure.adapters.taxonomy.json_taxonomy_adapter import (
     JsonTaxonomyCatalogAdapter,
     TaxonomyCatalogError,
@@ -30,8 +34,20 @@ class TestDomainTaxonomy:
 
     def test_pure_classify_channel_from_catalog(self) -> None:
         catalog: TaxonomyCatalog = {
-            "politics_br": ("volatile", frozenset({"ancapsu", "visão libertária"})),
-            "tech_ai": ("perennial", frozenset({"fabio akita"})),
+            "politics_br": TaxonomyDomainEntry(
+                domain="politics_br",
+                volatility="volatile",
+                channels=frozenset({"ancapsu", "visão libertária"}),
+                prompt_set=PromptSetId("current_affairs"),
+                has_explicit_prompt_set=True,
+            ),
+            "tech_ai": TaxonomyDomainEntry(
+                domain="tech_ai",
+                volatility="perennial",
+                channels=frozenset({"fabio akita"}),
+                prompt_set=PromptSetId("tech_ai"),
+                has_explicit_prompt_set=False,
+            ),
         }
         assert classify_channel_from_catalog("ancapsu", catalog) == ("politics_br", "volatile")
         assert classify_channel_from_catalog("  VISÃO LIBERTÁRIA  ", catalog) == (
@@ -51,6 +67,88 @@ class TestDomainTaxonomy:
             "volatile",
         )
         assert NoOpChannelTaxonomyPort().classify("ancapsu") == ("uncategorized", "volatile")
+
+    def test_resolve_channel_classification_precedence_and_uncategorized_fallthrough(self) -> None:
+        catalog: TaxonomyCatalog = {
+            "politics_br": TaxonomyDomainEntry(
+                domain="politics_br",
+                volatility="volatile",
+                channels=frozenset({"ancapsu"}),
+                prompt_set=PromptSetId("current_affairs"),
+                has_explicit_prompt_set=True,
+            ),
+            "tech_ai": TaxonomyDomainEntry(
+                domain="tech_ai",
+                volatility="perennial",
+                channels=frozenset({"fabio akita"}),
+                prompt_set=PromptSetId("tech_ai"),
+                has_explicit_prompt_set=False,
+            ),
+        }
+
+        # Explicit registered category override wins over channel name
+        overridden = resolve_channel_classification(
+            "fabio akita", catalog, category_override="politics_br"
+        )
+        assert overridden == ChannelClassification(
+            domain="politics_br",
+            volatility="volatile",
+            prompt_set=PromptSetId("current_affairs"),
+            has_explicit_prompt_set=True,
+        )
+
+        overridden_perennial = resolve_channel_classification(
+            "ancapsu", catalog, category_override="tech_ai"
+        )
+        assert overridden_perennial == ChannelClassification(
+            domain="tech_ai",
+            volatility="perennial",
+            prompt_set=PromptSetId("tech_ai"),
+            has_explicit_prompt_set=False,
+        )
+
+        # Channel lookup preserves explicit prompt_set metadata
+        explicit_match = resolve_channel_classification("ancapsu", catalog)
+        assert explicit_match == ChannelClassification(
+            domain="politics_br",
+            volatility="volatile",
+            prompt_set=PromptSetId("current_affairs"),
+            has_explicit_prompt_set=True,
+        )
+
+        # Stored frontmatter 'uncategorized' MUST NOT block classification by channel name
+        fallthrough = resolve_channel_classification(
+            "fabio akita", catalog, category_override="uncategorized"
+        )
+        assert fallthrough == ChannelClassification(
+            domain="tech_ai",
+            volatility="perennial",
+            prompt_set=PromptSetId("tech_ai"),
+            has_explicit_prompt_set=False,
+        )
+
+        # Unregistered custom category override uses sanitized PromptSetId or default
+        custom_override = resolve_channel_classification(
+            "unknown", catalog, category_override="custom_lab"
+        )
+        assert custom_override == ChannelClassification(
+            domain="custom_lab",
+            volatility="volatile",
+            prompt_set=PromptSetId("custom_lab"),
+            has_explicit_prompt_set=False,
+        )
+
+        unsafe_override = resolve_channel_classification(
+            "unknown", catalog, category_override="../bad/cat"
+        )
+        assert unsafe_override == ChannelClassification(
+            domain="../bad/cat",
+            volatility="volatile",
+            prompt_set=DEFAULT_PROMPT_SET_ID,
+            has_explicit_prompt_set=False,
+        )
+
+        assert resolve_channel_classification("unknown", catalog) == DEFAULT_CHANNEL_CLASSIFICATION
 
     @pytest.mark.parametrize(
         ("channel_name", "expected_domain", "expected_volatility"),

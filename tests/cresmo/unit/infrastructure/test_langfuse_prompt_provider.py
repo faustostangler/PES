@@ -14,8 +14,9 @@ import pytest
 from langfuse.api.core import ApiError
 
 from cresmo.application.ports import PromptProviderPort
-from cresmo.domain.value_objects import ChannelName, PromptKey
+from cresmo.domain.value_objects import ChannelName, PromptKey, PromptSetId
 from cresmo.domain.value_objects.prompt import ChatPrompt
+from cresmo.infrastructure.adapters.prompts.catalog import PromptCatalog, PromptSpec
 from cresmo.infrastructure.adapters.prompts.json_provider import JsonPromptProvider
 from cresmo.infrastructure.adapters.prompts.langfuse_provider import LangfusePromptProvider
 
@@ -85,12 +86,85 @@ class TestLangfusePromptProvider:
 
         assert sys_inst == "System directive from Langfuse Cloud Chat"
         assert prompt == "User input payload compiled from Langfuse Cloud"
+        assert prompt_res.prompt_name == "default/cresmo-gap-filler"
+        assert prompt_res.prompt_version == 3
         mock_client.get_prompt.assert_called_once()
         args, kwargs = mock_client.get_prompt.call_args
-        assert args[0] == "cresmo-gap-filler"
+        assert args[0] == "default/cresmo-gap-filler"
         assert kwargs["label"] == "production"
         assert kwargs["type"] == "chat"
         # Strict Lazy Fallback (ADR-017 / ADR-026 Rule 19): Zero happy-path fallback execution
+        mock_fallback.get_prompt.assert_not_called()
+
+    def test_remote_langfuse_sparse_overlay_fetches_exact_virtual_folder_with_zero_404(
+        self,
+    ) -> None:
+        """Overridden key fetches '<prompt_set>/cresmo-*'; inherited key fetches 'default/cresmo-*' directly."""
+        tech_set = PromptSetId("tech_ai")
+        default_specs = {
+            k: PromptSpec(
+                key=k,
+                description="def",
+                system_prompt="s",
+                user_prompt="u",
+            )
+            for k in PromptKey
+        }
+        tech_specs = dict(default_specs)
+        tech_specs[PromptKey.GAP_FILLER] = PromptSpec(
+            key=PromptKey.GAP_FILLER,
+            prompt_set=tech_set,
+            description="tech",
+            system_prompt="s",
+            user_prompt="u",
+        )
+        catalog = PromptCatalog(
+            {
+                PromptSetId("default"): default_specs,
+                tech_set: tech_specs,
+            }
+        )
+
+        mock_fallback = MagicMock(spec=PromptProviderPort)
+        mock_fallback.catalog = catalog
+        mock_fallback.default_language = "Português do Brasil"
+        mock_fallback.resolve_prompt_set.return_value = tech_set
+
+        mock_prompt_obj = MagicMock()
+        mock_prompt_obj.compile.return_value = [
+            {"role": "system", "content": "Remote Sys"},
+            {"role": "user", "content": "Remote Usr"},
+        ]
+        mock_prompt_obj.version = 7
+        mock_client = MagicMock()
+        mock_client.get_prompt.return_value = mock_prompt_obj
+
+        provider = LangfusePromptProvider(
+            langfuse_client=mock_client,
+            fallback_provider=mock_fallback,
+            label="production",
+        )
+
+        # 1) Overridden key -> exactly 1 GET on tech_ai/cresmo-gap-filler
+        overridden_res = provider.get_prompt(
+            PromptKey.GAP_FILLER,
+            prompt_set=tech_set,
+            raw_text="Source",
+        )
+        assert mock_client.get_prompt.call_args_list[0].args[0] == "tech_ai/cresmo-gap-filler"
+        assert overridden_res.prompt_name == "tech_ai/cresmo-gap-filler"
+        assert overridden_res.prompt_version == 7
+
+        # 2) Inherited key -> exactly 1 GET on default/cresmo-fluid-prose (Zero 404 probe!)
+        inherited_res = provider.get_prompt(
+            PromptKey.FLUID_PROSE,
+            prompt_set=tech_set,
+            raw_text="Raw",
+        )
+        assert mock_client.get_prompt.call_args_list[1].args[0] == "default/cresmo-fluid-prose"
+        assert inherited_res.prompt_name == "default/cresmo-fluid-prose"
+        assert inherited_res.prompt_version == 7
+        assert mock_client.get_prompt.call_count == 2
         mock_fallback.get_prompt.assert_not_called()
 
     def test_remote_langfuse_lazy_fallback_when_compiled_messages_invalid(self) -> None:

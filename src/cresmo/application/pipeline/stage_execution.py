@@ -285,6 +285,7 @@ def evaluate_stage_candidate[TSource, TOutput](
             required_criteria=stage_config.eval_spec.required_criteria,
             observation_id=active_observation_id,
             judge_prompt_key=stage_config.judge_prompt_key,
+            prompt_set=context.prompt_set,
         )
 
         evaluation = llm_judge_port.evaluate(eval_context)

@@ -1,11 +1,11 @@
 """Langfuse Prompt Provider Adapter.
 
-Conforms to ADR-014 and ADR-017:
-    - When Langfuse is reachable, retrieves versioned prompts and configs from Langfuse Cloud.
-    - Guaranteed Availability: When Langfuse is offline, unreachable, or fails, falls back immediately
-      to the injected JsonPromptProvider with zero pipeline downtime.
-    - Tracks active prompt object/version for linking to LLM generation observations.
-    - Uses canonical PromptCatalog to eliminate duplicated hardcoded prompt names.
+Conforms to ADR-014, ADR-017, and ADR-085:
+    - When Langfuse is reachable, retrieves versioned prompts from symmetric virtual folders
+      (<prompt_set>/<base_slug>) with zero speculative 404 probes.
+    - Guaranteed Availability: When Langfuse is offline, unreachable, or fails, falls back
+      immediately to the injected JsonPromptProvider with zero pipeline downtime.
+    - Tracks active prompt_name and prompt_version on ChatPrompt for generation observation linking.
 """
 
 from __future__ import annotations
@@ -16,8 +16,14 @@ from typing import Any, Final
 import structlog
 
 from cresmo.application.ports import PromptProviderPort
-from cresmo.domain.value_objects import ChatMessage, ChatPrompt, MessageRole
-from cresmo.domain.value_objects.prompt import PromptKey
+from cresmo.domain.value_objects import (
+    DEFAULT_PROMPT_SET_ID,
+    ChatMessage,
+    ChatPrompt,
+    MessageRole,
+    PromptKey,
+    PromptSetId,
+)
 from cresmo.infrastructure.adapters.prompts.context_normalizer import (
     DEFAULT_LANGUAGE,
     normalize_prompt_context,
@@ -68,14 +74,11 @@ def _handle_api_error(exc: Any, prompt_name: str, label: str) -> None:
 
 def _extract_prompt_messages(
     compiled_messages: Any,
-    kwargs: dict[str, Any],
+    *,
+    prompt_name: str | None = None,
+    prompt_version: int | None = None,
 ) -> ChatPrompt:
-    """Extract ChatPrompt from compiled Langfuse chat messages preserving multi-turn turns and few-shots.
-
-    Raises:
-        TypeError: If compiled_messages is not a list.
-        ValueError: If compiled_messages has no valid messages or system instruction.
-    """
+    """Extract ChatPrompt from compiled Langfuse chat messages preserving multi-turn turns."""
     if not isinstance(compiled_messages, list):
         raise TypeError(
             f"Expected compiled_messages to be a list, got {type(compiled_messages).__name__}"
@@ -119,19 +122,21 @@ def _extract_prompt_messages(
     return ChatPrompt(
         messages=tuple(messages),
         system_prompt=system_prompt,
+        prompt_name=prompt_name,
+        prompt_version=prompt_version,
     )
 
 
-class LangfusePromptProvider(PromptProviderPort):
-    """Hexagonal Adapter providing prompts via Langfuse with guaranteed local fallback.
+def _resolve_prompt_version(prompt_obj: Any) -> int | None:
+    """Extract validated integer prompt version from a Langfuse prompt handle."""
+    raw_version = getattr(prompt_obj, "version", None)
+    if isinstance(raw_version, int) and not isinstance(raw_version, bool) and raw_version >= 1:
+        return raw_version
+    return None
 
-    Conforms to ADR-014, ADR-017, and ADR-026 (Rule 19):
-        - When Langfuse is reachable, retrieves versioned prompts and configs.
-        - Strict Lazy Degradation: Fallback provider is NEVER executed on the happy path.
-        - Guaranteed Availability: When Langfuse is offline or fails, falls back immediately
-          to the injected JsonPromptProvider with zero pipeline downtime.
-        - Tracks active prompt object/version for linking to LLM generation observations.
-    """
+
+class LangfusePromptProvider(PromptProviderPort):
+    """Hexagonal Adapter providing prompts via Langfuse with guaranteed local fallback."""
 
     def __init__(
         self,
@@ -150,30 +155,16 @@ class LangfusePromptProvider(PromptProviderPort):
         self._fallback = fallback_provider
         self._label = label
 
+    def resolve_prompt_set(self, prompt_set: PromptSetId) -> PromptSetId:
+        """Delegate prompt_set availability check to local manifest-backed fallback."""
+        return self._fallback.resolve_prompt_set(prompt_set)
+
     def _resolve_chat_prompt(
         self,
         prompt_name: str,
         **kwargs: Any,
     ) -> ChatPrompt:
-        """Attempt to fetch and compile Chat-Native prompt from Langfuse Cloud.
-
-        Conforms to ADR-010, ADR-014, ADR-017, and ADR-026 (Rule 19):
-            - Fetches strictly Chat Prompts (`type="chat"`).
-            - Unpacks messages into domain ChatPrompt preserving few-shot history.
-            - Raises on error so the caller can trigger lazy fallback degradation without happy-path overhead.
-
-        Args:
-            prompt_name: Identifier for the prompt registered in Langfuse.
-            **kwargs: Template variable substitutions.
-
-        Returns:
-            ChatPrompt domain value object.
-
-        Raises:
-            ApiError: If Langfuse Cloud API returns an HTTP error.
-            ValueError: If the remote prompt does not implement compile or lacks chat structure.
-            Exception: On network or transient infrastructure failures.
-        """
+        """Attempt to fetch and compile Chat-Native prompt from Langfuse Cloud."""
         if self._client is None:
             raise RuntimeError("Langfuse client is not initialized")
 
@@ -186,8 +177,11 @@ class LangfusePromptProvider(PromptProviderPort):
 
             if hasattr(prompt, "compile"):
                 compiled_messages = prompt.compile(**kwargs)
-                # Convert Langfuse SDK structure into ChatPrompt domain Value Object
-                return _extract_prompt_messages(compiled_messages, kwargs)
+                return _extract_prompt_messages(
+                    compiled_messages,
+                    prompt_name=prompt_name,
+                    prompt_version=_resolve_prompt_version(prompt),
+                )
 
             raise ValueError(f"Prompt '{prompt_name}' does not implement compile()")
         except Exception as exc:
@@ -204,34 +198,25 @@ class LangfusePromptProvider(PromptProviderPort):
                 )
             raise
 
+    def _resolve_remote_prompt_name(self, key: PromptKey, prompt_set: PromptSetId) -> str:
+        """Resolve exact virtual-folder prompt name from local PromptCatalog (Zero 404)."""
+        catalog = getattr(self._fallback, "catalog", None)
+        if catalog is not None and key in catalog:
+            return str(catalog.resolve(key, prompt_set).langfuse_name)
+        return f"{DEFAULT_PROMPT_SET_ID.value}/{_LANGFUSE_NAME_PREFIX}{key.value.replace('_', '-')}"
+
     def get_prompt(
         self,
         key: PromptKey,
+        *,
+        prompt_set: PromptSetId = DEFAULT_PROMPT_SET_ID,
         **context: Any,
     ) -> ChatPrompt:
-        """Dispatch prompt formatting via Langfuse Cloud with strict lazy fallback.
-
-        Conforms to ADR-014, ADR-017, and ADR-026 (Rule 19):
-            - Fetches versioned Chat Prompt from Langfuse Cloud when client is active.
-            - Lazy Degradation: Fallback provider is NEVER executed on the happy path.
-            - Guaranteed Availability: Gracefully falls back to local provider on error or missing client.
-            - Tracks resolved version for downstream generation observability.
-
-        Args:
-            key: Canonical PromptKey enum member.
-            **context: Template variable substitutions.
-
-        Returns:
-            ChatPrompt domain value object.
-        """
+        """Dispatch prompt formatting via Langfuse Cloud with strict lazy fallback."""
         if self._client is None:
-            return self._fallback.get_prompt(key, **context)
+            return self._fallback.get_prompt(key, prompt_set=prompt_set, **context)
 
-        catalog = getattr(self._fallback, "catalog", None)
-        if catalog is not None and key in catalog:
-            prompt_name = catalog[key].langfuse_name
-        else:
-            prompt_name = f"{_LANGFUSE_NAME_PREFIX}{key.value.replace('_', '-')}"
+        prompt_name = self._resolve_remote_prompt_name(key, prompt_set)
 
         try:
             default_language = str(getattr(self._fallback, "default_language", DEFAULT_LANGUAGE))
@@ -252,4 +237,4 @@ class LangfusePromptProvider(PromptProviderPort):
                 type(exc).__name__,
                 exc,
             )
-            return self._fallback.get_prompt(key, **context)
+            return self._fallback.get_prompt(key, prompt_set=prompt_set, **context)
