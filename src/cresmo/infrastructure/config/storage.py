@@ -126,3 +126,26 @@ class StorageSettings(BaseModel):
         default=None,
         description="Optional custom path to .agents/skills directory for prompt enrichment.",
     )
+    gdocs_sync_enabled: bool = Field(
+        default=True,
+        description="Enable automatic Google Docs SSOT sync in SkillDocumentLoader (ADR-086).",
+    )
+    gdocs_sync_ttl_seconds: int = Field(
+        default=300,
+        ge=0,
+        description="Disk cache TTL in seconds for synced Google Docs SSOT skills.",
+    )
+    gdocs_sync_timeout_seconds: float = Field(
+        default=15.0,
+        gt=0.0,
+        description="Subprocess timeout in seconds for gdocs CLI invocations.",
+    )
+    gdocs_cache_dir: Path | None = Field(
+        default=None,
+        description="Optional custom cache directory for synced Google Docs Markdown snapshots.",
+    )
+
+    @property
+    def resolved_gdocs_cache_dir(self) -> Path:
+        """Absolute path to the Google Docs SSOT disk cache directory."""
+        return self.gdocs_cache_dir or (self.data_dir / "cache" / "gdocs")
