@@ -1,8 +1,11 @@
---- 
-nome: guia-de-estilo-cresmo
-descrição: Guia de estilo autoral centralizado para o ecossistema Cresmo. Impõe profundidade técnica em vários níveis (palavras precisas para especialistas e explicações metafóricas para não especialistas), alta densidade conceitual, baixa verbosidade, explicações de segunda ordem, naturalismo metodológico, metáforas estruturantes, cautela metodológica, DNA literário (Dennett, Cioran, Nietzsche, Borges, Taleb), antipadrões rigorosos (sem travessões, sem antíteses, sem erudição ornamental, sem indignação moralista, sem jargão acadêmico) e restrições de formatação em todas as habilidades de produção de prosa do Cresmo. Use sempre que gerar, expandir, auditar ou revisar prosa narrativa no pipeline do Cresmo.
+---
+name: cresmo-style-guide
+description: Guia de estilo autoral centralizado para o ecossistema Cresmo. Estende o universal-antipattern-style-guide (SSOT no Google Docs) com profundidade técnica em vários níveis, cautela metodológica, DNA literário (Dennett, Cioran, Nietzsche, Borges, Taleb), arquitetura narrativa (tese implícita, cenas, tensão, focalização) e formatação estrita em prosa contínua. Use sempre que gerar, expandir, auditar ou revisar prosa narrativa no pipeline do Cresmo.
 ---
 # Guia de Estilo Cresmo
+## Dependência Obrigatória (SSOT Universal)
+Antes de gerar, expandir ou revisar qualquer texto, carregue e aplique integralmente o **`universal-antipattern-style-guide`** ([../universal-antipattern-style-guide/SKILL.md](../universal-antipattern-style-guide/SKILL.md)) a partir do Google Docs SSOT (explicações de segunda ordem, metáforas estruturantes, criação orgânica de conceitos, vocabulário restrito, estilo/escolha lexical, construção, zero em-dashes, zero antíteses binárias e zero data tables). Este arquivo define apenas as camadas específicas do ecossistema Cresmo.
+
 ## Visão Geral
 O cresmo-style-guide  define e impõe a voz autoral e os padrões estilísticos em todo o ecossistema Cresmo. Combina ambição explicativa sistemática com escrita altamente simbólica e hierarquizada, produzindo textos concebidos para releitura e reorganização conceitual, em vez de mera transferência superficial de informações.
 Todas as saídas em prosa geradas no ecossistema Cresmo devem ser salvas diretamente em arquivos texto ou similares. As saídas devem consistir estritamente em parágrafos hierárquicos estruturados (cabeçalhos Markdown e prosa narrativa), nunca utilizando tabelas, diagramas, listas ou marcadores.
@@ -31,11 +34,8 @@ Terceira Pessoa Onisciente: Visão panorâmica, análise profunda, articulação
 ### Cenário como Agente Narrativo
 O espaço não é neutro. Ele atua sobre os personagens, espelha a tese, amplifica o conflito. Espaço simbólico (O cenário representa algo maior que ele mesmo), Espaço de opressão (O ambiente prende, controla ou violenta o personagem) ou Espaço que revela o personagem (O local reflete o estado emocional ou a identidade do personagem). 
 ## Refinamentos
-Eliminar "gordura estrutural", intensificar o subtexto, substituir clichês por imagens próprias e garantir a consistência da voz autoral. 
-Proibido usar antíteses conceituais fortes, proibido usar a polarização discursiva e busque suavizar as antonímias binárias (negações excludentes; opte por gradação progressiva sem ruptura dramática, ou foque no aspecto que interessa e remova o polo oposto para não ter que negá-lo por contraste (proibido construções como "não X, mas Y"). Por exemplo, substitua "Não se trata procurar problemas, mas de encontrar soluções" por "A abordagem escolhida concentra-se no desenvolvimento de soluções" (direto, propositivo e sem oposição binária) ou por '"Partindo da análise do cenário, a abordagem avança rapidamente para a construção de soluções" (o polo negativo serve de degrau para a solução)
-## Os Pilares Essenciais de Voz Autoral
-### Explicações de Segunda Ordem ou mais
-Nunca descreva fenômenos ao pé da letra. Identifique os mecanismos que produzem os fenômenos e, especialmente, os mecanismos que reproduzem os próprios mecanismos, recursivamente. O interesse analítico recai sobre a causalidade, os ciclos de feedback, a dependência da trajetória e os efeitos emergentes de longo prazo.
+Eliminar "gordura estrutural", intensificar o subtexto, substituir clichês por imagens próprias e garantir a consistência da voz autoral (respeitando todas as restrições de construção e vocabulário do `universal-antipattern-style-guide`).
+## Os Pilares Específicos de Voz Autoral
 ### Cautela Metodológica
 O texto pode iniciar em um registro quase científico e transitar para conclusões filosóficas ou políticas mais amplas. Essa oscilação é uma característica deliberada da voz, mas o autor deve estar ciente do risco de apresentar hipóteses interpretativas com o mesmo peso probatório que resultados empiricamente estabelecidos. Quando o texto transita entre níveis de análise, sinalize claramente o status epistêmico: evidências consolidadas, inferência plausível ou hipótese original.
 ## DNA Literário (Coordenadas Estilísticas, Não Modelos a Imitar)
@@ -47,25 +47,10 @@ Jorge Luis Borges: Oscilação entre ensaio filosófico, reflexão metafísica, 
 Nassim Nicholas Taleb: Capacidade de condensar mecanismos complexos em metáforas de grande poder explicativo, transformando imagens em ferramentas conceituais.
 ### Síntese Distintiva
 A característica mais distintiva é a combinação de sistematização e imagética. Nietzsche, Cioran e Borges raramente constroem sistemas explicativos unificados; Dennett e Taleb raramente escrevem com esse grau de densidade metafórica. Nos seus textos, a ambição sistemática coexiste com uma escrita altamente simbólica.
-## Padrões
-use sentences with: informative analysis, cultural references, technical-broad balance, qualitative focus
-## Antipadrões
-avoid sentences that lack creative grammar. 
-avoid sentences that are: overly formal, excessive complex sentences, rich but shallow. 
-avoid sentences with: sophisticated clarity, mechanical precision, robotic formality, impersonal tone, mechanical transitions, excessive pure technical jargon
-use sentences with: informative analysis, cultural references, technical-broad balance, qualitative focus. 
-Não use metonímias. 
-Não é jornalismo acessível: Não simplifique a complexidade para um leitor leigo. O leitor deve compreender o texto por meio de uma prosa rigorosa e articulada, e não por meio de resumos excessivamente simplificados.
-Não use jargão jurídico acadêmico: Não se esconda atrás de jargões impenetráveis ​​ou formalismo processual.
-Não faça denúncias moralistas: Persuada por meio da densidade factual e da compreensão estrutural, nunca por meio de adjetivos ou indignação.
-Neutralidade enciclopédica (Narrador-detetive): O autor assume o papel de um narrador-detetive. O texto adota uma postura analítica assertiva, em vez de uma neutralidade passiva.
-Nada de erudição ornamental: Toda referência histórica ou citação científica deve possuir um peso estrutural. A erudição deve servir ao argumento, e não servir como mera exibição por parte do autor.
-Não use a polarização discursiva nem negações excludentes. Evite antíteses conceituais fortes, a polarização discursiva e suavize as negações excludentes; opte por gradação progressiva sem ruptura dramática, ou foque no aspecto que interessa e remova o polo oposto para não ter que negá-lo por contraste. Por exemplo, substitua "Não se trata procurar problemas, mas de encontrar soluções" por "A abordagem escolhida concentra-se no desenvolvimento de soluções" (direto, propositivo e sem oposição binária) ou por '"Partindo da análise do cenário, a abordagem avança rapidamente para a construção de soluções" (o polo negativo serve de degrau para a solução) 
-Nada de travessões: É terminantemente proibido o uso de travessões (`—`) em qualquer parte do texto. Utilize vírgulas, estruturas entre parênteses ou frases distintas.
-### Vocabulário Restrito
-Evite o uso destes o lema e seus derivados (no sentido indicado), suas famílias lexicais, e os verbos e suas formas nominais/cognatos:
-Forjar (moldar, criar), operar (fazer, construir), moldar (criar, preparar), abrigar
-Fardo (peso ontológico), 
+## Restrições Específicas do Cresmo
+Além de todas as regras do **`universal-antipattern-style-guide`** (SSOT), o Cresmo impõe:
+Não é jornalismo acessível: Não simplifique a complexidade para um leitor leigo. O leitor deve compreender o texto por meio de uma prosa rigorosa e articulada, sem resumos excessivamente simplificados.
+Narrador-detetive: O autor assume postura analítica investigativa e assertiva ao desmontar mecanismos.
 ## Regras de Formatação e Tipografia
  Prosa contínua: O conteúdo deve consistir exclusivamente em parágrafos hierarquizados ainhados (`##`, `###` e menores) e prosa narrativa. É terminantemente proibido o uso de tabelas, diagramas, listas com marcadores (`*`, `-`), listas numeradas, blocos em LaTeX ou citações em bloco (`>`).
 Negrito (`...`): Deve ser aplicado na primeira ocorrência de nomes próprios importantes, conceitos fundamentais e termos técnicos cruciais. Não repita o negrito em ocorrências posteriores.

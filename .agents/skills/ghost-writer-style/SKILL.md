@@ -13,20 +13,20 @@ This skill is NOT a pipeline stage. It is a **cross-cutting dependency** consume
 
 All outputs generated across the ghost-writer ecosystem must be saved directly to Markdown (.md) files. Outputs must consist strictly of structured hierarchical paragraphs (Markdown headers and narrative prose), never using tables, diagrams, lists, or bullets.
 
-Before writing or transforming any text in the ghost-writer ecosystem, **read the full operational guide** at [references/style-guide.md](file:///home/stangler/gamer_d/Fausto%20Stangler/Documentos/Python/PES/.agents/skills/ghost-writer-style/references/style-guide.md).
+Before writing or transforming any text in the ghost-writer ecosystem, **load `universal-antipattern-style-guide`** ([../universal-antipattern-style-guide/SKILL.md](../universal-antipattern-style-guide/SKILL.md)) for live SSOT universal patterns/anti-patterns, and **read the full operational guide** at [references/style-guide.md](file:///home/stangler/gamer_d/Fausto%20Stangler/Documentos/Python/PES/.agents/skills/ghost-writer-style/references/style-guide.md).
 
 ---
 
 ## The 7 Style Pillars
 
 ### 1. Explicações de Segunda Ordem
-Never describe phenomena at face value. Identify the mechanisms that produce the phenomena, and especially the mechanisms that reproduce the mechanisms themselves. The analytical interest falls on causality, feedback loops, path dependence, and long-term emergent effects.
+Governed by **`universal-antipattern-style-guide`** (SSOT): go beyond surface description into recursive causal mechanisms, incentives, feedback loops, and path dependence.
 
 ### 2. Naturalismo Metodológico
 Explain the symbolic from the material. Values, ideologies, institutions, morality, religion, consciousness, and the State are treated as emergent properties of agent interaction, incentive structures, and biological or cognitive constraints — never as autonomous fundamental categories.
 
 ### 3. Metáforas Estruturantes
-Images are NOT ornamental. They function as cognitive architectures that sustain the argumentation itself. Each metaphor is a structural scaffold for an entire chain of reasoning.
+Governed by **`universal-antipattern-style-guide`** (SSOT): metaphors act as cognitive scaffolds sustaining argumentation, elevated here to baroque symbolic density.
 
 ### 4. Criação Sistemática de Conceitos Próprios
 Create new Latin coinages when the text introduces or identifies a mechanism that lacks a satisfying existing term. Never reuse existing terms from the author's corpus verbatim — each new text demands its own conceptual vocabulary. The Latin terms that appear in other ghost-writer skills are illustrative examples of the pattern, not a lexicon to recycle.
@@ -73,15 +73,11 @@ The most distinctive trait is the combination of systematization and imagery. Ni
 
 ---
 
-## Anti-Patterns (What This Style Is NOT)
+## Anti-Patterns (Ghost-Writer Specific + Universal SSOT)
+
+All universal anti-patterns (no academic legalese, no moralistic denunciation, no encyclopedic neutrality, no ornamental erudition, zero antitheses/binary contrasts, zero em-dashes, zero data tables, and restricted vocabulary) are enforced via **`universal-antipattern-style-guide`** (SSOT). Ghost-Writer adds:
 
 1. NOT accessible journalism — Do not flatten complexity for a general reader. The reader must rise to the text.
-2. NOT academic legalese — Do not hide behind impenetrable jargon or procedural formalism.
-3. NOT moralistic denunciation — Persuade through factual density and structural insight, never through moral adjectives or outrage.
-4. NOT encyclopedic neutrality — The author has a perspective. The text is argumentative, not neutral.
-5. NOT ornamental erudition — Every Latin term, every historical reference, every scientific citation must carry structural weight. Erudition serves the argument, not the author's display.
-6. NOT antithetical contrasts — Strictly NEVER use antitheses and NEVER use binary contrast formulas (e.g. "não X, mas Y", "não se trata de X, e sim de Y"). 
-7. NOT parenthetical em-dashes — Strictly NEVER use em-dashes (`—`) or long dashes anywhere in the text. Use commas, parenthetical structures, or distinct sentences.
 
 ---
 
@@ -94,9 +90,7 @@ The most distinctive trait is the combination of systematization and imagery. Ni
 5. Latin subtitles: Use Latin as section heading with Portuguese translation in parentheses — e.g., `Esuries Animae (Fome da Alma)`.
 6. Section structure: Divide into macroparts (`##`) and microparts (`###`). Use chronological or strict logical chaining order.
 7. No images, no external links, no videos, no offers to deepen.
-8. Punctuation & Rhetoric Constraints (STRICT PROHIBITION):
-   - Zero Em-Dashes (`—`): Strictly NEVER use em-dashes or long dashes anywhere in the text. Replace with commas, parentheses, or separate sentences.
-   - Zero Antitheses: Strictly NEVER use binary contrast formulas or negative antitheses (e.g. "não X, mas Y", "não A, e sim B"). Every statement must be direct and affirmative.
+8. Punctuation, Rhetoric & Table Constraints: Strictly governed by **`universal-antipattern-style-guide`** (zero em-dashes, zero antitheses, zero data tables).
 
 ---
 
@@ -104,7 +98,7 @@ The most distinctive trait is the combination of systematization and imagery. Ni
 
 All prose-producing ghost-writer sub-skills MUST:
 
-1. Read `references/style-guide.md` before generating or transforming text.
+1. Activate and load **`universal-antipattern-style-guide`** (SSOT) and read `references/style-guide.md` before generating or transforming text.
 2. Apply the 7 Style Pillars as quality gates on their output — including the detranscriptor, which outputs in the author's baroque-naturalist voice rather than generic accessible journalism.
 3. Preserve all author-coined concepts and structural metaphors even during reduction or cleaning operations.
 4. Maintain register oscillation (Borgesian alternation) in the output.

@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """Comprehensive Disk Space Diagnosis Tool.
 
-Audits root partition, swapfile allocation, temporary media artifacts,
-snap revisions, system journals, apt caches, and user profile caches.
+Audits root partition, /mnt/linux_d, /mnt/gamer_d, swapfile allocation,
+temporary media artifacts, snap revisions, system journals, apt caches,
+Ollama models, Docker usage, and user profile caches.
 """
 
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 HOME = Path.home()
 EXCLUDE_DIR = HOME / "gamer_d"
+LINUX_D = Path("/mnt/linux_d")
+GAMER_D = Path("/mnt/gamer_d")
 REPORT_PATH = Path(__file__).parent / "diagnosis_report.md"
 
 
@@ -61,10 +63,43 @@ def format_size(size_bytes: int) -> str:
     return f"{val:.2f} PB"
 
 
-def audit_system_partitions() -> str:
-    """Query partition usage for root and user partitions."""
+def get_du_size(path: Path, timeout: int = 15) -> Optional[int]:
+    """Calculate directory size in bytes using `du -sb` with a timeout guard.
+
+    Useful for NTFS mounts where recursive Python os.scandir can be slow.
+
+    Args:
+        path: Directory to measure.
+        timeout: Maximum seconds to wait before aborting.
+
+    Returns:
+        Size in bytes, or None if unreadable or timed out.
+    """
+    if not path.exists():
+        return None
     try:
-        res = subprocess.run(["df", "-h", "/", "/home"], capture_output=True, text=True, check=True)
+        res = subprocess.run(
+            ["du", "-sb", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if res.stdout.strip():
+            return int(res.stdout.strip().split()[0])
+    except (subprocess.TimeoutExpired, ValueError, OSError):
+        return None
+    return None
+
+
+def audit_system_partitions() -> str:
+    """Query partition usage for root, /mnt/linux_d, and /mnt/gamer_d."""
+    targets = ["/"]
+    for extra in (LINUX_D, GAMER_D):
+        if extra.exists():
+            targets.append(str(extra))
+    try:
+        res = subprocess.run(["df", "-h", *targets], capture_output=True, text=True, check=True)
         return res.stdout.strip()
     except Exception as e:
         return f"Error executing df: {e}"
@@ -171,6 +206,105 @@ def audit_system_caches() -> Dict[str, str]:
     return results
 
 
+def audit_ollama() -> List[str]:
+    """Audit Ollama model storage on /mnt/linux_d and list installed models."""
+    lines: List[str] = []
+    model_dirs = [
+        ("Linux_D Ollama Models", LINUX_D / "ollama/models"),
+        ("Home Ollama Models", HOME / ".ollama/models"),
+        ("Gamer_D Legacy Ollama", GAMER_D / "ollama"),
+    ]
+    for label, path in model_dirs:
+        if path.exists():
+            size = get_du_size(path, timeout=20)
+            size_str = format_size(size) if size is not None else "Timed out / Unreadable"
+            lines.append(f"- **{label}** (`{path}`): **{size_str}**")
+
+    try:
+        res = subprocess.run(["ollama", "list"], capture_output=True, text=True, timeout=10, check=False)
+        if res.returncode == 0 and res.stdout.strip():
+            lines.append("\n```text\n" + res.stdout.strip() + "\n```")
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        lines.append("_`ollama` CLI not available._")
+
+    return lines
+
+
+def audit_linux_d() -> List[str]:
+    """Audit /mnt/linux_d top-level directories and Docker disk usage."""
+    lines: List[str] = []
+    if not LINUX_D.exists():
+        return ["_`/mnt/linux_d` not mounted._"]
+
+    candidates = [
+        ("Ollama Models", LINUX_D / "ollama"),
+        ("VoiceStudio (App + Data + Models)", LINUX_D / "voicestudio"),
+        ("Steam Library", LINUX_D / "SteamLibrary"),
+        ("Trash", LINUX_D / ".Trash-1000"),
+    ]
+    for label, path in candidates:
+        if path.exists():
+            size = get_du_size(path, timeout=15)
+            size_str = format_size(size) if size is not None else "Unreadable"
+            lines.append(f"- **{label}** (`{path}`): **{size_str}**")
+
+    try:
+        res = subprocess.run(["docker", "system", "df"], capture_output=True, text=True, timeout=10, check=False)
+        if res.returncode == 0 and res.stdout.strip():
+            lines.append("\n**Docker Storage (`/mnt/linux_d/docker`):**")
+            lines.append("```text\n" + res.stdout.strip() + "\n```")
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        pass
+
+    return lines
+
+
+def audit_gamer_d() -> List[str]:
+    """Audit known legacy, cache, and reclaimable folders on /mnt/gamer_d."""
+    if not GAMER_D.exists():
+        return ["_`/mnt/gamer_d` not mounted._"]
+
+    safe_caches = [
+        ("Legacy Ollama (duplicate)", GAMER_D / "ollama"),
+        ("VS Code Server", GAMER_D / ".vscode-server"),
+        ("HuggingFace Cache", GAMER_D / "huggingface"),
+        ("HuggingFace Cache (alt)", GAMER_D / "huggingface_cache"),
+        ("HF Cache (alt)", GAMER_D / "hf_cache"),
+        ("Playwright Browsers", GAMER_D / "ms-playwright"),
+        ("Pip Temp", GAMER_D / "pip_tmp"),
+        ("Temp Folder", GAMER_D / "tmp"),
+        ("OneDrive Temp", GAMER_D / "OneDriveTemp"),
+        ("Trash", GAMER_D / ".Trash-1000"),
+    ]
+    legacy_review = [
+        ("Windows Image Backup", GAMER_D / "WindowsImageBackup"),
+        ("Windows Program Files", GAMER_D / "Program Files"),
+        ("Steam Library", GAMER_D / "SteamLibrary"),
+        ("Oculus", GAMER_D / "Oculus"),
+        ("Drivers", GAMER_D / "Drivers"),
+    ]
+
+    lines: List[str] = ["### Safe Cache & Duplicate Targets"]
+    for label, path in safe_caches:
+        if path.exists():
+            size = get_du_size(path, timeout=15)
+            if size is None:
+                lines.append(f"- **{label}** (`{path}`): _Timed out (>15s)_")
+            elif size > 0:
+                lines.append(f"- **{label}** (`{path}`): **{format_size(size)}**")
+
+    lines.append("\n### Legacy / Heavy Folders (Manual Review)")
+    for label, path in legacy_review:
+        if path.exists():
+            size = get_du_size(path, timeout=20)
+            if size is None:
+                lines.append(f"- **{label}** (`{path}`): _Timed out (>20s)_")
+            elif size > 0:
+                lines.append(f"- **{label}** (`{path}`): **{format_size(size)}**")
+
+    return lines
+
+
 def run_diagnosis() -> None:
     """Execute complete system and home directory audit and save report."""
     print("Starting comprehensive disk space diagnosis...")
@@ -226,6 +360,7 @@ def run_diagnosis() -> None:
     report.append("## 6. User Profile & Development Caches")
     user_caches = {
         "Google Chrome Cache": HOME / ".cache/google-chrome",
+        "Antigravity Conversations": HOME / ".gemini/antigravity/conversations",
         "Antigravity IDE Conversations": HOME / ".gemini/antigravity-ide/conversations",
         "Antigravity IDE Browser Recordings": HOME / ".gemini/antigravity-ide/browser_recordings",
         "Antigravity Browser Profile": HOME / ".gemini/antigravity-browser-profile",
@@ -260,6 +395,21 @@ def run_diagnosis() -> None:
     dir_sizes.sort(key=lambda x: x[1], reverse=True)
     for path, size in dir_sizes[:12]:
         report.append(f"- `{path.relative_to(HOME)}`: **{format_size(size)}**")
+    report.append("")
+
+    # 8. Ollama Models
+    report.append("## 8. Ollama Models")
+    report.extend(audit_ollama())
+    report.append("")
+
+    # 9. /mnt/linux_d (ext4)
+    report.append("## 9. Linux_D Partition (`/mnt/linux_d`)")
+    report.extend(audit_linux_d())
+    report.append("")
+
+    # 10. /mnt/gamer_d (NTFS)
+    report.append("## 10. Gamer_D Partition (`/mnt/gamer_d`)")
+    report.extend(audit_gamer_d())
     report.append("")
 
     # Write report

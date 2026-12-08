@@ -24,6 +24,7 @@ Every technology selection in this stack and method is governed by four core arc
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        PRESENTATION LAYER                              │
 │  React 19 (Vite) + TS (Strict) + Tailwind + shadcn/ui + TanStack       │
+│  Sigma.js v3 + Graphology (WebGL KG) │ Apache ECharts │ Tremor         │
 │  Metabase (Self-Hosted BI) │ Typer + Rich (CLI)                        │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ HTTP / OpenAPI Contracts (Orval)
@@ -39,9 +40,11 @@ Every technology selection in this stack and method is governed by four core arc
                                     │ Adapters & ACLs
 ┌───────────────────────────────────▼────────────────────────────────────┐
 │                       INFRASTRUCTURE & PERSISTENCE                     │
-│  SQLAlchemy 2.0 (asyncpg) + Alembic │ PostgreSQL 16+ (pgvector)        │
-│  Polars (Arrow / Parquet / Feather) │ HTTPX + Playwright + Selectolax  │
-│  Redis 7+ (Cache, Pub/Sub, Queue)   │ Langfuse + OpenTelemetry         │
+│  PostgreSQL 16+ (pgvector) │ SQLite 3 (WAL) │ SQLAlchemy 2.0 + Alembic │
+│  Oxigraph / pyoxigraph (RDF 1.2 / RDF-star) │ SHACL (rudof) + OWL 2 RL │
+│  Polars (Arrow / Parquet / Feather) │ rustworkx │ RapidFuzz + Splink   │
+│  GLiNER + google-genai + Ollama + TypeSafe AI │ faster-whisper + yt-dlp│
+│  HTTPX + Playwright + Selectolax │ Redis 7+ │ Langfuse + OpenTelemetry │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -65,7 +68,10 @@ Every technology selection in this stack and method is governed by four core arc
 | Capability | Selected Tool | Architectural Purpose & Rationale |
 | :--- | :--- | :--- |
 | **Relational Database** | **PostgreSQL 16+** | Industry-standard ACID RDBMS with JSONB support, transactional integrity, and strong concurrency control. |
-| **Vector Storage (AI & RAG)** | **PostgreSQL + pgvector** | Unified vector search inside PostgreSQL. Eliminates the operational burden of managing a separate vector database for semantic search, embeddings, and RAG. |
+| **Embedded Local Database** | **SQLite 3 (WAL)** | Single-node embedded ACID persistence in Write-Ahead Logging mode (`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;`) for local ledgers and pipelines prior to PostgreSQL scale-out. |
+| **Vector Storage (AI & RAG)** | **PostgreSQL + pgvector** (Scale-out) / **PyArrow + NumPy** (Local) | Unified vector search inside PostgreSQL for scale-out (`HNSW`), paired with zero-copy PyArrow/NumPy exact cosine matrices in embedded single-node mode (<100k vectors). |
+| **Semantic Graph & Triplestore** | **Oxigraph (`pyoxigraph`)** *(Primary)* / **QLever** *(Analytical Scale-Out)* | Rust-native, RocksDB-backed **RDF 1.2 / RDF-star** and **SPARQL-star** triplestore with ACID **Named Graphs** (`predicted`, `inferred`, `curated`, `tombstones`, `staging`). Runs embedded in-process (`pyoxigraph`) locally or via `oxigraph serve` in Docker without JVM overhead, synchronized via Transactional Outbox. |
+| **Ontological TBox Reasoning** | **reasonable** *(Rust OWL 2 RL)* | High-performance Rust **OWL 2 RL** deductive reasoner with Python bindings, materializing `rdfs:subClassOf`, `owl:inverseOf`, symmetry, and transitivity rules into an isolated inferred Named Graph in milliseconds. |
 | **In-Memory Cache & Broker** | **Redis 7+** | Sub-millisecond caching, rate-limiting, distributed locks, session state, and messaging transport for ARQ. |
 | **Async DB Driver** | **asyncpg** | High-performance PostgreSQL async driver for binary protocol execution without blocking the event loop. |
 | **ORM & Schema Migrations** | **SQLAlchemy 2.0 (Async) + Alembic** | Used strictly inside `infrastructure/` persistence adapters. Domain entities never inherit from ORM models. Schema migrations are versioned and automated with Alembic. |
@@ -103,6 +109,7 @@ Every technology selection in this stack and method is governed by four core arc
 | :--- | :--- | :--- |
 | **Self-Hosted BI Platform** | **Metabase (Docker)** | Zero-code/low-code business intelligence, SQL exploration, and automated dashboard creation directly on PostgreSQL. |
 | **Interactive Charting** | **Apache ECharts** | Canvas/SVG rendering for complex financial time-series (candlesticks, volume), heatmaps, and audio spectrograms. |
+| **Knowledge Graph Visualization** | **Sigma.js v3 + Graphology** *(Primary)* / **Cytoscape.js** *(Secondary)* | High-throughput WebGL graph rendering engine capable of 60fps interaction across tens of thousands of nodes/edges in React 19 for hypertextual Living Datasheet navigation and Override Layer curation. |
 | **Dashboard UI Blocks** | **Tremor** | Pre-built, aesthetically polished analytics cards, KPIs, and metric charts tailored for React + Tailwind. |
 
 ---
@@ -112,8 +119,14 @@ Every technology selection in this stack and method is governed by four core arc
 | Capability | Selected Tool | Architectural Purpose & Rationale |
 | :--- | :--- | :--- |
 | **Vector & Matrix Math** | **NumPy** | Baseline numerical computing and array manipulation. |
-| **Traditional Machine Learning** | **Scikit-learn** | Classification, clustering, regression, and preprocessing pipelines when deep models are unnecessary. |
+| **Traditional Machine Learning** | **Scikit-learn (`HDBSCAN`) + umap-learn** | Classification, regression, and cosine dimensionality reduction (`UMAP`) paired with density-based clustering (`HDBSCAN`) for asynchronous quarantine concept consolidation candidate generation. |
+| **In-Memory Graph Algorithms** | **rustworkx** | Rust-accelerated Python graph library for sub-millisecond **Personalized PageRank (PPR)**, centrality, and deterministic budgeted subgraph traversal feeding controlled NLG projections. |
+| **Entity Resolution & Lexical Grounding** | **RapidFuzz + Splink** | C++-accelerated string similarity (`RapidFuzz`) for deterministic lexical span-offset fallback alignment and blocking, paired with Fellegi-Sunter probabilistic record linkage (`Splink`) for sub-quadratic entity deduplication. |
+| **Zero-Shot Span NER** | **GLiNER (`ONNX Runtime` / `PyTorch`)** | Lightweight bidirectional transformer span encoder aligning text spans and dynamic ontological profile descriptors in a shared latent space at inference time while preserving exact character offsets. |
 | **Deep Learning & Neural Networks** | **PyTorch** | Leading ecosystem for deep learning, embeddings generation, transformer fine-tuning, and model inference. |
+| **LLM Synthesis & Embeddings** | **google-genai + Ollama** | Official cloud and local inference providers behind `LlmSynthesisPort` and `TextEmbeddingPort` for generative synthesis and vector embeddings. |
+| **Calibrated AI Primitives** | **TypeSafe AI (System One Jev)** | Calibrated probability primitives (`typesafe_judge.py`) for Multi-Label Router classification and low-latency adjudication in the Semantic Gatekeeping ambiguity zone. |
+| **Speech-to-Text & Media Ingestion** | **faster-whisper (CTranslate2 + Silero VAD) + yt-dlp** | Local speech transcription with CTranslate2 acceleration and Silero VAD paired with native media/subtitle extraction in `NativeMediaIngestionAdapter`. |
 | **Audio Processing & Analysis** | **Librosa + Essentia** | Audio feature extraction (MFCCs, spectral roll-off, chroma, rhythm, tonal analysis) for music engineering and detranscription pipelines. |
 
 ---
@@ -122,7 +135,8 @@ Every technology selection in this stack and method is governed by four core arc
 
 | Capability | Selected Tool | Architectural Purpose & Rationale |
 | :--- | :--- | :--- |
-| **Data Validation** | **Pydantic V2** | Ultra-fast Rust-based runtime data validation for Value Objects and API DTOs. |
+| **Data Validation** | **Pydantic V2** | Ultra-fast Rust-based runtime data validation for Value Objects, declarative Ontological Profile JSON mixins, and API DTOs. |
+| **Closed-World Graph Validation** | **SHACL (`rudof` / `pySHACL`)** | Closed-world shape constraint gate compiled deterministically from Ontological Profile mixins to enforce strict `domain`/`range`, XSD temporal literals, and epistemic modality enums prior to triplestore admission. |
 | **Test Runner & Harness** | **Pytest + pytest-asyncio + pytest-cov** | Standardized test execution with strict coverage reporting. |
 | **Mock Data & Factories** | **Polyfactory** | Dynamic, type-driven fixture generation directly from Pydantic models. |
 | **Mutation Testing** | **Mutmut** | Verifies test suite efficacy: 0 surviving mutants required in Domain and Application layers. |
