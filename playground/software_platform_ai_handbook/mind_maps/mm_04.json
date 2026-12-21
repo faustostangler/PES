@@ -1,0 +1,313 @@
+{
+  "name": "Arquitetura Frontend Moderna & Desempenho",
+  "children": [
+    {
+      "name": "Paradigmas de Renderização",
+      "children": [
+        {
+          "name": "Islands Architecture (Astro)",
+          "children": [
+            {
+              "name": "HTML estático por padrão"
+            },
+            {
+              "name": "Hidratação seletiva/parcial"
+            },
+            {
+              "name": "Diretivas de Cliente",
+              "children": [
+                {
+                  "name": "client:load (imediato)"
+                },
+                {
+                  "name": "client:idle (thread livre)"
+                },
+                {
+                  "name": "client:visible (viewport)"
+                },
+                {
+                  "name": "client:media (media query)"
+                },
+                {
+                  "name": "client:only (apenas cliente)"
+                }
+              ]
+            },
+            {
+              "name": "Server Islands (conteúdo dinâmico/diferido)"
+            }
+          ]
+        },
+        {
+          "name": "React Server Components (RSC)",
+          "children": [
+            {
+              "name": "Execução server-first (sem JS no bundle do cliente)"
+            },
+            {
+              "name": "Protocolo Flight (serialização da árvore virtual)"
+            },
+            {
+              "name": "Acesso direto a banco de dados e APIs"
+            },
+            {
+              "name": "Diretiva 'use client' (fronteira servidor/cliente)"
+            },
+            {
+              "name": "Riscos de segurança (Ataques de Deserialização/CVE-2025-55182)"
+            }
+          ]
+        },
+        {
+          "name": "Resumability (Qwik)",
+          "children": [
+            {
+              "name": "Custo de boot no cliente O(1)"
+            },
+            {
+              "name": "Eliminação da re-execução (Hydration)"
+            },
+            {
+              "name": "Serialização de estado e escopo léxico no HTML"
+            },
+            {
+              "name": "Otimizador em tempo de compilação (extração de handlers)"
+            }
+          ]
+        },
+        {
+          "name": "Hidratação Selectiva / SSR Streaming",
+          "children": [
+            {
+              "name": "Priorização de hidratação por interação do usuário"
+            },
+            {
+              "name": "Limites de Suspense para streaming de HTML"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Otimização de Core Web Vitals",
+      "children": [
+        {
+          "name": "Interaction to Next Paint (INP)",
+          "children": [
+            {
+              "name": "Mede a resposta a cliques, toques e teclado (Meta <= 200ms)"
+            },
+            {
+              "name": "Fases: Input Delay, Processing Time, Presentation Delay"
+            },
+            {
+              "name": "Divisão de tarefas longas com scheduler.yield()"
+            },
+            {
+              "name": "Adiar scripts de rastreamento com requestAnimationFrame + setTimeout"
+            }
+          ]
+        },
+        {
+          "name": "Largest Contentful Paint (LCP)",
+          "children": [
+            {
+              "name": "Maior elemento visível no viewport (Meta <= 2.5s)"
+            },
+            {
+              "name": "Priorização de carregamento com fetchpriority='high'"
+            },
+            {
+              "name": "Imagens responsivas e formatos modernos (AVIF, WebP)"
+            },
+            {
+              "name": "Uso de tag picture sobreposta a vídeo hero para resposta rápida"
+            },
+            {
+              "name": "Eliminação de cadeias de requisições (Request Chains)"
+            }
+          ]
+        },
+        {
+          "name": "Cumulative Layout Shift (CLS)",
+          "children": [
+            {
+              "name": "Estabilidade visual da página (Meta <= 0.1)"
+            },
+            {
+              "name": "Uso exclusivo de propriedades de compositor (transform, opacity)"
+            },
+            {
+              "name": "Evitar alterações de Layout e Paint durante animações"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Engenharia de Layout & CSS",
+      "children": [
+        {
+          "name": "Container Queries",
+          "children": [
+            {
+              "name": "Estilização baseada no tamanho do elemento pai, não do viewport"
+            },
+            {
+              "name": "Definição via container-type: inline-size ou shorthand container"
+            },
+            {
+              "name": "Containers nomeados (container-name) para layouts aninhados"
+            },
+            {
+              "name": "Unidades de comprimento de container (cqi, cqw)"
+            },
+            {
+              "name": "Suporte nativo no Tailwind CSS 4.0 (@container)"
+            }
+          ]
+        },
+        {
+          "name": "Componentes Responsivos Fluidos",
+          "children": [
+            {
+              "name": "Melhoria progressiva e desacoplamento de breakpoints globais"
+            },
+            {
+              "name": "Design de UI dinâmico em Design Systems e Dashboards"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Arquitetura de Micro-Frontends",
+      "children": [
+        {
+          "name": "Estratégias de Divisão",
+          "children": [
+            {
+              "name": "Vertical Split",
+              "children": [
+                {
+                  "name": "Domínios de negócios completos por equipe"
+                },
+                {
+                  "name": "Uso de Application Shell para roteamento global"
+                },
+                {
+                  "name": "Experiência de SPA contínua e alta autonomia"
+                }
+              ]
+            },
+            {
+              "name": "Horizontal Split",
+              "children": [
+                {
+                  "name": "Múltiplos micro-frontends na mesma visualização"
+                },
+                {
+                  "name": "Reutilização de submódulos em várias páginas"
+                },
+                {
+                  "name": "Requer maior coordenação e governança"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Métodos de Composição",
+          "children": [
+            {
+              "name": "Client-Side",
+              "children": [
+                {
+                  "name": "Webpack Module Federation (carregamento dinâmico de remotos)"
+                },
+                {
+                  "name": "Web Components / Custom Elements"
+                },
+                {
+                  "name": "Iframes (isolamento forte / sandboxing)"
+                }
+              ]
+            },
+            {
+              "name": "Server-Side & Edge",
+              "children": [
+                {
+                  "name": "Server-Side Includes (SSI)"
+                },
+                {
+                  "name": "Edge-Side Includes (ESI via CDN)"
+                },
+                {
+                  "name": "Frameworks SSR (OpenComponents, Tailor.js, Podium)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Comunicação entre Micro-Frontends",
+          "children": [
+            {
+              "name": "Padrão Pub/Sub desacoplado (CustomEvents, Event Emitter)"
+            },
+            {
+              "name": "BroadcastChannel para sincronização entre abas"
+            },
+            {
+              "name": "Prevenção de vazamento de memória (Remover listeners no unmount)"
+            },
+            {
+              "name": "Antipadrão: Evitar estado compartilhado direto entre micro-frontends"
+            }
+          ]
+        },
+        {
+          "name": "Estratégias de Migração",
+          "children": [
+            {
+              "name": "Padrão Strangler Fig (substituição gradual do monólito)"
+            },
+            {
+              "name": "Branch by Abstraction"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Design Systems & Web Components",
+      "children": [
+        {
+          "name": "Arquitetura de Design Tokens",
+          "children": [
+            {
+              "name": "Hierarquia: Primitivos -> Semânticos -> Componentes"
+            },
+            {
+              "name": "Automação Figma REST API -> Style Dictionary -> GitHub Actions"
+            }
+          ]
+        },
+        {
+          "name": "Web Components Agnosticos",
+          "children": [
+            {
+              "name": "Especificações: Custom Elements, Shadow DOM, HTML Templates"
+            },
+            {
+              "name": "Compilação com Stencil.js (JSX, TypeScript, Decorators)"
+            },
+            {
+              "name": "Isolamento de estilos e customização via CSS Parts (::part) e Custom Properties"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

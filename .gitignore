@@ -203,5 +203,12 @@ enriched/
 # Streamlit agent skills (environment-specific symlinks)
 .agents/skills/developing-with-streamlit
 
-/playground
+# Playground: ignore everything except the *_handbook projects
+/playground/*
+!/playground/*_handbook/
+# Handbook JSON (indices, .cache units, manifests) is project data; global `*.json` rule must not hide it
+!/playground/*_handbook/**/*.json
+# Heavy / regenerable artifacts inside handbooks
+/playground/*_handbook/ocr/
+/playground/*_handbook/**/__pycache__/
 

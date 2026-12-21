@@ -1,0 +1,332 @@
+{
+  "name": "Engenharia do Ciclo de Vida de ML, MLOps e LLMOps",
+  "children": [
+    {
+      "name": "Arquitetura de Software e MLOps Hexagonal",
+      "children": [
+        {
+          "name": "Domain-Driven Design (DDD)",
+          "children": [
+            {
+              "name": "Entidade Rica (Modelo com inferência/avaliação)"
+            },
+            {
+              "name": "Objetos de Valor (TensorShape, HyperParameterSet)"
+            },
+            {
+              "name": "Linguagem Ubíqua e Regras de Negócio Isoladas"
+            }
+          ]
+        },
+        {
+          "name": "Arquitetura Hexagonal (Ports & Adapters)",
+          "children": [
+            {
+              "name": "Core do Domínio (Lógica de negócios central)"
+            },
+            {
+              "name": "Portas/Interfaces (Inbound/Outbound)"
+            },
+            {
+              "name": "Adaptadores (KServe, DeepSpeed, S3, MLflow)"
+            },
+            {
+              "name": "Independência de Frameworks e Testabilidade"
+            }
+          ]
+        },
+        {
+          "name": "Desenvolvimento Guiado por Testes (TDD)",
+          "children": [
+            {
+              "name": "Ciclo Red-Green-Refactor"
+            },
+            {
+              "name": "Testes Não-Determinísticos e Estatísticos"
+            },
+            {
+              "name": "Mocks de Servidores de Modelos"
+            },
+            {
+              "name": "Testes de Contrato, Propriedades e Metamórficos"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ambiente de Desenvolvimento e Padronização",
+      "children": [
+        {
+          "name": "Padrão Clean Host",
+          "children": [
+            {
+              "name": "Isolamento Total da Máquina Hospedeira"
+            },
+            {
+              "name": "Prevenção do 'Funciona na Minha Máquina'"
+            }
+          ]
+        },
+        {
+          "name": "VS Code Dev Containers",
+          "children": [
+            {
+              "name": "Ambiente Declarativo e Reprodutível (.devcontainer)"
+            },
+            {
+              "name": "Suporte a Múltiplos Agentes de IA (Claude Code, Codex, Gemini)"
+            },
+            {
+              "name": "Segurança e Isolamento de Rede (Firewall, Cap-Drop)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Treinamento Distribuído e Otimização de GPU",
+      "children": [
+        {
+          "name": "PyTorch FSDP (Fully Sharded Data Parallel)",
+          "children": [
+            {
+              "name": "Nativo do PyTorch e Facilidade de Uso"
+            },
+            {
+              "name": "Sharding de Parâmetros, Gradientes e Otimizador"
+            },
+            {
+              "name": "Prefetching de Passagens Forward/Backward"
+            },
+            {
+              "name": "Ideal para Modelos de Médio Porte (até 70B)"
+            }
+          ]
+        },
+        {
+          "name": "Microsoft DeepSpeed",
+          "children": [
+            {
+              "name": "Tecnologia ZeRO (Zero Redundancy Optimizer)"
+            },
+            {
+              "name": "ZeRO Stage 1 (Otimizador), Stage 2 (+Gradientes), Stage 3 (+Parâmetros)"
+            },
+            {
+              "name": "Offloading para CPU e NVMe"
+            },
+            {
+              "name": "Ideal para Arquiteturas Massivas/Trilionárias"
+            }
+          ]
+        },
+        {
+          "name": "Estratégias de Paralelismo 3D",
+          "children": [
+            {
+              "name": "Paralelismo de Dados"
+            },
+            {
+              "name": "Paralelismo de Tensor (Megatron-LM)"
+            },
+            {
+              "name": "Paralelismo de Pipeline"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gerenciamento do Ciclo de Vida e HPO",
+      "children": [
+        {
+          "name": "Rastreamento e Versionamento",
+          "children": [
+            {
+              "name": "Weights & Biases (W&B) - Rastreamento e Visualização Rich"
+            },
+            {
+              "name": "W&B Artifacts e Registros Imutáveis de Modelos"
+            },
+            {
+              "name": "MLflow - Tracking e Registros Open-Source"
+            },
+            {
+              "name": "DVC e Ferramentas Native Data Lake (Iceberg, Delta Lake)"
+            }
+          ]
+        },
+        {
+          "name": "Otimização de Hiperparâmetros (HPO)",
+          "children": [
+            {
+              "name": "Optuna - Algoritmos TPE/CMA-ES e Define-by-Run"
+            },
+            {
+              "name": "Ray Tune - Execução Distribuída em Larga Escala"
+            },
+            {
+              "name": "Algoritmo ASHA para Podas Precoces de Experimentos"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orquestração de Pipelines e Dados",
+      "children": [
+        {
+          "name": "Dagster",
+          "children": [
+            {
+              "name": "Abordagem Centrada em Ativos de Dados (Data Assets)"
+            },
+            {
+              "name": "Linhagem de Dados e Tipagem Forte Out-of-the-Box"
+            },
+            {
+              "name": "Alta Testabilidade Local"
+            }
+          ]
+        },
+        {
+          "name": "Prefect",
+          "children": [
+            {
+              "name": "Abordagem Pythonic e Fluxos Dinâmicos em Tempo de Execução"
+            },
+            {
+              "name": "Execução Autônoma de Tarefas e Execução Híbrida"
+            },
+            {
+              "name": "Excelente para Agentes de IA e Fluxos LLM"
+            }
+          ]
+        },
+        {
+          "name": "Apache Airflow",
+          "children": [
+            {
+              "name": "Padrão de Mercado para DAGs Estáticos Complexos"
+            },
+            {
+              "name": "Ampla Utilização Enterprise e Ecossistema Madura"
+            }
+          ]
+        },
+        {
+          "name": "Kubeflow",
+          "children": [
+            {
+              "name": "Nativo do Kubernetes e Treinamento Distribuído"
+            },
+            {
+              "name": "Componentes Contentores e Curva de Aprendizado Elevada"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Servimento, Implantação e Observabilidade",
+      "children": [
+        {
+          "name": "Estratégias de Implantação sem Downtime",
+          "children": [
+            {
+              "name": "Canary Deployment (Migração Gradual de Tráfego)"
+            },
+            {
+              "name": "Blue/Green Deployment (Chaveamento Instantâneo entre Ambientes)"
+            },
+            {
+              "name": "KServe, Seldon Core e BentoML no Kubernetes"
+            }
+          ]
+        },
+        {
+          "name": "Observabilidade e Detecção de Drift",
+          "children": [
+            {
+              "name": "Sinais Dourados (Latência, Vazão, Uso de GPU)"
+            },
+            {
+              "name": "Data Drift e Concept Drift"
+            },
+            {
+              "name": "Evidently AI (Relatórios e Checagens em Lote)"
+            },
+            {
+              "name": "Arize AI e WhyLabs (Observabilidade Real-time e Sem Rótulos)"
+            },
+            {
+              "name": "Prometheus e Grafana"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Governança de LLMs e LLMOps",
+      "children": [
+        {
+          "name": "Saídas Estruturadas e Tipagem",
+          "children": [
+            {
+              "name": "Instructor (Validação Pydantic com Retry/Autocorreção)"
+            },
+            {
+              "name": "Outlines (Restrição no Nível de Token / Token Masking)"
+            },
+            {
+              "name": "BAML (DSL Orientado a Contratos Multi-Linguagem)"
+            },
+            {
+              "name": "Guidance e PydanticAI"
+            }
+          ]
+        },
+        {
+          "name": "Guardrails e Segurança de LLM",
+          "children": [
+            {
+              "name": "NVIDIA NeMo Guardrails (Linguagem Colang, Fluxos e Controle de Tópicos)"
+            },
+            {
+              "name": "Guardrails AI (Validadores Programáveis de Entrada/Saída)"
+            },
+            {
+              "name": "Proteção contra Injeção de Prompt, PII e Alucinações"
+            }
+          ]
+        },
+        {
+          "name": "Model Context Protocol (MCP)",
+          "children": [
+            {
+              "name": "Padronização Conectora entre Agentes e Ferramentas/Dados"
+            },
+            {
+              "name": "Descoberta Dinâmica de Recursos e Ações"
+            }
+          ]
+        },
+        {
+          "name": "Avaliação de LLMs (LLM-as-a-Judge)",
+          "children": [
+            {
+              "name": "Framework RAGAS (Fidelidade, Relevância da Resposta, Precisão do Contexto)"
+            },
+            {
+              "name": "G-Eval (Métricas Encadeadas de Alta Correlação Humana)"
+            },
+            {
+              "name": "Plataformas de Avaliação (Comet Opik, DeepEval, Langfuse, Phoenix)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

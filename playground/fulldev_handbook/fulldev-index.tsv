@@ -1,0 +1,470 @@
+1	Fundamentos de Computação, Sistemas Operacionais e Redes	Computação, SO e Redes
+1.1	Sistemas Operacionais, Kernel Linux e Concorrência	SO, Kernel e Concorrência
+1.1.1	Escalonamento de CPU e Controle de Recursos	Escalonamento de CPU
+1.1.1.1	Context Switch (`switch_to`, `finish_task_switch`, `fork`)	Context Switch
+1.1.1.2	Escalonador Real Time (`SCHED_DEADLINE`, Priority Inversion, PI Mutexes)	Escalonador Real Time
+1.1.1.3	Isolamento e Topologia (cgroups v1 vs v2, CPU Bandwidth Control, `cpuset`, NUMA Automatic Balancing, CPU Affinity)	Isolamento Topologia
+1.1.1.4	Escalonadores Programáveis com eBPF (`scx_nest`, `SchedCP` no control plane reduzindo latência P99 acima de 2x)	Escalonadores Programáveis eBPF
+1.1.2	Sincronização e Primitivas de Travamento no Kernel	Sincronização no Kernel
+1.1.2.1	Travamentos Básicos (`spinlock`, `raw_spinlock`, `mutex`, `rt_mutex`, `rwlock`, `rwsem`, `seqlock`)	Travamentos Básicos
+1.1.2.2	Mecanismos Avançados (RCU, SRCU, Futex, operações atômicas, barreiras de memória, variáveis Per CPU, Lockdep)	Mecanismos Avançados
+1.1.3	Modelos de Concorrência em Runtimes de Servidor	Concorrência em Runtimes
+1.1.3.1	JVM Platform Threads (mapeamento 1:1 com OS thread, ~1 MB de stack, limite C10K de 10 GB RAM para 10.000 sockets)	JVM Platform Threads
+1.1.3.2	JVM Virtual Threads Project Loom (escalonamento M:N, 200 a 300 bytes de metadados, desacoplamento em I/O bloqueante)	Virtual Threads Project Loom
+1.1.3.3	Node.js Single Threaded Event Loop (`libuv`, microtasks `process.nextTick`/Promises vs macrotasks, ~1,2 GB RAM para 50.000 conexões ociosas, bloqueio por CPU bound)	Node.js Event Loop
+1.1.3.4	Java Servlet API Assíncrona (`request.startAsync`)	Servlet API Assíncrona
+1.1.4	Isolamento de Privilégios em Espaço de Usuário	Isolamento de Privilégios
+1.1.4.1	LOTRx86 (`PrivUser32`, `PrivUser64`, `privcall`, `liblotr` com LibreSSL e Nginx)	LOTRx86
+1.2	Subsistema de I/O e Acesso a Arquivos no Linux	I/O e Arquivos Linux
+1.2.1	Estado da Arte em I/O de Alto Desempenho	I/O de Alto Desempenho
+1.2.1.1	Direct I/O (`O_DIRECT`, bypass do VFS page cache, alinhamento em blocos de 512 ou 4096 bytes, `fsync` previsível)	Direct I/O
+1.2.1.2	`io_uring` (ring buffers lock free SPSC de submissão e conclusão, buffers pré registrados zero copy, poll mode sem syscalls)	io_uring
+1.2.1.3	Arquitetura Thread per Core (`glommio`, compartilhamento mínimo de estado mutável entre núcleos)	Arquitetura Thread per Core
+1.2.1.4	Interfaces de Hardware para Armazenamento Distribuído (DAOS, SPDK em NVMe, PMDK em SCM, UCX/libfabric sobre TCP ou RDMA)	Hardware Armazenamento Distribuído
+1.2.2	Mecanismos Tradicionais e Limitações Históricas	I/O Tradicional e Legado
+1.2.2.1	Syscalls POSIX Síncronas (`open`, `read`, `write`, `close`, `fsync`, custo ampliado por patches Meltdown/Spectre, read ahead padrão de 128 KB em páginas de 4 KB)	Syscalls POSIX Síncronas
+1.2.2.2	Memory Mapped Files (`mmap`, major page faults, contraindicação em storage engines de DBMS)	Memory Mapped Files
+1.2.2.3	Legado: POSIX AIO em user space e Linux AIO (`io_submit`, `io_getevents`, suporte restrito a DIO e bloqueio residual)	Legado POSIX AIO
+1.3	eBPF (Extended Berkeley Packet Filter) no Kernel Linux	eBPF no Kernel
+1.3.1	Arquitetura e Segurança do Runtime	Runtime eBPF
+1.3.1.1	Verificador Estático, Compilação JIT, CO RE com BTF e Mapas Compartilhados (hash maps, ring buffers, perf buffers, BPF Arena)	Verificador, JIT e Mapas
+1.3.1.2	Hooks de Instrumentação (`kprobes`, `uprobes`, `tracepoints`, `USDT`, `fentry`, `cgroups`, `LSM`, `struct_ops`, `kfuncs`)	Hooks Instrumentação
+1.3.1.3	Runtimes Emergentes (`bpftime` em user space, Rust BPF com `aya`, offload em SmartNICs BlueField e Pensando)	Runtimes Emergentes
+1.3.2	Aplicações em Redes, Segurança e Cargas de IA	Aplicações eBPF
+1.3.2.1	Processamento de Pacotes em Alta Velocidade (XDP, `AF_XDP`, TC/qdisc, `sockops`, mitigação de DoS em ~80 ns)	Pacotes XDP
+1.3.2.2	Detecção de Protocolos L7 e Interceptação TLS sem Sidecar (`read`/`write`/`sendto`/`recvfrom`, uprobes em OpenSSL/JSSE, `kTLS`, ULP/`SK_MSG`)	Protocolos L7 e TLS
+1.3.2.3	Instrumentação de Workloads de LLM (stalls de GPU via `cuLaunchKernel` e `nv_gpu_fence_signaled`, alerta precoce de OOM via `mm_vmscan_direct_reclaim_end`, `FetchBPF` prefetching)	Instrumentação Workloads LLM
+1.3.2.4	Ecossistema e Implantação (Linux >= 5.15, cgroup v2, Cilium, Hubble, Tetragon, `ebpf_exporter`, overhead L2 `net_dev_start_xmit` ~20% vs `tcp_sendmsg`)	Ecossistema Implantação
+1.4	Pilha de Redes, Transporte e Protocolos da Web	Redes, Transporte e HTTP
+1.4.1	Pilha de Rede Linux e Sockets	Sockets e Rede Linux
+1.4.1.1	Estruturas Internas (`sk_buff`, `epoll`, NAPI, ciclo de vida de pacote RX/TX, `connect()`)	Estruturas Internas Pacotes
+1.4.1.2	Filtragem e Virtualização (Netfilter, `nftables` vs `iptables` legado, conntrack, Network Namespaces, TUN/TAP, Netlink)	Filtragem Virtualização
+1.4.1.3	Roteamento Interdomínio BGP (atributos Well Known Discretionary `LOCAL_PREF`, Optional Transitive `Community`, Cluster List, hierarquia de seleção de caminho)	Roteamento Interdomínio BGP
+1.4.2	Camada de Transporte: TCP, UDP e QUIC	TCP, UDP e QUIC
+1.4.2.1	Gerenciamento de Conexão TCP (RFC 793, Three Way Handshake, máquina de estados, `TIME_WAIT` 2MSL, `struct tcp_sock` ~1776 B vs `tcp_timewait_sock` ~168 B)	Gerenciamento Conexão TCP
+1.4.2.2	Controle de Fluxo e Congestionamento (`rwnd`, `cwnd`, Slow Start, Reno, Cubic, DCTCP, BBR e registro de kfuncs via eBPF)	Controle Fluxo Congestionamento
+1.4.2.3	UDP e QUIC (transporte em user space sobre UDP, TLS 1.3 embutido, eliminação de HOLB de transporte, migração de conexão)	UDP QUIC
+1.4.3	Resolução de Nomes (DNS) e Segurança de Transporte	DNS e Segurança Transporte
+1.4.3.1	Operação DNS (UDP/53, teto seguro de 1232 bytes para evitar fragmentação, bit TC e fallback para TCP/53, DNSSEC, DoT/853)	Operação DNS
+1.4.3.2	Vetores de Ataque de Transporte e DNS (SYN Flood, SYN Cookies, Sockstress, Slowloris, HSTS Preload)	Ataques de Transporte
+1.4.4	Evolução do Protocolo HTTP	Evolução HTTP
+1.4.4.1	HTTP/3 (RFC 9114 sobre QUIC, concorrência em redes com perda)	HTTP/3
+1.4.4.2	HTTP/2 (RFC 7540/9113, framing binário, multiplexação de streams, compressão HPACK, limitação de HOLB no TCP)	HTTP/2
+1.4.4.3	Legado: HTTP/1.1 (RFC 2068/2616/9112, cabeçalhos ASCII, HOLB de aplicação, 6 a 8 conexões TCP paralelas, anti padrões de domain sharding e spriting)	Legado HTTP/1.1
+2	Arquitetura de Software e Desenvolvimento Backend	Arquitetura e Backend
+2.1	Estilos Arquiteturais e Fronteiras Modulares	Estilos Arquiteturais
+2.1.1	Arquitetura Hexagonal (Ports and Adapters)	Arquitetura Hexagonal
+2.1.1.1	Estrutura Concêntrica (Domain Core puro, Application Use Cases, Infrastructure Adapters)	Estrutura Concêntrica
+2.1.1.2	Regra de Dependência e Inversão de Dependência (DIP, dependências apontando exclusivamente para o núcleo)	Dependência e DIP
+2.1.1.3	Portas Primárias e Secundárias (isolamento de frameworks, bancos de dados e provedores de modelos de IA)	Portas Primárias Secundárias
+2.1.1.4	Empacotamento Físico (Contextual Single Module vs Multi Module em Gradle/Maven, verificação automatizada com Import Linter e Fitness Functions)	Empacotamento Físico
+2.1.2	Clean Architecture, Onion Architecture e Vertical Slice	Clean, Onion, Vertical Slice
+2.1.2.1	Clean Architecture (Use Cases como estrutura central, SOLID, Stable Abstractions e Stable Dependencies)	Clean Architecture
+2.1.2.2	Onion Architecture (camadas DDD organizadas dentro do hexágono)	Onion Architecture
+2.1.2.3	Vertical Slice Architecture e Modelo Híbrido (fatias autocontidas na camada de aplicação com camada de domínio compartilhada)	Vertical Slice Híbrido
+2.1.3	Legado: Arquitetura em Camadas Tradicional e MVC Acoplado	Legado em Camadas
+2.1.3.1	Acoplamento Top Down (regras de negócio contaminadas por ORM/JPA e controladores, restrito a MVPs e CRUDs simples)	Acoplamento Top Down
+2.1.3.2	Padrão Rocky River e Migração Incremental (Ver 4.4.1)	Rocky River Migração
+2.2	Domain Driven Design (DDD) e Encapsulamento	DDD e Encapsulamento
+2.2.1	DDD Estratégico	DDD Estratégico
+2.2.1.1	Bounded Contexts (mapeamento para módulos em monolito modular e para serviços em microsserviços)	Bounded Contexts
+2.2.1.2	Context Mapping, Shared Kernel (uso restrito a Value Objects comuns) e Anti Corruption Layer (ACL)	Context Mapping e ACL
+2.2.2	DDD Tático	DDD Tático
+2.2.2.1	Entities (identidade persistente) vs Value Objects (imutabilidade e igualdade por valor)	Entities e Value Objects
+2.2.2.2	Aggregates (encapsulamento de invariantes de negócio), Domain Services e Domain Events	Aggregates e Domain Events
+2.2.3	Encapsulamento Intra Serviço e Inter Serviço	Encapsulamento de Serviços
+2.2.3.1	Strict DTOs na Fronteira de API (controle de serialização, versionamento e proteção de modelos de domínio)	DTOs de Fronteira
+2.2.3.2	Isolamento entre Microsserviços (contratos de eventos versionados como interface única, ACLs no broker, eliminação de acoplamento síncrono, isolamento por RLS)	Isolamento Microsserviços
+2.3	Estilos de API, Contratos e Serialização	APIs, Contratos e Serialização
+2.3.1	Paradigmas Contemporâneos de API	Paradigmas de API
+2.3.1.1	REST (adoção em 92% das organizações, semântica HTTP stateless, OpenAPI/Swagger, versionamento de rotas)	REST
+2.3.1.2	GraphQL (adoção em 70%, schema fortemente tipado, prevenção de overfetching, agregação de múltiplas fontes)	GraphQL
+2.3.1.3	gRPC e Protocol Buffers (adoção em 44%, HTTP/2, payloads binários compactos, streaming bidirecional, ganho de até 2x sobre JSON)	gRPC Protocol Buffers
+2.3.1.4	Event Driven APIs e Webhooks (assinatura HMAC, necessidade de replay manual, Stripe Webhooks)	Event Driven APIs Webhooks
+2.3.1.5	Model Context Protocol (MCP) para Integração de Agentes de IA com Recursos Externos (Ver 15.3.3)	MCP para Agentes
+2.3.2	Legado: SOAP em Sistemas Institucionais	Legado SOAP
+2.3.2.1	Uso Residual de SOAP (38% de adoção em instituições legadas com requisitos rígidos de contrato XML)	Uso Residual SOAP
+2.3.3	Governança e Validação de Contratos	Governança de Contratos
+2.3.3.1	Contract First e Consumer Driven Contracts (Pact Python)	Contract First, CDC
+2.3.3.2	Fuzzing Baseado em Propriedades sobre OpenAPI e GraphQL (Schemathesis)	Fuzzing por Propriedades
+2.3.3.3	Serialização Binária de Alto Desempenho (Avro, PyArrow IPC/Feather no lugar de `pickle` inseguro, `orjson`)	Serialização Binária
+2.4	Runtimes, Frameworks e Padrões de Engenharia Backend	Runtimes e Frameworks Backend
+2.4.1	Ecossistema Python Assíncrono (FastAPI)	Python Assíncrono FastAPI
+2.4.1.1	Arquitetura por Composição (Starlette ASGI, Pydantic v2, Uvicorn com `uvloop`, Gunicorn multi worker)	Arquitetura Composição
+2.4.1.2	Injeção de Dependências e Gerenciamento de Escopo (`Depends`, `dependency_cache`, `yield` para sessões de banco e pools `asyncpg`)	Injeção de Dependências
+2.4.1.3	Concorrência I/O Bound (`async def`) vs CPU Bound (offload para processos), Prevenção de Memory Leaks e Profiling (`cProfile`, `PySpy`)	Concorrência e Profiling Python
+2.4.2	Ecossistema Go para Alta Concorrência	Go de Alta Concorrência
+2.4.2.1	Comparativo de Frameworks HTTP (Gin, Echo, Fiber/FastHTTP, Chi, Gorilla, Beego, Hertz sobre Netpoll)	Comparativo Frameworks HTTP
+2.4.2.2	Estratégia Poliglota (Python para pesquisa e treino, Go para serving de alta concorrência)	Estratégia Poliglota
+2.4.3	Ecossistema TypeScript e Pipelines de Filtros	TypeScript e Filtros
+2.4.3.1	NestJS com DDD e Hexagonal para Planos de Gerenciamento e Orquestração	NestJS DDD Hexagonal
+2.4.3.2	Filtros Transversais de Requisição (`ValidationFilter`/FluentValidation, `LoggingFilter`, `RedisFilter`, `EventsFilter`, `HtmlSanitizerFilter`)	Filtros Transversais Requisição
+2.4.4	Estratégias de Cache no Backend	Cache no Backend
+2.4.4.1	Cache em Memória (`functools.lru_cache` com `maxsize`) e Cache Distribuído (Redis, Cache Aside Pattern)	Cache Memória e Redis
+2.4.4.2	Invalidação de Cache (TTLs, invalidação orientada a eventos de domínio) e Cache HTTP (`Cache-Control`, `ETag`)	Invalidação de Cache
+3	Sistemas Distribuídos, Automação e Integração	Sistemas Distribuídos e Integração
+3.1	Teoremas Fundamentais e Modelos de Consistência	Consistência e Teoremas
+3.1.1	Teorema CAP (Consistency linearizável, Availability, Partition Tolerance; sistemas CP vs AP)	Teorema CAP
+3.1.2	Teorema PACELC (trade off Latência vs Consistência na ausência de partição; perfis PA/EL, PA/EC, PC/EL, PC/EC)	Teorema PACELC
+3.1.3	Máquinas de Estado Replicadas (WAL replicado, modelo crash recovery não bizantino, quórum de maioria $2f + 1$)	Máquinas de Estado Replicadas
+3.2	Algoritmos de Consenso Distribuído	Consenso Distribuído
+3.2.1	Raft (líder forte, decomposição em Leader Election, Log Replication e Safety; estados Follower/Candidate/Leader; RPCs `AppendEntries` e `RequestVote`; verificação formal em TLA+)	Raft
+3.2.2	Variantes e Adoção de Raft (`etcd`, Consul, TiKV, KRaft KIP 500 removendo ZooKeeper no Kafka, Multi Raft em ScyllaDB e TiDB)	Variantes Adoção Raft
+3.2.3	Paxos e Evoluções (Single Decree Prepare/Promise/Accept/Learn, Multi Paxos em 1 RTT, Fast Paxos, Generalized Paxos, EPaxos)	Paxos Evoluções
+3.2.4	Histórico e Alternativas: Viewstamped Replication (VR) e Zab (Apache ZooKeeper)	VR e Zab Históricos
+3.3	Transações Distribuídas e Padrão Saga	Saga e Transações Distribuídas
+3.3.1	Saga por Coreografia (eventos assíncronos sobre brokers como RabbitMQ, autonomia com risco de complexidade emergente)	Saga Coreografia
+3.3.2	Saga por Orquestração (coordenador central, transações locais com ações de compensação em ordem reversa, idempotência por chave de negócio)	Saga Orquestração
+3.3.3	Transactional Outbox e Idempotent Consumer (Ver 6.3.2.2)	Outbox e Consumidor Idempotente
+3.4	Orquestração de Workflows e Automação Orientada a Eventos	Workflows e Automação
+3.4.1	Execução Durável Code First (Temporal.io: Workflows determinísticos, Activities stateless com retry/timeout, Workers, versionamento em voo, Frontend/History/Matching; Cadence como predecessor)	Execução Durável Temporal
+3.4.2	Automação Low Code e Arquitetura Hexagonal em n8n (Self hosted Fair Code, 500+ integrações, camadas Trigger/Validation/Transformation/Logic/Action, Bull+Redis, `n8n TDD Framework`, MCP Trigger, regra 80/20 de automação)	Low Code n8n
+3.4.3	Orquestradores Declarativos e Cloud Native (Argo Workflows CRDs/DAGs no Kubernetes, Kestra YAML orientado a eventos, Camunda Zeebe BPMN 2.0, Prefect Python, AWS Step Functions/SWF, Azkaban e Digdag)	Orquestradores Declarativos
+3.4.4	Padrões de Integração e Fluxo (Event Driven Processing, Scheduled Batch, AI Content Pipeline com Structured Output Parsers, Multi Service Fan Out, Human in the Loop, Event Sourcing e Dead Letter Topics)	Padrões de Integração
+4	Frontend e Experiência do Usuário	Frontend e UX
+4.1	Paradigmas de Renderização e Hidratação	Renderização e Hidratação
+4.1.1	Limitações de SPA Monolítica e SSR Tradicional (hidratação $O(n)$ da árvore completa, "uncanny valley" de não responsividade)	Limitações SPA e SSR
+4.1.2	Islands Architecture no Astro (HTML estático por padrão, hidratação parcial paralela, diretivas `client:load`, `client:idle`, `client:visible`, `client:media`, `client:only`, Server Islands no Astro 5)	Islands no Astro
+4.1.3	React Server Components (RSC estável no React 19, protocolo de streaming Flight, Sparse Hydration, fronteira `'use client'` com props serializáveis públicas, combinação com SSR e Suspense)	React Server Components
+4.1.4	Resumability no Qwik (complexidade de inicialização $O(1)$, serialização de estado e closures no HTML, event handlers como raízes)	Resumability Qwik
+4.2	Performance Web e Core Web Vitals	Performance e Web Vitals
+4.2.1	Otimização de INP (orçamento estrito <= 200 ms, quebra de long tasks com `scheduler.yield()`, diferimento de scripts de terceiros com `requestAnimationFrame` + `setTimeout`, streaming HTML incremental)	Otimização INP
+4.2.2	Otimização de LCP, TTFB e SEO (redução de bundle JS, colocação de data fetching no servidor, envio de HTML completo no primeiro response)	LCP, TTFB e SEO
+4.3	Design Systems, Componentização e Micro Frontends	Design Systems, Micro Frontends
+4.3.1	Design Tokens como Código (Style Dictionary compilando JSON W3C do Figma para variáveis CSS via Pull Requests)	Design Tokens
+4.3.2	Encapsulamento e Responsividade de Componentes (Web Components via Stencil.js, Shadow DOM, CSS Custom Properties, CSS Parts, CSS Container Queries)	Encapsulamento Responsividade Componentes
+4.3.3	Orquestração de Micro Frontends (Module Federation, mapeamento estrito de singletons, limpeza de listeners e assinaturas no unmount para evitar detached DOM leaks)	Orquestração Micro Frontends
+4.4	Estratégias de Migração de UI Legada	Migração de UI Legada
+4.4.1	Strangler Fig e CI Ratcheting (substituição incremental bloqueando código novo em diretórios legados)	Strangler Fig Ratcheting
+5	Edge, Hardware Embarcado e Segurança Física	Edge e Hardware
+5.1	Ambientes de Execução Confiável (TEEs) em Hardware ARM	TEEs em ARM
+5.1.1	ARM TrustZone em Cortex A (isolamento Secure World vs Non Secure World/REE via bit NS, Secure Monitor Call SMC em EL3, controladores TZASC e TZPC)	TrustZone Cortex A
+5.1.2	TrustZone para ARMv8 M em Microcontroladores Cortex M (atributos S, NS, NSC com veneers Secure Gateway SG, SAU/IDAU, registradores bancados `MSP_S`/`MSP_NS` e `MSPLIM`)	TrustZone ARMv8 M
+5.1.3	Runtime OP TEE (arquitetura de Trusted Applications TAs isoladas, GlobalPlatform TEEC APIs, driver de kernel e memória compartilhada validada)	OP-TEE Runtime
+5.1.4	Cadeia de Confiança, Boot Medido e Prevenção de Rollback (ARM Trusted Firmware BL1/BL2, eFUSE, contadores monotônicos, atestação em runtime PDRIMA, vulnerabilidades MOFlow e Achilles Heel)	Boot e Cadeia Confiança
+5.1.5	Isolamento de Periféricos, IA Confidencial na Borda e Evoluções (SeCloak, Driverlets, MQT TZ para brokers IoT, TZ LLM para inferência confidencial em NPU, Arm CCA Realm World, virtCCA, Aster, LEAP)	Periféricos e IA Confidencial
+5.2	Ataques de Canal Lateral de Energia (Power Side Channel)	Canal Lateral de Energia
+5.2.1	Modelagem Física de Consumo CMOS (potência dinâmica $P_{dynamic} = \alpha C_L V_{DD}^2 f$, potência estática por corrente de fuga $P_{static} = I_{leakage} V_{DD}$, modelos de potência em camadas CNN/pooling)	Consumo CMOS
+5.2.2	Superfícies de Ataque Físicas, Remotas e por Software (osciloscópios, interfaces Intel RAPL e NVIDIA NVML/`nvidia-smi`, sensores on chip RO e TDC em FPGAs multi tenant, Collide+Power, MEMBUSTER em SGX, ADC interno em TrustZone M)	Superfícies de Ataque
+5.2.3	Extração de Modelos de ML e Fingerprinting via Energia (DeepPeep, PowerGAN em CIM, Power2Picture em FPGAs, POWERFUL em Android, PowerID em USB, inferência em carregamento Qi)	Extração por Energia
+5.2.4	Contramedidas por Camada de Abstração (masking algorítmico de $d+1$ shares, lógica dual rail SC DDPL/TEL, injeção de ruído SAH e XHCM em FPGAs, ORAM e barramento criptografado InvisiMem/ObfusMem)	Contramedidas de Energia
+5.3	Aceleradores e SoCs Adaptativos para Borda	Aceleradores e SoCs Edge
+5.3.1	Plataformas Embarcadas e de Endpoint (AMD Ryzen AI, Adaptive SoCs, Kria SOM, Vitis AI, NXP i.MX Secure JTAG e EdgeLock)	Plataformas Embarcadas
+6	Bancos de Dados, Filas e Engenharia de Dados	Dados, Filas e Engenharia
+6.1	Bancos de Dados Transacionais Distribuídos e HTAP	Bancos Transacionais e HTAP
+6.1.1	Arquitetura HTAP em TiDB	HTAP em TiDB
+6.1.1.1	Armazenamento Multi Raft Híbrido (TiKV orientado a linhas sobre RocksDB e TiFlash colunar sobre DeltaTree com compressão LZ4 via nós Learner)	Armazenamento Multi-Raft
+6.1.1.2	Placement Driver (PD: particionamento dinâmico por range/Regions, split/merge atômico, timestamps globais crescentes)	Placement Driver
+6.1.1.3	Transações Distribuídas ACID e Isolamento (MVCC, 2PC baseado no Google Percolator, travamento otimista/pessimista, Snapshot Isolation, Repeatable Read, Read Committed)	Transações ACID TiDB
+6.1.1.4	Otimização de Consultas e Ecossistema Analítico (RBO, CBO, índices distribuídos, TiSpark, comparação com CockroachDB, Google Spanner, SingleStore e Oracle In Memory)	Otimização de Consultas
+6.1.2	Banco Relacional para Metadados e Coordenação	Metadados e Coordenação
+6.1.2.1	PostgreSQL 17 como Base Operacional e de Metadados (combinação com `pgvector` para simplicidade operacional)	PostgreSQL 17 Metadados
+6.1.2.2	Redis 7.x para Cache, Rate Limiting e Travamento Distribuído (algoritmo Redlock por quórum)	Redis e Redlock
+6.2	Bancos de Dados Vetoriais e Indexação ANN	Bancos Vetoriais ANN
+6.2.1	Algoritmos de Busca Aproximada (ANN)	Algoritmos ANN
+6.2.1.1	Grafos de Proximidade (HNSW e Navigable Small Worlds: alta velocidade e streaming, alto consumo de RAM em escala de bilhões)	Grafos HNSW
+6.2.1.2	Particionamento e Quantização (IVF com células de Voronoi `Nlist`/`Nprobe`, Product Quantization PQ/OPQ, ScaNN no AlloyDB e Milvus)	IVF e Quantização PQ
+6.2.1.3	Hashing e Árvores (LSH sub linear com múltiplas tabelas, Annoy em disco com rebuild via swap de índices)	LSH e Annoy
+6.2.2	Operação, Filtragem e Seleção de Motores Vetoriais	Motores Vetoriais
+6.2.2.1	Trade offs de Motores (Qdrant em Rust e Milvus distribuído sub 10 ms em escala de bilhões vs `pgvector`/`pgvectorscale` até 50M vetores vs Pinecone e Weaviate)	Trade offs Motores
+6.2.2.2	Manutenção de Índices e Filtragem por Metadados (pós filtragem vs índices compostos, rolling updates, normalização para cosseno e PCA)	Índices e Metadados
+6.3	Mensageria Distribuída, Filas e Semântica de Entrega	Mensageria e Filas
+6.3.1	Comparativo Arquitetural e Benchmarks (VPS 4 vCPU, 8 GB RAM, NVMe)	Kafka, NATS e RabbitMQ
+6.3.1.1	Apache Kafka (commit log particionado, 500k a 1M+ msg/s com batching, latência 10 a 50 ms, replicação ISR, ordenação por partição, time travel para feature stores)	Apache Kafka
+6.3.1.2	NATS JetStream (mensageria por hierarquia de subjects, 200k a 400k msg/s, latência sub ms em memória e 1 a 5 ms persistente, clustering R3 com Raft, binário único)	NATS JetStream
+6.3.1.3	RabbitMQ (roteamento AMQP complexo, 50k a 100k msg/s, latência 5 a 20 ms, quorum queues baseadas em Raft substituindo mirrored queues legadas)	RabbitMQ
+6.3.2	Semântica Exactly Once (EOS) e Deduplicação	Exactly Once e Deduplicação
+6.3.2.1	Produtores Idempotentes e Transações Kafka (números de sequência por partição, commit atômico multi partição e `read_committed` no consumidor)	Produtores Idempotentes Kafka
+6.3.2.2	Transactional Outbox com CDC (Debezium + Kafka Connect lendo o commit log do banco para atomicidade banco/tópico)	Transactional Outbox CDC
+6.3.2.3	Consumidor Idempotente e Sinks Externos (chaves de idempotência, upserts condicionais, controle de hot partitions e key skew)	Consumidor Idempotente
+6.4	Bancos de Streaming, Séries Temporais e Engenharia de Dados	Streaming, Séries e Dados
+6.4.1	Bancos de Dados de Streaming e Séries Temporais	Streaming e Séries Temporais
+6.4.1.1	Time Varying Relations e Materialized Views Incrementais (RisingWave sobre LSM Hummock Apache 2.0 vs Materialize sobre Timely Dataflow BSL)	Relações Temporais e MVs
+6.4.1.2	Apache Flink 2PC em Sinks Não Transacionais (emulação de staging e commit atômico no InfluxDB)	Apache Flink 2PC Sinks
+6.4.1.3	Bancos de Séries Temporais de Alto Desempenho (QuestDB com `TIMESTAMP_NS`, `ASOF JOIN`, Parquet nativo e protocolo InfluxDB/Postgres; TimescaleDB)	QuestDB e TimescaleDB
+6.4.2	Formatos Abertos, Ingestão e Qualidade de Dados	Formatos, Ingestão e Qualidade
+6.4.2.1	Execução Multi Formato e Armazenamento Colunar (Apache Parquet, Apache Iceberg, execução vetorizada e zero copy)	Parquet e Iceberg
+6.4.2.2	Ingestão em Lote e Streaming (Elasticsearch Bulk API em lotes de 5 a 10 MB, AWS Kinesis Firehose, AWS Lambda)	Ingestão Lote Streaming
+6.4.2.3	Validação Declarativa de Qualidade em Pipelines (testes dbt Expectations: unicidade composta, somas multicoluna, desvios móveis)	Qualidade dbt Expectations
+7	Testes e Qualidade de Software	Testes e Qualidade
+7.1	Automação de Testes End to End (Web)	Testes E2E Web
+7.1.1	Modelo Quantitativo de Eficiência de Execução ($E_C = (T_h \cdot R_m) / (L_a \cdot F_r)$ relacionando throughput, memória, latência e flakiness)	Eficiência E2E
+7.1.2	Playwright (protocolo CDP/WebSocket, contextos isolados em processo único, auto waiting reduzindo flakiness a ~2%, Trace Viewer, Chromium/Firefox/WebKit)	Playwright
+7.1.3	Cypress (execução no mesmo event loop do navegador, acesso nativo ao DOM, dependência de Cypress Cloud para paralelismo)	Cypress
+7.1.4	Legado: Selenium WebDriver (overhead HTTP WebDriver, esperas manuais, retido exclusivamente para sistemas legados multi linguagem)	Legado Selenium WebDriver
+7.2	Automação de Testes Mobile	Testes Mobile
+7.2.1	Frameworks Nativos e Gray Box (Espresso Android, XCUITest iOS, Detox para React Native com sincronização de thread JS/UI/rede e flakiness abaixo de 2%, Flutter Driver/`integration_test`)	Espresso, XCUITest e Detox
+7.2.2	Automação Declarativa Cross Platform e Legado (Maestro em YAML com smart waits vs Appium e Katalon legados com overhead de driver)	Maestro, Appium e Katalon
+7.3	Plataformas de QA Nativo em IA e Agêntico	QA Agêntico IA
+7.3.1	Geração Orientada a Código e Ambientes Efêmeros (Autonoma: agentes Planner, Generation, Replay e Reviewer, Environment Factory SDK, self healing por intenção em cada PR)	Geração e Ambientes Efêmeros
+7.3.2	Serviços Gerenciados, Visual AI e Low Code (QA Wolf com meta de 80% de cobertura E2E em Playwright, Autify Nexus com exportação Playwright, Applitools Visual AI, mabl, testRigor, Functionize, Panto AI, Autosana)	Visual AI, Low Code
+7.4	Testes de API, Especificação e Carga	Testes API e Carga
+7.4.1	Clientes API as Code e CLI em CI/CD (Bruno arquivos `.bru` em Git, httpYac nativo em VS Code, Hurl `.hurl`, Step CI, Postman nuvem)	Clientes API as Code
+7.4.2	Testes Orientados a Especificação e Multi Protocolo (Karate BDD, Tavern/Pytest, Venom YAML multi executor, `runn`, `scenarigo`, Schemathesis, Dredd, `abao`, HttpRunner)	Testes por Especificação
+7.4.3	Testes de Performance e Carga (Grafana k6 em JS sobre runtime Go e Artillery em escala de nuvem)	k6 e Artillery
+8	Segurança de Aplicações, Containers e Infraestrutura	Segurança e Infraestrutura
+8.1	Modelagem de Ameaças, Padrões OWASP e DevSecOps	OWASP e DevSecOps
+8.1.1	OWASP Top 10 2025 (A01 Broken Access Control, A02 Security Misconfiguration, A03 Software Supply Chain Failures, A04 Cryptographic Failures, A05 Injection, A06 Insecure Design, A07 Authentication Failures, A08 Software/Data Integrity Failures, A09 Logging/Alerting, A10 Mishandling of Exceptional Conditions)	OWASP Top 10 2025
+8.1.2	OWASP API Security Top 10 2023 e OWASP SAMM (limites de recursos, SSRF, Secure Deployment, Separation of Duties)	OWASP API e SAMM
+8.1.3	Modelagem de Ameaças em Aplicações e CI/CD (OWASP Threat Dragon, vetores de exfiltração via PR malicioso em pipelines)	Threat Modeling CI/CD
+8.1.4	Testes de Segurança no Pipeline (SAST com análise de alcançabilidade, DAST, IAST, API Security Testing, Web API Fuzz Testing)	Testes Segurança Pipeline
+8.2	Gestão de Identidade, Acesso e Segredos	Identidade, Acesso e Segredos
+8.2.1	Autenticação, Autorização e Controle de Sessão (OIDC com PKCE, MFA/Passkeys, SSO, RBAC, ABAC com Open Policy Agent OPA, Keycloak, prevenção de session fixation e invalidação de refresh tokens)	Autenticação e Autorização
+8.2.2	Ciclo de Vida e Ferramentas de Gestão de Segredos (criação, rotação automática, expiração, revogação, segredos dinâmicos com TTL curto; AWS Secrets Manager com Lambda para RDS vs HashiCorp Vault multi cloud com Transit Engine e CSI driver vs Akeyless zero knowledge FIPS 140 2)	Gestão de Segredos
+8.2.3	Detecção Contínua de Segredos Expostos (varredura em repositórios, histórico Git, logs de CI/CD, imagens de container, templates IaC e Slack via Cycode e GitLab Secret Detection)	Segredos Expostos
+8.2.4	Requisitos Regulatórios de Credenciais (SOC 2 Type II CC6, ISO 27001 A.10, PCI DSS 4.0 Req 8, HIPAA Security Rule)	Regulação de Credenciais
+8.3	Segurança da Cadeia de Suprimentos e Hardening de Containers	Supply Chain e Containers
+8.3.1	Inventário, Proveniência e Assinatura Criptográfica (SBOM em SPDX e CycloneDX, OpenVEX/`vexctl`, SLSA 1.1, NIST SSDF SP 800 218, Sigstore Cosign keyless, Fulcio e Rekor; lições do backdoor XZ Utils 2024)	SBOM, Proveniência e Assinatura
+8.3.2	Hardening de Imagens e Runtime de Containers (Chainguard Images, Wolfi OS, `apko`, `melange`, proibição de root e pods privilegiados, capabilities padrão bloqueadas, idade máxima de imagem, Policy Controller com Rego)	Hardening de Containers
+8.3.3	Segurança de Infraestrutura como Código e Nuvem (varredura de Terraform/Kubernetes/CloudFormation com `tfsec`, Checkov, `kube-review`, `kubeval`, Xygeni; AWS IMDSv2 obrigatório; egress policies; Bug Bounty e VDP)	Segurança IaC e Nuvem
+9	DevOps, Containers, Cloud e Engenharia de Plataforma	DevOps, Cloud e Plataforma
+9.1	CI/CD, GitOps e Estratégias de Entrega Progressiva	CI/CD e GitOps
+9.1.1	Plataformas de Integração Contínua e Build Hermético (GitHub Actions, GitLab CI com Merge Trains, Bazel com DAG hermético, Cargo; Jenkins como plataforma legada)	CI e Build Hermético
+9.1.2	GitOps e Reconciliação Contínua (Argo CD, Plural, controle de drift, webhooks Git, SSO/RBAC)	GitOps Reconciliação Contínua
+9.1.3	Estratégias de Deploy em Kubernetes (Rolling Update, Blue Green, Canary com Argo Rollouts e Istio, Feature Flags)	Deploy Progressivo Kubernetes
+9.2	Containers, Orquestração e Autoescalamento	Containers e Orquestração
+9.2.1	Empacotamento e Imutabilidade (Docker multi stage builds, registries GHCR/ECR como SSOT com SemVer, Cloud Storage FUSE para pesos de IA)	Empacotamento Imutabilidade
+9.2.2	Primitivas de Kubernetes em Produção (Pods, Deployments, ReplicaSets, Services, Ingress NGINX/Istio, ConfigMaps, External Secrets Operator, Namespaces, NetworkPolicies, Liveness/Readiness Probes para modelos pesados)	Primitivas Kubernetes
+9.2.3	Gestão de Manifestos e Orquestradores Alternativos (Helm 4 vs Kustomize e padrões multi equipe; HashiCorp Nomad integrado a Consul e Vault)	Helm, Kustomize e Nomad
+9.2.4	Autoescalamento com HPA e Métricas Customizadas (Metrics Server, Prometheus Adapter: RPS por pod, profundidade de fila, latência p95 > 100 ms; métricas NVIDIA DCGM `DCGM_FI_DEV_GPU_UTIL`, `DCGM_CUSTOM_PROCESS_SM_UTIL` e razão de memória de container; KEDA)	HPA e KEDA
+9.3	Infraestrutura como Código (IaC) e Paridade Local	IaC e Paridade Local
+9.3.1	Paradigmas Declarativo vs Imperativo e Ferramentas Multi Cloud (Terraform sob BSL 1.1 vs OpenTofu com criptografia client side de estado vs Pulumi em Python/TypeScript com auto naming zero downtime e type checking de CRDs; Ansible para Day 2 e drivers NVIDIA)	Terraform, OpenTofu e Pulumi
+9.3.2	Testes de Infraestrutura e Ambientes Locais de Alta Paridade (Terratest para recursos K8s/Helm, LocalStack Cloud Pods em 15 s vs 92 s, DevSpace, DevContainers, KIND, Minikube efêmero)	Testes IaC e Ambientes
+9.3.3	Arquiteturas de Nuvem e Soberania de Dados (AWS EKS/Outposts/European Sovereign Cloud, GCP GKE, Azure AKS, provedores simplificados)	Nuvem e Soberania
+9.4	Engenharia de Plataforma, IDPs e AIOps Auto Regenerativo	Plataforma e IDPs
+9.4.1	Internal Developer Portals e Golden Paths (Port SaaS com Blueprints e Scorecards vs Backstage com TechDocs para 200+ engenheiros vs Cortex; self service scaffolding e redução de ticket ops)	Portais e Golden Paths
+9.4.2	Métricas de Entrega e Clusters Auto Regenerativos (DORA Metrics, dimensionamento em PRs, remediação automatizada com runbooks para escala, rollback e desvio de tráfego)	DORA e Clusters Autônomos
+10	Observabilidade e Operações (SRE)	Observabilidade e SRE
+10.1	Fundamentos de Observabilidade e Padrão OpenTelemetry	Fundamentos e OpenTelemetry
+10.1.1	Observabilidade vs Monitoramento Tradicional (diagnóstico de unknown unknowns, quatro sinais: Métricas, Logs, Traces e Experiência do Usuário RUM/Sintético; Nagios e Zabbix legados)	Observabilidade vs Monitoramento
+10.1.2	Arquitetura OpenTelemetry (protocolo OTLP, SDKs/auto instrumentação, OTel Collector em modelo gateway com batch processor, Semantic Conventions, Baggage, propagação W3C `traceparent`/`tracestate`; OpenCensus e OpenTracing legados)	Arquitetura OpenTelemetry
+10.1.3	Controle de Custos e Amostragem de Telemetria (Head vs Tail based sampling, limites de cardinalidade, retenção por sinal, eBPF BYOC com ClickHouse/VictoriaMetrics/Groundcover/Metoro)	Amostragem de Telemetria
+10.2	Pilares de Telemetria e Stacks de Produção	Telemetria e Stacks
+10.2.1	Métricas e Alertas (Prometheus pull model, tipos Counter/Gauge/Histogram, PromQL, Alertmanager em cluster gossip, Grafana Mimir, VictoriaMetrics, RED e Four Golden Signals)	Prometheus e Alertas
+10.2.2	Logging Estruturado em Ambientes Efêmeros (JSON em stdout/stderr com trace IDs, arquitetura fan in Fluent Bit DaemonSet para Vector/Logstash, Grafana Loki, OpenObserve com compressão 140x, ELK/OpenSearch com ILM)	Logging Estruturado
+10.2.3	Tracing Distribuído (spans, exemplars, Jaeger com amostragem adaptativa e ClickHouse, Grafana Tempo sobre S3 na stack LGTM, Zipkin com B3)	Tracing Distribuído
+10.2.4	Instrumentação Zero Code com eBPF e OTLP (Ver 1.3.2.2)	Instrumentação eBPF Zero Code
+10.3	Engenharia de Confiabilidade (SRE), SLOs e Resposta a Incidentes	SRE, SLOs e Incidentes
+10.3.1	SLIs, SLOs, SLAs e Matemática de Error Budget (SLO p99 < 500 ms em 99,5% sobre 28 dias, orçamento de ~43 min/mês em 99,9%, políticas de desaceleração e congelamento de deploys)	SLIs, SLOs, Error Budget
+10.3.2	Alertas Baseados em Burn Rate e Combate à Fadiga (Multi Window Multi Burn Rate, alerta em causas como exaustão de pool de conexões frente a sintomas como CPU > 80%)	Alertas por Burn Rate
+10.3.3	Cultura Operacional, Runbooks e Chaos Engineering (Toil <= 50%, Blameless Postmortems com stakeholders de produto, Runbook Engine enriquecendo alertas com Prometheus/Loki/Tempo, Chaos Monkey)	Runbooks e Chaos Engineering
+10.3.4	AIOps e SRE Agêntico (correlação de anomalias, análise causal de árvore de falhas, BigPanda, Moogsoft, Datadog Bits AI SRE, OneUptime AI Agent, Sherlocks.ai, Rootly, incident.io)	AIOps SRE Agêntico
+11	Fundamentos de IA e Machine Learning	Fundamentos IA e ML
+11.1	Paradigmas de Aprendizado e Formulação Matemática	Paradigmas de Aprendizado
+11.1.1	Aprendizado Supervisionado (classificação, regressão, multiclasse e multioutput)	Aprendizado Supervisionado
+11.1.2	Aprendizado Não Supervisionado, Semi Supervisionado e Auto Supervisionado (clustering, redução de dimensionalidade, LabelPropagation, SelfTraining, SSL)	Não Supervisionado e SSL
+11.1.3	Aprendizado por Reforço (Processos de Decisão de Markov MDP, Proximal Policy Optimization PPO com objetivo clipado, Soft Actor Critic SAC)	Aprendizado Reforço
+11.1.4	Otimização e Minimização de Risco Empírico (perda de entropia cruzada, regularização $L_1$/$L_2$, otimização restrita, SGD com Momentum, Nesterov $O(1/k^2)$, Adagrad, RMSProp, cosine annealing)	Otimização e Risco Empírico
+11.2	Algoritmos Clássicos e Ensembles (`scikit-learn` 1.8.0)	Algoritmos Clássicos e Ensembles
+11.2.1	Modelos Lineares, Kernel e Probabilísticos	Modelos Lineares e Bayesianos
+11.2.1.1	Regressão e Classificação Linear (Linear, Ridge, Lasso, ElasticNet, LogisticRegression, Huber, Quantile, RANSAC, Poisson, Tweedie)	Regressão Classificação Linear
+11.2.1.2	Margem, Vizinhança e Modelos Bayesianos (SVM/SVC/SVR, Kernel Ridge, Naive Bayes Gaussian/Multinomial/Bernoulli, LDA/QDA, Gaussian Processes, kNN com BallTree e KDTree)	Margem Vizinhança Modelos Bayesianos
+11.2.2	Árvores de Decisão e Métodos de Ensemble	Árvores e Ensembles
+11.2.2.1	Bagging e Florestas (Decision Trees, Random Forest, ExtraTrees, Bagging)	Bagging Florestas
+11.2.2.2	Boosting e Interpretabilidade (AdaBoost, GradientBoosting, HistGradientBoosting, LightGBM, Explainable Boosting Machine EBM, Voting e Stacking)	Boosting Interpretabilidade
+11.2.3	Agrupamento, Manifolds e Detecção de Anomalias	Agrupamento e Anomalias
+11.2.3.1	Clustering (k Means, HDBSCAN, DBSCAN, Clustering Hierárquico, Gaussian Mixture Models GMM)	Clustering
+11.2.3.2	Redução de Dimensionalidade e Detecção de Outliers (PCA, NMF, t SNE, Isomap, LLE, Random Projection, IsolationForest, LocalOutlierFactor, OneClassSVM)	Redução e Outliers
+11.3	Engenharia de Features e Pipelines de Pré Processamento	Features e Pré-processamento
+11.3.1	Escalonamento, Imputação e Codificação	Escalonamento e Codificação
+11.3.1.1	Transformações Numéricas e Imputação (StandardScaler, MinMaxScaler, RobustScaler, PowerTransformer, QuantileTransformer, KBinsDiscretizer, SimpleImputer, IterativeImputer, KNNImputer)	Transformações Numéricas Imputação
+11.3.1.2	Codificação Categórica e Alta Cardinalidade (OneHotEncoder, OrdinalEncoder, TargetEncoder com cross fitting interno, FeatureHasher e hashing trick)	Codificação Categórica
+11.3.1.3	Features Textuais e Polinomiais (TF IDF, CountVectorizer, PolynomialFeatures, SplineTransformer, features de domínio em NumPy e Pandas)	Features Textuais e Polinomiais
+11.3.2	Seleção de Features e Composição de Pipelines	Seleção e Pipelines
+11.3.2.1	Seleção Estatística e Recursiva (VarianceThreshold, `chi2`, `mutual_info`, SelectKBest, RFE/RFECV, SequentialFeatureSelector)	Seleção Estatística Recursiva
+11.3.2.2	Composição Sem Vazamento de Dados (`Pipeline`, `ColumnTransformer`, `FeatureUnion`)	Pipelines sem Vazamento
+11.4	Generalização, Seleção de Modelos e Métricas	Generalização e Métricas
+11.4.1	Viés, Variância, Regularização e Validação	Viés, Variância e Validação
+11.4.1.1	Trade off Viés Variância, Underfitting vs Overfitting, Regularização $L_1$/$L_2$, Dropout e Early Stopping	Viés-Variância
+11.4.1.2	Validação Cruzada Estratificada e Busca de Hiperparâmetros (10 fold sem vazamento por grupo, GridSearchCV, RandomizedSearchCV, HalvingGridSearchCV, curvas de aprendizado e validação)	Busca de Hiperparâmetros
+11.4.2	Métricas, Calibração e Quantificação de Incerteza	Métricas e Calibração
+11.4.2.1	Métricas de Classificação e Regressão (Precision, Recall, $F_1$, AUC ROC, Brier Score, Cohen Kappa, MSE, MAE, $R^2$, TunedThresholdClassifierCV)	Métricas Classificação Regressão
+11.4.2.2	Calibração, Interpretabilidade e Predição Conformal (CalibratedClassifierCV, IsotonicRegression, Permutation Importance vs MDI, Conformal Prediction APS e RAPS)	Calibração e Conformal
+11.4.2.3	Detecção Mecanística de Alucinação em LLMs (sinais FACTUM CAS/$V_{ffn}$ vs ReDeEP ECS/PKS sobre classificadores interpretáveis)	Detecção Alucinação LLMs
+12	Deep Learning e Arquiteturas Modernas	Deep Learning
+12.1	Fundamentos de Redes Profundas e Estabilidade de Treinamento	Fundamentos e Treinamento
+12.1.1	Arquiteturas Clássicas e Legado Sequencial	Clássicas e Legado Sequencial
+12.1.1.1	Redes Convolucionais (CNNs) e Autoencoders para Representações Latentes	CNNs e Autoencoders
+12.1.1.2	Legado: RNNs e LSTMs (limitação de paralelização, vanishing gradients, modelos um para muitos e seq2seq)	Legado RNNs e LSTMs
+12.1.2	Normalização, Ativação e Fluxo de Gradientes	Normalização e Gradientes
+12.1.2.1	LayerNorm vs RMSNorm (eficiência computacional em LLMs modernos) e Conexões Residuais	LayerNorm, RMSNorm e Residuais
+12.1.2.2	Ativações (ReLU, GELU, SwiGLU) e Inicialização Estável (IDInit)	Ativações e Inicialização
+12.2	Arquitetura Transformer e Visão Computacional	Transformer e Visão
+12.2.1	Mecanismo de Atenção e Blocos Transformer	Atenção Transformer
+12.2.1.1	Scaled Dot Product Attention ($Q, K, V$), Multi Head Attention e Positional Encoding	Scaled Dot-Product Attention
+12.2.1.2	Arquiteturas Encoder Decoder vs Decoder Only (Llama 3 8B com 32 blocos) e Vision Transformers (ViT)	Encoder-Decoder e ViT
+12.2.2	Gargalos Estruturais do Transformer	Gargalos do Transformer
+12.2.2.1	Complexidade Quadrática $O(n^2)$ em Computação e Memória e Crescimento Linear do KV Cache na Inferência	Complexidade Quadrática, KV Cache
+12.3	Arquiteturas Pós Transformer, Esparsidade e Híbridos	Pós-Transformer e Híbridos
+12.3.1	Modelos de Espaço de Estados Estruturados (SSMs)	SSMs e Mamba
+12.3.1.1	Mamba (parâmetros seletivos dependentes da entrada, treino $O(n)$, inferência $O(1)$ com estado fixo, throughput até 5x superior)	Mamba
+12.3.1.2	Evolução para Mamba 2 e Mamba 3 (regra de recorrência MIMO e paralelismo de hardware em decodificação)	Mamba 2 e 3
+12.3.2	Mixture of Experts (MoE) e Arquiteturas Híbridas	MoE e Híbridos
+12.3.2.1	Roteamento Esparso Top k em MoE (gating via Softmax, escalabilidade de capacidade desacoplada do custo computacional por token)	Roteamento MoE Top-k
+12.3.2.2	Arquitetura Híbrida Jamba (intercalação 1:7 Attention para Mamba, regra empírica de ausência de blocos Transformer no início, MoE a cada 2 camadas com 16 experts/top 2, 52B totais / 12B ativos, KV cache 8x menor)	Arquitetura Híbrida Jamba
+12.3.2.3	Otimização de Memória em Treino MoE (Megatron Core, Memory Efficient Permutation em DeepSeek V3 economizando 26,3 GB/GPU)	Memória Treino MoE
+12.4	Adaptação Eficiente, Quantização e Destilação	PEFT, Quantização e Destilação
+12.4.1	Fine Tuning Eficiente em Parâmetros (PEFT)	PEFT
+12.4.1.1	LoRA e QLoRA (matrizes de baixo posto treináveis sobre pesos base congelados em 4 bit, fine tuning de 70B em 48 GB VRAM)	LoRA QLoRA
+12.4.1.2	DoRA e QDoRA (decomposição de atualização de pesos em magnitude e direção)	DoRA QDoRA
+12.4.2	Quantização de Pesos e Ativações	Quantização
+12.4.2.1	Quantização 4 bit como Baseline de Produção (redução de 4x em VRAM com perda de perplexidade inferior a 1%)	Quantização 4-bit Produção
+12.4.2.2	Formatos e Métodos (AWQ preservando pesos por ativação em GPUs NVIDIA, GGUF para execução local/CPU, GPTQ, ExpertsInt8, BitNet)	Formatos Métodos
+12.4.2.3	Treinamento em Precisão Reduzida (FP8/FP4 para redução de memória de ativações frente a BF16)	Treinamento Precisão Reduzida
+12.4.3	Destilação em Modelos Generativos e Flow Matching	Destilação e Flow Matching
+12.4.3.1	Destilação em Dois Estágios vs Treino do Zero (estabilidade de otimização em modelos de consistência e funções de ponderação $\alpha(t), \beta(t)$)	Destilação Dois Estágios
+13	Ecossistema de Frameworks e Ferramentas de Modelos	Frameworks e Ferramentas
+13.1	Frameworks de Deep Learning e Critérios de Escolha	Frameworks de Deep Learning
+13.1.1	PyTorch 2.x (execução eager, `torch.compile` com ganhos de 30 a 60%, PyTorch Lightning, domínio em 55%+ dos artigos e ecossistema LLM)	PyTorch 2.x
+13.1.2	TensorFlow 2.x e Ecossistema Corporativo (XLA, TFX pipelines end to end, TF Serving, TensorFlow Lite para mobile/edge, TensorFlow.js no navegador, integração nativa com TPUs)	TensorFlow 2.x Corporativo
+13.1.3	JAX (paradigma funcional, `@jit`, `grad`, `vmap`, `pmap`, compilação XLA para grandes lotes e pesquisa em TPUs)	JAX
+13.1.4	Frameworks de Nicho e Legado (Apache MXNet em borda, PaddlePaddle regional)	MXNet e PaddlePaddle Legado
+13.2	Hubs de Modelos e Formatos de Interoperabilidade	Hubs e Interoperabilidade
+13.2.1	Hugging Face Hub e Transformers (1M+ modelos PyTorch first, Streaming datasets para corpora de múltiplos terabytes)	Hugging Face Hub
+13.2.2	ONNX Runtime e TorchScript (interoperabilidade agnóstica de framework, inferência sem runtime Python em CPUs/edge e C++)	ONNX Runtime e TorchScript
+13.3	Motores de Serving para LLMs e Tríade de Eficiência	Serving de LLMs
+13.3.1	vLLM (PagedAttention, alta concorrência, suporte amplo a quantização GPTQ/AWQ/FP8/INT4 e hardware NVIDIA/AMD/TPU/Gaudi, backend Triton, arquitetura `llm-d`)	vLLM
+13.3.2	TensorRT LLM e NVIDIA Triton Inference Server (kernels fundidos, CUDA graphs, atenção nativa em FP8 em Hopper/Blackwell, prefix caching, eviction por prioridade, KV Event API, ensembles multimodais, lock in NVIDIA)	TensorRT LLM e Triton
+13.3.3	Hugging Face TGI v3 (servidor Rust HTTP/gRPC, chunked prefill e cache de prefixo até 13x mais rápido em prompts > 200k tokens, suporte multi hardware)	Hugging Face TGI v3
+13.3.4	Motores Especializados e Locais (SGLang com RadixAttention para fluxos agênticos, LMDeploy TurboMind, DeepSpeed FastGen SplitFuse, `llama.cpp` em C++/CPU, Ollama local)	Motores Especializados Locais
+13.3.5	Matriz de Decisão pela Tríade de Eficiência de Inferência (Eficiência vs Ecossistema vs Complexidade de Execução)	Tríade de Eficiência
+14	MLOps e LLMOps	MLOps e LLMOps
+14.1	Arquitetura de Pipelines de ML, Versionamento e HPO	Pipelines, Versionamento e HPO
+14.1.1	MLOps Hexagonal e Orquestração Centrada em Ativos (Ports/Adapters para treino e serving, padrão Rich Entity, Dagster asset lineage, Kubeflow, TFX, Metaflow)	MLOps Hexagonal e Ativos
+14.1.2	Rastreamento de Experimentos, Dados e Model Registry (MLflow Model Registry Staging/Production, Weights & Biases Artifacts e linhagem, ZenML, DVC orientado a Git, ClearML, LakeFS, plataformas gerenciadas SageMaker/Vertex AI/Azure ML)	Experimentos e Registry
+14.1.3	Otimização de Hiperparâmetros (Optuna com TPE e CMA ES vs Ray Tune em escala distribuída)	Otimização Hiperparâmetros
+14.1.4	Serving Escalável de Modelos (KServe no Kubernetes com Istio canary/blue green, BentoML)	Serving Escalável Modelos
+14.2	Monitoramento em Produção, Drift e Observabilidade de ML	Monitoramento e Drift
+14.2.1	Modos de Falha Silenciosa (Data Drift, Concept Drift, Training Serving Skew, picos de latência, rótulos atrasados)	Modos Falha Silenciosa
+14.2.2	Ferramentas Open Source e Corporativas de Monitoramento (Evidently AI, NannyML para rótulos atrasados, Deepchecks, WhyLabs sem movimentação de dados para HIPAA/SOC 2, Arize AI com slice analysis e SHAP, Fiddler AI, Superwise, Aporia, Prometheus + Grafana)	Ferramentas de Monitoramento ML
+14.2.3	Gatilhos Automatizados de Retreino e Rollback (limiares de queda de acurácia, integração em CI/CD)	Gatilhos de Retreino
+14.3	LLMOps: Avaliação Contínua, Prompts e Guardrails	LLMOps e Guardrails
+14.3.1	Observabilidade e Gestão de Prompts para LLMs (Langfuse self hosted com versionamento de prompts, Arize Phoenix, TruLens feedback functions, Comet Opik com LLM as a judge)	Prompts e Observabilidade LLM
+14.3.2	Governança de Saídas e Barreiras de Segurança (saídas estruturadas com biblioteca Instructor e políticas de segurança com NeMo Guardrails)	Guardrails e Saídas Seguras
+15	Arquitetura de Sistemas de IA e LLMs	Sistemas IA e LLMs
+15.1	Engenharia de Contexto, Prompts e Cache Semântico	Contexto, Prompts e Cache
+15.1.1	Técnicas de Prompting e Saída Determinística (Zero shot, Few shot, Chain of Thought, JSON Schemas e auto fixing parsers)	Prompting e Saída Determinística
+15.1.2	Padrão de Engenharia de Contexto (Context Broker, despacho dinâmico de ferramentas, Context Packing dentro do limite de tokens, memória conversacional baseada em recuperação)	Engenharia de Contexto
+15.1.3	Cache Semântico na Borda (RedisVL com limiares de similaridade vetorial reduzindo latência e custo de tokens)	Cache Semântico RedisVL
+15.1.4	Desacoplamento Hexagonal de Provedores de IA (Portas para troca de LLMs e bancos vetoriais sem alterar regras de domínio)	Provedores IA Hexagonais
+15.2	Arquitetura de RAG Avançado (Retrieval Augmented Generation)	RAG Avançado
+15.2.1	Ingestão Medallion e Chunking Semântico (camadas Bronze/Silver/Gold, divisão por mudança de significado em proposições coerentes)	Chunking Semântico Medallion
+15.2.2	Recuperação em Dois Estágios (Hybrid Search combinando vetores densos e BM25 esparso via Reciprocal Rank Fusion RRF + Reranking por Cross Encoder como `ms-marco-MiniLM-L-6-v2`)	Recuperação Híbrida Reranking
+15.2.3	Otimização de Consulta, Filtragem e Grounding (Query Rewriting/Expansion, HyDE, filtragem por metadados, Autocut, Context Distillation, CRAG auto verificação antes da geração, GraphRAG Ver 18.7)	Grounding e Otimização Consulta
+15.2.4	Avaliação e Modos de Falha de RAG (precisão vs recall, diversidade de top k, falha em siglas/IDs, stale embeddings, testes estatísticos multi execução)	Avaliação RAG
+15.3	Sistemas Agênticos, Orquestração e Segurança	Agentes e Ferramentas
+15.3.1	Frameworks de Orquestração e Benchmarks (LangGraph com menor latência e estado em grafo, LangChain/LCEL, LlamaIndex focado em dados/RAG, Haystack, AutoGen, CrewAI, Semantic Kernel, Orq AI)	Frameworks Agênticos
+15.3.2	Padrões de Execução Agêntica e Escalonamento de Inferência (ciclo Plan Route Act Verify Stop, SynergySched integrando roteamento preditivo PRISM e escalonador intra nó LENS)	Agentes e Escalonamento
+15.3.3	Uso de Ferramentas (Function Calling / MCP), Controle de Custo e Segurança (filas assíncronas Celery com rate limiter, circuit breakers de orçamento de tokens, risco de Prompt Injection em tool calling, vulnerabilidade LangGrinch CVE 2025 68664)	Function Calling e MCP
+16	Nuvem e Hardware para IA	Nuvem e Hardware IA
+16.1	Aceleradores de IA e Hierarquia de Memória	Aceleradores e Memória
+16.1.1	GPUs NVIDIA de Data Center e Estação de Trabalho	GPUs NVIDIA
+16.1.1.1	Legado Ativo: Ampere A100 (40 GB HBM2 / 80 GB HBM2e, 2,04 TB/s, NVLink 600 GB/s, 250 a 400 W, MIG até 7 instâncias)	Legado Ampere A100
+16.1.1.2	Hopper H100 e H200 (H100 80/94 GB HBM3 3,9 TB/s, FP8 3.958 TFLOPS, TEE; H200 141 GB HBM3e 4,8 TB/s no mesmo TDP de 700 W executando 70B em FP16 em GPU única)	Hopper H100 e H200
+16.1.1.3	Blackwell B100, B200 e GB200 NVL72 (dual die 208B transistores, 192 GB HBM3e 8 TB/s, NVLink 5 1,8 TB/s, FP4 reduzindo energia de 12 J para 0,4 J/token; NVL72 13,5 TB HBM3e, 576 TB/s, liquid cooling; roadmap B300 288 GB)	Blackwell e NVL72
+16.1.1.4	Aceleradores de Custo Benefício e Workstation (L40S 1.466 FP8 TFLOPS, RTX Pro 6000 PCIe vs NVLink, Ada Lovelace 12 GB GDDR6X)	L40S e Workstation
+16.1.2	Aceleradores Alternativos e ASICs Dedicados	Aceleradores Alternativos
+16.1.2.1	Google TPUs (v6e Trillium até 4x perf/$ vs H100, $0,39/chip hora com CUD, 60 a 65% menos energia; v7 e pods de até 9.216 chips; TorchTPU e MaxText)	Google TPUs
+16.1.2.2	Concorrentes e Arquiteturas Especializadas (AMD MI300X, Intel Gaudi, AWS Trainium/Inferentia, Groq LPU, Cerebras CS 3 wafer scale $0,10/1M tokens)	ASICs Concorrentes
+16.2	Treinamento Distribuído e Paralelismo em Escala	Treinamento Distribuído
+16.2.1	Dimensões de Paralelismo	Dimensões Paralelismo
+16.2.1.1	Data Parallelism (DDP), Tensor Parallelism (TP intra camada), Pipeline Parallelism (PP entre estágios) e Expert Parallelism (EP para MoE)	Paralelismo Dados, Tensor, Pipeline
+16.2.1.2	Paralelismo Híbrido Automatizado (Alpa, interconexões InfiniBand HDR/Slingshot 11/RoCE e NVLink Switch unificando até 256 chips)	Paralelismo Híbrido Automatizado
+16.2.2	Frameworks de Sharding e Offloading	Frameworks Sharding Offloading
+16.2.2.1	PyTorch FSDP2 vs FSDP1 (remoção de concatenação e flattening, sobreposição comunicação/computação, recomendado até ~70B)	PyTorch FSDP2 FSDP1
+16.2.2.2	DeepSpeed ZeRO (ZeRO 1 otimizador, ZeRO 2 gradientes, ZeRO 3 parâmetros, ZeRO Offload CPU, ZeRO Infinity NVMe para escala de trilhões)	DeepSpeed ZeRO
+16.2.2.3	Offload em Superchips Coerentes (SuperOffload em GH200 via NVLink C2C 900 GB/s com ganho de 2,5x de throughput, Megatron Bridge)	Offload Superchips Coerentes
+16.3	Gargalos de Inferência e Engenharia de Runtime	Inferência e Runtime
+16.3.1	Física da Inferência (Memory Bound vs Compute Bound)	Física da Inferência
+16.3.1.1	Fase Prefill (compute bound, determinante de TTFT com meta < 100 ms) vs Fase Decode (memory bandwidth bound, determinante de ITL)	Prefill e Decode
+16.3.1.2	Gestão do KV Cache como Recurso Crítico (fragmentação de 60 a 80% em alocadores ingênuos reduzida a < 4% via PagedAttention em páginas de 16 tokens, elevando utilização de ~30% para > 90%)	KV Cache PagedAttention
+16.3.2	Otimizações de Batching, Reuso e Offload em Inferência	Batching e Offload
+16.3.2.1	Continuous / In Flight Batching, Chunked Prefill e Reuso de Prefixo (RadixAttention em SGLang, CPU KV reuse em TensorRT LLM reduzindo TTFT em até 14x)	Continuous Batching e Prefixo
+16.3.2.2	Inferência com Offload em GPU Limitada (ZeRO Inference / FlexGen dominados por leituras aleatórias de 128 KiB em SSD/NVMe)	Offload FlexGen e ZeRO-Inference
+16.4	Provedores de Nuvem para IA e Benchmarks de Custo	Provedores e Custo IA
+16.4.1	Hyperscalers vs Neoclouds e Marketplaces (AWS/GCP/Azure vs Spheron, Northflank, GMI Cloud, RunPod, Together.ai, Atlantic.Net; queda de 60% no preço de H100 e A100 abaixo de $1/h)	Hyperscalers e Neoclouds
+16.4.2	Benchmarks de Custo por Saída (B200 4,87x mais rápido que Pro 6000 em GLM 4.6 FP8 8 way TP; avaliação por custo por milhão de tokens como métrica primária)	Benchmarks Custo Saída
+17	Estratégia de Plataforma, FinOps e Governança	Estratégia, FinOps e Governança
+17.1	FinOps para IA e Economia Unitária	FinOps e Economia Unitária
+17.1.1	A Grande Inversão de Custos (55 a 80% do gasto corporativo em GPU concentrado em inferência contínua)	Inversão de Custos GPU
+17.1.2	Pilha de Otimização em Quatro Camadas (Modelo: FP8/FP4/destilação; Runtime: vLLM/TRT LLM; Infraestrutura: Serverless/Spot/Reserved/MIG; FinOps: atribuição e metering)	Pilha de Otimização FinOps
+17.1.3	Métricas de Economia Unitária e Custos Ocultos (Cost per Million Tokens CPM, Total Cost of Compute TCC, custo por feature/cliente; egress AWS ~$900/mês por 10 TB, NAT Gateway, ALB)	Métricas e Custos Ocultos
+17.1.4	Atribuição, Governança de Orçamento e Ferramentas (tags obrigatórias model/use case/team, alertas em 80% do orçamento, revisão semanal de inferência vs mensal de treino; CloudZero AnyCost, Kubecost, Cast AI, CloudHealth, Frugal Architect)	Orçamento FinOps
+17.1.5	Matriz de Decisão de Modelo de Cobrança (Serverless por token para tráfego imprevisível vs Dedicated GPU para p95 estrito vs Batch para cargas offline)	Modelos de Cobrança
+17.2	Estratégia de Plataforma, ROI e Decisões Arquiteturais	Estratégia e ROI
+17.2.1	Frameworks de Medição de ROI em Ferramentas de IA (TCO com NPV, Developer Productivity Impact, Balanced Scorecard, Híbrido McKinsey/IBM; referência empírica de 5,9% de ROI corporativo em 2023)	ROI Ferramentas IA
+17.2.2	Armadilhas de Medição e Registros de Decisão (dependência de indicadores atrasados, baselines estáticas, omissão de custos de segurança/treinamento; Architecture Decision Records com `adr-tools`)	Armadilhas e ADRs
+17.2.3	Roteamento Multi Modelo e Economia de Modelos Menores (FrugalGPT, DeepSeek V3 vs modelos proprietários, trade off build vs buy vs open source)	Roteamento Multi-modelo
+17.3	Governança, Conformidade Automatizada e Risco de Cadeia OSS	Governança e Risco OSS
+17.3.1	Compliance Automation e Policy as Code (OPA, Kyverno, Gatekeeper, Conftest, coleta contínua de evidências de auditoria, gestão de falsos positivos, CNAPP/CSPM Wiz/Prisma Cloud)	Policy as Code
+17.3.2	Governança de Software Open Source e Licenças (SCA estático e em runtime, risco de copyleft GPL/AGPL em due diligence de M&A, 33% de codebases sem licença/customizadas, GUAC/Kusari, JFrog Artifactory/Xray/Curation)	Licenças Open Source
+17.3.3	Riscos Amplificados por IA e Priorização de Vulnerabilidades (taxa de 19,6% de alucinação de pacotes por LLMs de código, 95% das vulnerabilidades em dependências transitivas, priorização por CVSS + EPSS + KEV + Reachability)	Riscos IA e Vulnerabilidades
+17.3.4	Marcos Regulatórios de Software e Segurança (NIST SSDF SP 800 218, Executive Order 14028, EU Cyber Resilience Act, EU DORA, SOC 2 CC7, ISO 27001 Annex A.15)	Marcos Regulatórios
+18	Ontologias, Grafos de Conhecimento e Camada Semântica	Ontologias e Grafos
+18.1	Fundamentos Filosóficos, Históricos e Ontologia Formal	Ontologia Formal e História
+18.1.1	Marcos Históricos da Representação do Conhecimento	Marcos Históricos KR
+18.1.1.1	Compromisso Ontológico de Quine (1948) e Projeto Dartmouth de IA (1956)	Quine e Dartmouth
+18.1.1.2	Redes Semânticas de Ross Quillian (1966) e Projeto Cyc de Douglas Lenat (1984)	Redes Semânticas e Cyc
+18.1.1.3	Visão da Web Semântica de Tim Berners Lee (2001) e Padronização W3C	Web Semântica Berners-Lee
+18.1.2	Tipologia do Conhecimento e Realismo Ontológico	Tipologia e Realismo Ontológico
+18.1.2.1	Classificação de Rector e Sottara (Ontologia como verdades invariáveis, Conhecimento Contingente contextual e Schemas de Estrutura de Dados)	Classificação Rector Sottara
+18.1.2.2	Níveis Ontológicos de Abstração (Nível 0 Princípios, Nível 1 Descritivo, Nível 2 Organizacional, Nível 3 Temático)	Níveis Ontológicos Abstração
+18.1.2.3	Realismo Ontológico e Ontologias de Topo (Basic Formal Ontology BFO ISO/IEC 21838 2: Continuants, Occurrents, Universals vs Particulars, distinção uso/menção; DOLCE, CCO, IOF, OGMS, BioTopLite)	Ontologias de Topo BFO
+18.2	Lógicas de Descrição (Description Logics) e Consistência Formal	Description Logics
+18.2.1	Sintaxe e Semântica Modelo Teórica ($\mathcal{ALC}$ e $\mathcal{EL}^{++}$)	Sintaxe e Semântica DL
+18.2.1.1	Interpretações $I = (\Delta^I, \cdot^I)$ e Construtores de Conceito ($\sqcap, \sqcup, \neg, \exists r.C, \forall r.C, \ge k r.C$, inverso $R^-$, composição $R \circ S$)	Interpretações Construtores Conceito
+18.2.1.2	Conhecimento Intensional (TBox: GCIs $C \sqsubseteq D$, equivalência $A \equiv B$, disjunção, propriedades de papéis funcional, transitiva, simétrica)	TBox Intensional
+18.2.1.3	Conhecimento Extensional (ABox: asserções de conceito $C(a)$ e de papel $r(a, b)$)	ABox Extensional
+18.2.1.4	Propriedades Formais de Bases de Conhecimento $K = (T, A)$ (satisfatibilidade, consistência lógica, entailment, relações taxonômicas `is-a`, partonômicas `part-of` e associativas não transitivas)	Propriedades Formais KB
+18.2.2	Premissas Epistemológicas e Risco Operacional	Premissas e Risco Operacional
+18.2.2.1	Open World Assumption (OWA: ausência indica desconhecido) vs Closed World Assumption (CWA / Negation as Failure NaF em bancos relacionais)	OWA vs CWA
+18.2.2.2	Ausência de Unique Name Assumption (UNA) no OWL (risco de fusão indevida via `owl:sameAs` em dados sujos) e Standard Names Assumption (SNA)	UNA e SNA OWL
+18.3	Pilha Semântica W3C, Validação e Engenharia de Ontologias	Pilha W3C e Validação
+18.3.1	Camadas de Representação e Regras	Representação e Regras
+18.3.1.1	RDF (triplas sujeito, predicado, objeto; IRIs globais; reificação; RDF star para metadados em arestas)	RDF
+18.3.1.2	RDFS (classes, subclasses, restrições de `domain` e `range` para inferência de tipos)	RDFS
+18.3.1.3	OWL e OWL 2 DL (classes disjuntas, propriedades inversas, transitivas e funcionais, `owl:sameAs`, fusão de identidade)	OWL 2 DL
+18.3.1.4	Linguagens de Regras e Proveniência (SWRL, Prova, alinhamento de PROV O à BFO, princípios FAIR)	SWRL e Proveniência
+18.3.2	Validação Estrutural e Ferramental	Validação e Ferramentas
+18.3.2.1	SHACL (validação determinística em mundo fechado sobre grafos RDF, formas, cardinalidade, tipos de dados e relatórios de conformidade em dualidade com OWL)	SHACL
+18.3.2.2	Engenharia Modular e Ferramentas (Protégé, OTTR Templates para padrões ontológicos, verificação de consistência em grafos mesclados)	Protégé e OTTR
+18.4	Grafos de Conhecimento: Modelos, Motores e Interoperabilidade	Grafos de Conhecimento
+18.4.1	RDF Triple Stores vs Labeled Property Graphs (LPG)	RDF Stores e LPG
+18.4.1.1	Modelo de Dados e Casos de Uso (triplas atômicas para interoperabilidade padronizada e inferência vs nós/arestas com propriedades chave valor para travessia operacional)	Modelo RDF vs LPG
+18.4.1.2	Motores RDF em Produção (GraphDB, Stardog, AllegroGraph, Amazon Neptune, Apache Jena Fuseki, OpenLink Virtuoso, Eclipse RDF4J, RDFox; Blazegraph como legado)	Motores RDF
+18.4.1.3	Motores Property Graph e Híbridos (Neo4j com adjacência livre de índice, TigerGraph, JanusGraph, Google Spanner Graph, PuppyGraph sobre lakehouses, Apache Giraph)	Motores Property Graph
+18.4.2	Linguagens de Consulta, Mapeamento e Embeddings de Grafos	Consultas e Embeddings
+18.4.2.1	Linguagens de Consulta (SPARQL 1.1 e SPARQL star para RDF; Cypher, Gremlin e GQL para Property Graphs)	SPARQL, Cypher e Gremlin
+18.4.2.2	Interoperabilidade Bidirecional LPG e RDF (mapeamentos diretos e RDF star, benchmarks GraphDB/Stardog/Neo4j, algoritmo reversível PRSC baseado em schemas)	Interoperabilidade LPG-RDF
+18.4.2.3	Embeddings e Enriquecimento de Grafos de Conhecimento (TransE, ComplEx, extração NLP com BERT/SpaCy, Entity Linking, DBpedia e Wikidata)	Embeddings de Grafos
+18.5	Motores de Inferência e Raciocínio em Escala	Inferência em Escala
+18.5.1	Forward Chaining com Materialização e Raciocínio Incremental (pré computação na ingestão garantindo latência previsível em bilhões de triplas)	Forward Chaining Materialização
+18.5.2	Backward Chaining e Query Rewriting (inferência em tempo de consulta com risco de explosão combinatória e perda de estatísticas do otimizador)	Backward Chaining Rewriting
+18.6	Camada Semântica Analítica vs Ontologias Corporativas	Camada Semântica e Ontologias
+18.6.1	Camada Semântica Analítica (entidades, dimensões, medidas e prevenção de fan out em joins; dbt Semantic Layer / MetricFlow, Snowflake Semantic Views / Cortex Agents)	Camada Semântica Analítica
+18.6.2	Ontologias de Domínio e Coexistência Arquitetural (schema.org, FIBO financeiro; combinação de métricas governadas da camada semântica com rotas investigativas de ontologias)	Ontologias de Domínio
+18.7	IA Neuro Simbólica, GraphRAG e Curadoria Agêntica de Ontologias	GraphRAG e Neuro-simbólico
+18.7.1	Arquitetura GraphRAG e Topologia Dual	Arquitetura GraphRAG
+18.7.1.1	Limitações de VectorRAG Puro (cegueira estrutural para agregações matemáticas, filtros determinísticos e raciocínio multi hop)	Limitações VectorRAG
+18.7.1.2	Síntese de Domain Graph e Lexical Graph (nó ponte de entidade, travessia híbrida BFS e DFS multi hop, infraestrutura Spanner Graph e Neo4j LLM Graph Builder)	Domain e Lexical Graph
+18.7.1.3	Execução Determinística e Aterrissagem Ontológica (tradução Natural Language para SPARQL e Cypher, Category Relative Evidence ancorada na BFO, Pattern Matching de triplas para embeddings consolidados)	Execução Determinística GraphRAG
+18.7.2	Pipelines Neuro Simbólicos e Engenharia Agêntica de Ontologias	Pipelines Neuro-simbólicos
+18.7.2.1	Pipeline GLOW para Open World QA (GNN guiando prompts de LLM nas variantes GLOW G, GLOW N e GLOW GN)	Pipeline GLOW
+18.7.2.2	Curadoria Agêntica OntoCurator (LangGraph com checkpointing PostgreSQL, EntityExtractorAgent Pydantic, OntologyMapperAgent BioPortal/OLS4 com Information Content e S PubMedBert, ConflictDetectorAgent `owlready2`, GovernanceRouterAgent com limiar >= 0,92)	OntoCurator Agêntico
+18.7.2.3	Ferramentas de Extração e Elicitação com LLMs (DRAGON AI para axiomas OWL, SPIRES/OntoGPT extração zero shot, OntoChat para competency questions, LLMs4OL, extração de claims em literatura PubMed Central)	Extração com LLMs
+18.8	Informática Clínica, Prontuários Eletrônicos e Interoperabilidade em Saúde	Informática Clínica
+18.8.1	Modelos de Informação Clínica e Modelagem em Dois Níveis	Modelos Dois Níveis
+18.8.1.1	openEHR Multi Level Modeling (Reference Model RM estável com EHR/COMPOSITION e entradas OBSERVATION, EVALUATION, INSTRUCTION, ACTION; Archetype Model AM com HRID/GUID e Templates no Clinical Knowledge Manager CKM)	openEHR Dois Níveis
+18.8.1.2	Normas e Evolução HL7 (EN/ISO 13606 e GEHR histórico; HL7 v3 RIM e CDA baseado em mensagens vs HL7 FHIR moderno com recursos, perfis, FHIR RDF e Terminology Module)	HL7, FHIR e 13606
+18.8.2	Terminologias Clínicas, Vocabulários Controlados e Mapeamentos	Terminologias Clínicas
+18.8.2.1	SNOMED CT (350.000+ termos em 19 categorias de topo, Release Format 2 RF2 semestral, formalização em $\mathcal{EL}^{++}$ e alinhamento à BFO; limites de tabelas de fechamento transitivo em SQL)	SNOMED CT
+18.8.2.2	LOINC e Terminologias Especializadas (observações laboratoriais/clínicas, RELMA, LIVD; CID 10/ICD 9 CM, UMLS 1,5M+ termos, RxNorm/RxNav/RxClass, MeSH/DeCS, MedDRA, CIAP 2, ISBT 128, CBHPM, TUSS)	LOINC e Terminologias
+18.8.2.3	Uso Secundário e Suporte à Decisão Clínica (consolidação ISO 13606 para OMOP CDM, projeto SALUS de farmacovigilância E2B R2, OntoDrug no SUS, OntoPharma, DIAKID)	Uso Secundário Clínico
+18.9	Dados Sensíveis em Saúde, Regulação Brasileira e LGPD	LGPD e Saúde Digital
+18.9.1	Fundamentos da LGPD (Lei 13.709/2018) Aplicados à Saúde	LGPD na Saúde
+18.9.1.1	Conceito Ampliado de Dados Sensíveis de Saúde (Art. 5 II e Art. 11 §1: inferência a partir de geolocalização, wearables e aplicativos móveis em convergência com a Lei 8.080/90)	Dados Sensíveis Saúde
+18.9.1.2	Restrições de Compartilhamento e Direitos do Titular (Art. 11 §3 e §4 vedando vantagem econômica com exceção para assistência e portabilidade; Art. 18 acesso, anonimização, portabilidade e revisão de decisões automatizadas; Art. 50 governança e ANPD)	Direitos do Titular
+18.9.1.3	Engenharia de Privacidade (Privacy by Design, Privacy by Default, Relatório de Impacto à Proteção de Dados RIPD)	Engenharia de Privacidade
+18.9.2	Marco Regulatório Setorial Brasileiro em Saúde Digital	Regulação Brasileira Saúde Digital
+18.9.2.1	Interoperabilidade e Prontuário Eletrônico (ANS RN 305/2012 Padrão TISS, CFM 1.821/2007, CFM 1.605/2000, Lei 13.787/2018 digitalização de prontuários)	Prontuário e TISS
+18.9.2.2	Telemedicina, Pesquisa Clínica, Farmácia e Internet (CFM 1.643/2002, Portaria MS 467/2020, Lei 13.989/2020, CNS 466/2012, ANVISA RDC 44/2009, Lei 13.021/2014, Marco Civil da Internet Lei 12.965/2014 e Decreto 8.771/2016)	Telemedicina e Marco Civil

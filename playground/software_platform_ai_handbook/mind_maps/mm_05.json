@@ -1,0 +1,339 @@
+{
+  "name": "Sistemas Embutidos, Edge & Hardware Security",
+  "children": [
+    {
+      "name": "Interatividade Edge & Detecção Contextual",
+      "children": [
+        {
+          "name": "Wall++",
+          "children": [
+            {
+              "name": "Tratamento de parede de baixo custo"
+            },
+            {
+              "name": "Matriz de capacitância mútua"
+            },
+            {
+              "name": "Rastreamento por hover e gestos"
+            },
+            {
+              "name": "Estimativa de pose do usuário"
+            },
+            {
+              "name": "Antenas passivas para ruído eletromagnético"
+            },
+            {
+              "name": "Localização de eletrodomésticos"
+            }
+          ]
+        },
+        {
+          "name": "Assistente Proativo e Modos Ambiência",
+          "children": [
+            {
+              "name": "Android Ambient Mode durante carregamento"
+            },
+            {
+              "name": "Mudança de modelo baseado em app para baseado em intenção"
+            },
+            {
+              "name": "Integração profunda no SO Android"
+            }
+          ]
+        },
+        {
+          "name": "Automação Residencial e Interfaces",
+          "children": [
+            {
+              "name": "Josh AI com integração ChatGPT"
+            },
+            {
+              "name": "Controle por comandos em linguagem natural"
+            },
+            {
+              "name": "Voice in a Can (Alexa autônoma no Apple Watch)"
+            },
+            {
+              "name": "Projeção interativa em superfícies e móveis"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ambientes de Execução Confiável (TEE)",
+      "children": [
+        {
+          "name": "ARM TrustZone",
+          "children": [
+            {
+              "name": "Divisão em Mundo Seguro (SW) e Não-Seguro (NW)"
+            },
+            {
+              "name": "Estados ortogonais aos modos Thread e Handler"
+            },
+            {
+              "name": "Instrução SMC para troca de mundo"
+            },
+            {
+              "name": "Atributos de Memória (NS, S, NSC/Secure Gateway, Exempted)"
+            },
+            {
+              "name": "Registradores Banked (SP_S, SP_NS)"
+            },
+            {
+              "name": "Unidades SAU, IDAU/ESAU e MPU"
+            },
+            {
+              "name": "Instrução Test Target (TT) para checagem de ponteiros"
+            }
+          ]
+        },
+        {
+          "name": "OP-TEE",
+          "children": [
+            {
+              "name": "Ambiente de runtime unificado no Mundo Seguro"
+            },
+            {
+              "name": "Execução sobre ARM TrustZone para SOs Linux"
+            },
+            {
+              "name": "OP-TEE Core (Kernel seguro, escalonamento, memória)"
+            },
+            {
+              "name": "Trusted Applications (TAs) isoladas via UUID"
+            },
+            {
+              "name": "Comunicação controlada via driver kernel e memória compartilhada"
+            }
+          ]
+        },
+        {
+          "name": "AMD SEV (Confidential Virtualization)",
+          "children": [
+            {
+              "name": "Isolamento de VMs com chaves no AMD Secure Processor"
+            },
+            {
+              "name": "Encrypted State (SEV-ES) para registradores de CPU"
+            },
+            {
+              "name": "Secure Nested Paging (SEV-SNP) para integridade de memória"
+            },
+            {
+              "name": "Trusted I/O (SEV-TIO) via protocolo TDISP para PCIe"
+            },
+            {
+              "name": "Transparent Secure Memory Encryption (TSME)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Segurança de Inicialização e Bootloaders",
+      "children": [
+        {
+          "name": "Gecko Bootloader (Silicon Labs)",
+          "children": [
+            {
+              "name": "Verificação de imagem via ECDSA-P256-SHA256"
+            },
+            {
+              "name": "Atualização firmware segura criptografada em AES-CTR-128"
+            },
+            {
+              "name": "Proteção anti-rollback de versões de aplicativo"
+            },
+            {
+              "name": "Suporte a Secure Boot baseado em Certificados"
+            },
+            {
+              "name": "Armazenamento de chaves em Lockbits ou Secure Engine OTP"
+            }
+          ]
+        },
+        {
+          "name": "Raiz de Confiança e Proteção de Escrita",
+          "children": [
+            {
+              "name": "Bloqueio de escrita via MSC_BOOTLOADERCTRL_BLWDIS / MSC_PAGELOCKx"
+            },
+            {
+              "name": "Bloqueio de interfaces de depuração (Debug Lock / AAP Lock)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ataques de Canal Lateral de Potência (PSC)",
+      "children": [
+        {
+          "name": "Modelos de Consumo de Potência",
+          "children": [
+            {
+              "name": "Peso de Hamming (HWT)"
+            },
+            {
+              "name": "Distância de Hamming (HD)"
+            },
+            {
+              "name": "Distância de Comutação (Switching Distance)"
+            },
+            {
+              "name": "Modelos Customizados e Estocásticos"
+            }
+          ]
+        },
+        {
+          "name": "Métodos de Análise",
+          "children": [
+            {
+              "name": "Não-perfilados (SPA, DPA, CPA, TVLA/Welch t-test)"
+            },
+            {
+              "name": "Análise por Aprendizado Profundo Não-Perfilado (DDLA)"
+            },
+            {
+              "name": "Perfilados (Ataques por Template, Aprendizado de Máquina/CNN/TransNet)"
+            }
+          ]
+        },
+        {
+          "name": "Domínios de Aplicação dos Ataques",
+          "children": [
+            {
+              "name": "Criptografia (AES, RSA, PQC/Kyber/Dilithium)"
+            },
+            {
+              "name": "Interfaces de Telemetria e Software (Intel RAPL / PLATYPUS, DVFS / Hertzbleed)"
+            },
+            {
+              "name": "Privacidade de Usuário (Website Fingerprinting, Telas Touch, Impressão 3D)"
+            },
+            {
+              "name": "Desmontagem de Código (Instruction Disassembly em RISC-V/ARM)"
+            },
+            {
+              "name": "Extração de Modelos e Dados em IA/DNN"
+            }
+          ]
+        },
+        {
+          "name": "Contramedidas",
+          "children": [
+            {
+              "name": "Nível Algorítmico (Mascaramento, Ocultação, Injeção de Ruído por Software)"
+            },
+            {
+              "name": "Nível Lógico (Lógica Dual-Rail, SC-DDPL, Logic Locking)"
+            },
+            {
+              "name": "Nível de Circuito (Reguladores IVR, Geradores de Ruído de Tensão, NCFET)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Segurança Física e Engenharia Reversa de Hardware",
+      "children": [
+        {
+          "name": "Engenharia Reversa de Chips (IC RE)",
+          "children": [
+            {
+              "name": "Decapsulação química, delayering e tingimento"
+            },
+            {
+              "name": "Extração de Mask ROM por fotografias (Qt6/C++)"
+            },
+            {
+              "name": "Sondas ativas/passivas de barramento e deprocessamento"
+            },
+            {
+              "name": "Extração de memória NVM (ROM e Flash)"
+            }
+          ]
+        },
+        {
+          "name": "Ataques Off-Chip no Barramento de Memória",
+          "children": [
+            {
+              "name": "MEMBUSTER em Intel SGX"
+            },
+            {
+              "name": "Snooping do barramento de endereços não criptografado via interposer DIMM"
+            },
+            {
+              "name": "Técnica de Critical Page Whitelisting (fixação de páginas EPC)"
+            },
+            {
+              "name": "Cache Squeezing para restrição de grupos de conflito de cache"
+            },
+            {
+              "name": "Casamento de padrões fuzzy contra rastros com perdas"
+            }
+          ]
+        },
+        {
+          "name": "Proteção Anti-Adulteração (Anti-Tamper)",
+          "children": [
+            {
+              "name": "Active Shield IP (Massa de proteção em camadas metálicas)"
+            },
+            {
+              "name": "Detecção de integridade por padrões criptográficos aleatórios"
+            },
+            {
+              "name": "Proteção contra sondagem por micro-fios, corte de fios (FIB) e re-roteamento"
+            },
+            {
+              "name": "Sensoriamento capacitivo no nível de PCB (Conversor LC)"
+            }
+          ]
+        },
+        {
+          "name": "Controle de Depuração Segura (Secure JTAG)",
+          "children": [
+            {
+              "name": "Autenticação Desafio/Resposta em controladores SJC (i.MX)"
+            },
+            {
+              "name": "Chaves secretas armazenadas em eFuses (SJC_RESP, JTAG_SMODE)"
+            },
+            {
+              "name": "Proteção irreversível via eFuse SJC_DISABLE e JTAG_HEO"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Desafios de Negócio e Operação em Startups IoT",
+      "children": [
+        {
+          "name": "Estudo de Caso Wyze",
+          "children": [
+            {
+              "name": "Impacto da pandemia na cadeia de suprimentos e margens baixas"
+            },
+            {
+              "name": "Migração para modelo de receita recorrente (Serviço Cam Plus)"
+            },
+            {
+              "name": "Desenvolvimento interno de recursos de IA (Detecção de objetos/pets)"
+            },
+            {
+              "name": "Desafios com escassez de chips, suporte ao cliente e patentes"
+            },
+            {
+              "name": "Estratégia de financiamento em etapas até a Series B ($100M)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

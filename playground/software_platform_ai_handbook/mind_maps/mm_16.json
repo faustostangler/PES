@@ -1,0 +1,365 @@
+{
+  "name": "Infraestrutura e Hardware para IA (Visão 2026)",
+  "children": [
+    {
+      "name": "Hardware e Aceleradores",
+      "children": [
+        {
+          "name": "NVIDIA GPUs",
+          "children": [
+            {
+              "name": "Blackwell (B200 / GB200 NVL72)",
+              "children": [
+                {
+                  "name": "Arquitetura Dual-Die e Interconexão NVLink 5 (1.8 TB/s)"
+                },
+                {
+                  "name": "Suporte Nativo a Suporte de Baixa Precisão FP4"
+                },
+                {
+                  "name": "Memória 192GB HBM3e e Largura de Banda de 8 TB/s"
+                },
+                {
+                  "name": "Ganho Significativo de Desempenho e TCO em Relação à Hopper"
+                }
+              ]
+            },
+            {
+              "name": "Hopper (H100 / H200)",
+              "children": [
+                {
+                  "name": "H200: 141GB HBM3e e 4.8 TB/s de Banda"
+                },
+                {
+                  "name": "Padrão Industrial para Clusters Empresariais e Treinamento"
+                },
+                {
+                  "name": "Foco em Precisão FP8/FP16"
+                }
+              ]
+            },
+            {
+              "name": "RTX Workstations (ex: 5090 / PRO 6000)",
+              "children": [
+                {
+                  "name": "Uso para Desenvolvimento Local e Inferência Quantizada"
+                },
+                {
+                  "name": "Arquitetura GDDR (Memória Limitante para LLMs Gigantes)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Aceleradores Customizados e TPUs",
+          "children": [
+            {
+              "name": "Google TPU (v6e, v7 Ironwood, Trillium)",
+              "children": [
+                {
+                  "name": "Arquiteturas com Systolic Arrays (256x256) e SparseCore"
+                },
+                {
+                  "name": "Redução Relevante no Custo de Inferência por Token"
+                },
+                {
+                  "name": "Suporte Escalável em Pods via Interconectar OCS"
+                }
+              ]
+            },
+            {
+              "name": "AWS Custom ASICs (Trainium2 / Trainium3)",
+              "children": [
+                {
+                  "name": "Treinamento em Escala com Integração NeuronLink"
+                },
+                {
+                  "name": "Alternativa Econômica à Infraestrutura NVIDIA"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Arquiteturas Heterogêneas / Superchips",
+          "children": [
+            {
+              "name": "NVIDIA GH200 Grace Hopper",
+              "children": [
+                {
+                  "name": "Integração CPU Grace e GPU Hopper via NVLink-C2C"
+                },
+                {
+                  "name": "Sistemas de Offload Avançados (SuperOffload)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Estratégias de Paralelismo e Treinamento",
+      "children": [
+        {
+          "name": "Tipos de Paralelismo (Hierarquia 5D)",
+          "children": [
+            {
+              "name": "Data Parallelism (DP / DDP / FSDP / ZeRO)"
+            },
+            {
+              "name": "Tensor Parallelism (TP - Megatron-LM)"
+            },
+            {
+              "name": "Pipeline Parallelism (PP - 1F1B / DualPipe)"
+            },
+            {
+              "name": "Context Parallelism (CP - Divisão de Sequências Longas)"
+            },
+            {
+              "name": "Expert Parallelism (EP - Modelos MoE)"
+            }
+          ]
+        },
+        {
+          "name": "Frameworks de Treinamento e Otimização",
+          "children": [
+            {
+              "name": "PyTorch FSDP (FSDP1 vs FSDP2 / veScale-FSDP)"
+            },
+            {
+              "name": "DeepSpeed (ZeRO-1, ZeRO-2, ZeRO-3, ZeRO-Infinity)"
+            },
+            {
+              "name": "Megatron-LM / Megatron-Bridge"
+            },
+            {
+              "name": "PyTorch/XLA e JAX para TPUs"
+            }
+          ]
+        },
+        {
+          "name": "Formatos de Precisão e Quantização",
+          "children": [
+            {
+              "name": "Precisões Baixas: FP8, FP4 e NVFP4"
+            },
+            {
+              "name": "Microscaling Quantization (Manutenção de Precisão)"
+            },
+            {
+              "name": "SageAttention3 (Atenção Quantizada em FP4/INT8)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Serviço e Inferência de LLMs",
+      "children": [
+        {
+          "name": "Motores de Inferência (Inference Engines)",
+          "children": [
+            {
+              "name": "vLLM",
+              "children": [
+                {
+                  "name": "Manejo Eficiente de Memória com PagedAttention"
+                },
+                {
+                  "name": "Ecossistema Maduro e Ampla Compatibilidade"
+                }
+              ]
+            },
+            {
+              "name": "SGLang",
+              "children": [
+                {
+                  "name": "RadixAttention (Reuso de Caches de Prefixo)"
+                },
+                {
+                  "name": "Otimizado para Workloads Multiturno e Agentes"
+                }
+              ]
+            },
+            {
+              "name": "NVIDIA TensorRT-LLM / Dynamo",
+              "children": [
+                {
+                  "name": "Desempenho de Pico para GPUs NVIDIA"
+                }
+              ]
+            },
+            {
+              "name": "LMDeploy / TGI / Ollama",
+              "children": [
+                {
+                  "name": "Foco em Modelos Quantizados ou Uso Local"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Técnicas de Otimização no Serving",
+          "children": [
+            {
+              "name": "Continuous Batching e Dynamic Batching"
+            },
+            {
+              "name": "Prefix Caching e KV-Cache Management"
+            },
+            {
+              "name": "Speculative Decoding (Modelos Draft)"
+            },
+            {
+              "name": "Disaggregated Serving (Separação Prefill/Decode)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Engenharia de Plataforma e IaC",
+      "children": [
+        {
+          "name": "Infrastructure as Code (IaC) e Automação",
+          "children": [
+            {
+              "name": "Pulumi (TypeScript, Python, Go) e Pulumi Neo (Agentes IA)"
+            },
+            {
+              "name": "Terraform / OpenTofu"
+            },
+            {
+              "name": "Kubernetes Operators para Recursos de Cloud e GPUs"
+            }
+          ]
+        },
+        {
+          "name": "Ambientes Reprodutíveis",
+          "children": [
+            {
+              "name": "Docker vs Nix / Devbox"
+            },
+            {
+              "name": "Desenvolvimento Declarativo Imutável"
+            }
+          ]
+        },
+        {
+          "name": "Agentes Autonomous Ops",
+          "children": [
+            {
+              "name": "Orquestração Agêntica de Infraestrutura"
+            },
+            {
+              "name": "Revisão por Artefatos em Vez de Diffs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Plataforma de Dados e MLOps",
+      "children": [
+        {
+          "name": "Data Lakes e Versionamento de Dados",
+          "children": [
+            {
+              "name": "lakeFS (Branching Zero-Copy estilo Git para Data Lakes)"
+            },
+            {
+              "name": "DVC (Data Version Control) e Oxen.ai"
+            },
+            {
+              "name": "Snowflake ML Datasets (Materialized Snapshots)"
+            }
+          ]
+        },
+        {
+          "name": "Componentes Core do MLOps",
+          "children": [
+            {
+              "name": "Data Ingestion & Feature Stores"
+            },
+            {
+              "name": "Experiment Tracking & Metadata (MLflow)"
+            },
+            {
+              "name": "Model Registries e CI/CD/CT Pipelines"
+            },
+            {
+              "name": "Observabilidade e Monitoramento de Drift"
+            }
+          ]
+        },
+        {
+          "name": "Integração Arquitetural",
+          "children": [
+            {
+              "name": "Domain-Driven Design (DDD)"
+            },
+            {
+              "name": "Hexagonal Architecture (Ports and Adapters)"
+            },
+            {
+              "name": "Model Context Protocol (MCP) para Acesso a Dados"
+            },
+            {
+              "name": "Durable Execution Engines (Temporal, Restate)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Segurança, Governança e FinOps",
+      "children": [
+        {
+          "name": "Gestão de Identidades Não-Humanas (NHI)",
+          "children": [
+            {
+              "name": "Identidade para Agentes de IA e Pipelines"
+            },
+            {
+              "name": "Just-In-Time (JIT) Scoped Permissions"
+            },
+            {
+              "name": "Decision Lineage e Trilha de Auditoria Cryptográfica"
+            }
+          ]
+        },
+        {
+          "name": "Segurança em Nuvem e IA",
+          "children": [
+            {
+              "name": "Defesa contra Prompt Injection e Exfiltração de Dados"
+            },
+            {
+              "name": "Zero Standing Privileges (ZSP) e Continuous Access Evaluation"
+            },
+            {
+              "name": "Sovereign AI e Requisitos de Residência de Dados"
+            }
+          ]
+        },
+        {
+          "name": "FinOps e Gestão de Custos",
+          "children": [
+            {
+              "name": "Análise de HER (Effective Hourly Rate) e TCO"
+            },
+            {
+              "name": "Controle Pré-Deployment de Custos de Tokens"
+            },
+            {
+              "name": "Métricas de ROI e Valoração do Negócio"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

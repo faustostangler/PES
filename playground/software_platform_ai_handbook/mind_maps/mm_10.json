@@ -1,0 +1,282 @@
+{
+  "name": "Observabilidade e Arquitetura Cloud-Native",
+  "children": [
+    {
+      "name": "Três Pilares da Observabilidade",
+      "children": [
+        {
+          "name": "Métricas",
+          "children": [
+            {
+              "name": "Definição: Dados numéricos agregados para quantificar saúde/desempenho"
+            },
+            {
+              "name": "Tipos: Counter, Gauge, Histogram, Summary"
+            },
+            {
+              "name": "Ferramentas: Prometheus, VictoriaMetrics, Mimir"
+            }
+          ]
+        },
+        {
+          "name": "Logs",
+          "children": [
+            {
+              "name": "Definição: Registros de texto estruturados/não estruturados com carimbo de data/hora"
+            },
+            {
+              "name": "Coletores/Agentes: Fluent Bit, Fluentd, Logstash, Vector"
+            },
+            {
+              "name": "Armazenamento: ClickHouse, Elasticsearch, Loki, OpenObserve"
+            }
+          ]
+        },
+        {
+          "name": "Rastreamento Distribuído (Traces)",
+          "children": [
+            {
+              "name": "Conceitos Básicos",
+              "children": [
+                {
+                  "name": "Trace: Jornada completa de uma requisição"
+                },
+                {
+                  "name": "Span: Unidade individual de trabalho (início, duração, metadados)"
+                },
+                {
+                  "name": "Contexto: Metadados propagados entre serviços"
+                }
+              ]
+            },
+            {
+              "name": "Propagação de Contexto (W3C Trace Context)",
+              "children": [
+                {
+                  "name": "traceparent: version, trace-id, parent-id, trace-flags"
+                },
+                {
+                  "name": "tracestate: Pares chave-valor específicos de fornecedores"
+                },
+                {
+                  "name": "Baggage: Propagação de pares chave-valor arbitrários"
+                }
+              ]
+            },
+            {
+              "name": "Ferramentas de Rastreamento",
+              "children": [
+                {
+                  "name": "Jaeger: CNCF graduated, amostragem adaptativa"
+                },
+                {
+                  "name": "Grafana Tempo: Armazenamento barato em S3/GCS"
+                },
+                {
+                  "name": "Zipkin: Leve, padrão de cabeçalhos B3"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Visão Expandida (Além dos 3 Pilares)",
+          "children": [
+            {
+              "name": "Real User Monitoring (RUM) e Experiência do Usuário"
+            },
+            {
+              "name": "Perfilamento Contínuo (Continuous Profiling)"
+            },
+            {
+              "name": "Mapeamento de Topologia e Metadados de Infraestrutura"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Padrões de Coleta de Dados",
+      "children": [
+        {
+          "name": "OpenTelemetry (OTel)",
+          "children": [
+            {
+              "name": "Padrão aberto e neutro para instrumentação"
+            },
+            {
+              "name": "Segregação estrita entre API e SDK"
+            },
+            {
+              "name": "OpenTelemetry Collector",
+              "children": [
+                {
+                  "name": "Receivers (Recepção)"
+                },
+                {
+                  "name": "Processors (Filtragem, Loteamento, Amostragem)"
+                },
+                {
+                  "name": "Exporters (Exportação)"
+                },
+                {
+                  "name": "Connectors (Ponte entre sinais)"
+                }
+              ]
+            },
+            {
+              "name": "Instrumentação Zero-Code vs Manual"
+            }
+          ]
+        },
+        {
+          "name": "eBPF (Extended Berkeley Packet Filter)",
+          "children": [
+            {
+              "name": "Captura de dados no nível do kernel Linux"
+            },
+            {
+              "name": "Sem necessidade de alterar código da aplicação"
+            },
+            {
+              "name": "Zero sobrecarga de instrumentação e manutenção"
+            }
+          ]
+        },
+        {
+          "name": "Arquiteturas de Logging em Kubernetes",
+          "children": [
+            {
+              "name": "Agente no Nível de Nó (DaemonSet)"
+            },
+            {
+              "name": "Contêiner Sidecar"
+            },
+            {
+              "name": "Envio Direto da Aplicação"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Arquitetura BYOC (Bring Your Own Cloud)",
+      "children": [
+        {
+          "name": "Conceito: Plane de dados roda dentro do VPC/Cloud do cliente"
+        },
+        {
+          "name": "Privacidade e Segurança: Telemetria e PII não saem da infraestrutura"
+        },
+        {
+          "name": "Modelo Comercial: Cobrança por nó monitorado vs volume de dados"
+        },
+        {
+          "name": "Exemplo Principal: groundcover (uso de eBPF + ClickHouse + VictoriaMetrics)"
+        }
+      ]
+    },
+    {
+      "name": "Engenharia de Confiabilidade (SRE) e Métricas",
+      "children": [
+        {
+          "name": "Métricas Globais de Confiabilidade",
+          "children": [
+            {
+              "name": "SLI (Service Level Indicator): Medida quantitativa (ex: latência p99)"
+            },
+            {
+              "name": "SLO (Service Level Objective): Meta interna (ex: latência < 100ms em 99.5% das requisições)"
+            },
+            {
+              "name": "SLA (Service Level Agreement): Contrato comercial com penalidades"
+            },
+            {
+              "name": "Error Budget (Orçamento de Erro): Margem aceitável de falhas (1 - SLO)"
+            }
+          ]
+        },
+        {
+          "name": "Os Quatro Sinais Dourados (Four Golden Signals)",
+          "children": [
+            {
+              "name": "Latência (TTFT, TPOT, E2EL em LLMs)"
+            },
+            {
+              "name": "Tráfego (QPS / RPS)"
+            },
+            {
+              "name": "Erros (Taxa de requisições com falha)"
+            },
+            {
+              "name": "Saturação (Uso de memória, CPU, GPU VRAM)"
+            }
+          ]
+        },
+        {
+          "name": "AIOps e Resposta Autónoma a Incidentes",
+          "children": [
+            {
+              "name": "Detecção de anomalias por aprendizado de máquina"
+            },
+            {
+              "name": "Agentes de IA para investigação e autorremediação"
+            },
+            {
+              "name": "Runbooks automatizados e auto-populados com traces/logs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sistemas de Alertas e Visualização",
+      "children": [
+        {
+          "name": "Prometheus Alertmanager vs Grafana Alerting",
+          "children": [
+            {
+              "name": "Alertmanager: Focado em métricas PromQL, stateless, GitOps-friendly"
+            },
+            {
+              "name": "Grafana Alerting: Avalia múltiplas fontes de dados (Loki, SQL, CloudWatch), gerido via UI/Banco de Dados"
+            }
+          ]
+        },
+        {
+          "name": "Dashboards e Visualização",
+          "children": [
+            {
+              "name": "Grafana: Painel único para métricas, logs e traces"
+            },
+            {
+              "name": "Gráficos de Gantt (Waterfall) para análise de caminho crítico"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Arquitetura de Software e Design",
+      "children": [
+        {
+          "name": "Arquitetura Hexagonal (Ports and Adapters)",
+          "children": [
+            {
+              "name": "Core/Domínio: Regras de negócio isoladas sem dependências externas"
+            },
+            {
+              "name": "Ports: Interfaces de entrada e saída"
+            },
+            {
+              "name": "Adapters: Implementações técnicas (DynamoDB, REST, Kafka, UI)"
+            },
+            {
+              "name": "Integração com DDD (Domain-Driven Design)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
