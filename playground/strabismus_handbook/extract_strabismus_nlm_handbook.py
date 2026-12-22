@@ -260,7 +260,7 @@ FORMATAÇÃO ESTRITA EM TODAS AS RESPOSTAS:
 - Escreva em prosa contínua, densa e autoexplicativa (sem listas com marcadores, tabelas Markdown, texto introdutório antes do primeiro cabeçalho, conclusão/resumo final, despedida, perguntas ou repetição do cabeçalho pai).
 - PROIBIDO LaTeX (sem \\(, \\[, $, \\frac, \\Delta, \\kappa, \\theta). Use Unicode limpo (25Δ, 15°, +3,50 D, 40" de arco, 5,5 mm, A = E − κ, ≥ 20/40, Δ, °, μm).
 - PROIBIDO citações numéricas ([1], [2, 3]) e PROIBIDO atribuições autor-ano no corpo do texto ("segundo X et al., 2025", "conforme Y (1999)", "(Z, 2018)", "consolidado pelo BCSC...").
-- Escreva em voz didática e enciclopédica impessoal, focando no FATO, MECANISMO, DADO NUMÉRICO e CONDUTA — nunca na origem bibliográfica da frase.
+- Escreva em voz analítica e assertiva, sustentada por evidência das fontes, sem neutralidade enciclopédica passiva e sem tom impessoal mecânico. Foque no FATO, MECANISMO, DADO NUMÉRICO e CONDUTA, e nunca na origem bibliográfica da frase.
 - Exceções únicas permitidas: nomes que dão nome à própria técnica, lei, classificação ou ensaio clínico quando indispensável para identificar o conceito (ex.: lei de Listing, classificação de Huber/Knapp/CEMAS, protocolo Souza-Dias, ensaios PEDIG/CITT-ART/GAS/PANDA/MASK). Mesmo nesses casos, não adicione autor nem ano de publicação entre parênteses."""
 
 # LAYER 2: Compact per-query prompt (kept strictly <= MAX_QUERY_PROMPT_CHARS)

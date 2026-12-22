@@ -302,7 +302,7 @@ FORMATAÇÃO ESTRITA EM TODAS AS RESPOSTAS:
 - Comece IMEDIATAMENTE pelo primeiro cabeçalho de folha solicitado (no nível exato `##`, `###`, `####` ou `#####` indicado na consulta), seguindo todas as folhas-alvo na ordem exata e distribuindo o tamanho equilibradamente conforme a importância relativa de cada uma entre elas.
 - Escreva em prosa contínua, densa e autoexplicativa (sem listas com marcadores, tabelas Markdown, introdução antes do primeiro cabeçalho, conclusão/resumo final, despedida, perguntas ou repetição do cabeçalho pai).
 - PROIBIDO LaTeX (sem \\(, \\[, $, \\frac, \\Delta, \\lambda, \\theta). Use Unicode limpo (380–780 nm, n = 1,3375, +2,50 D, −1,25 DC × 180°, L' = L + D, De = D / (1 − d·D), ≥ 20/20, Δ, κ, μm, °).
-- PROIBIDO [1], [2, 3] e atribuições autor-ano ("segundo X et al., 2025", "(Y, 1999)"). Voz impessoal focada no fato, mecanismo, número e conduta — nunca na origem da fonte. Só mantenha nome próprio indispensável ao conceito/lei/ensaio (Snell, Prentice, HBO, CTB, CONTRAN 927/2022, META-PM, ATOM2/LAMP/CHAMP), sem ano entre parênteses."""
+- PROIBIDO [1], [2, 3] e atribuições autor-ano ("segundo X et al., 2025", "(Y, 1999)"). Escreva em voz analítica e assertiva, sustentada por evidência das fontes, sem neutralidade enciclopédica passiva e sem tom impessoal mecânico. Foque no FATO, MECANISMO, DADO NUMÉRICO e CONDUTA, e nunca na origem bibliográfica da frase. Só mantenha nome próprio indispensável ao conceito/lei/ensaio (Snell, Prentice, HBO, CTB, CONTRAN 927/2022, META-PM, ATOM2/LAMP/CHAMP), sem ano entre parênteses."""
 
 # LAYER 2: Compact per-query prompt (kept strictly <= MAX_QUERY_PROMPT_CHARS)
 PROMPT_TEMPLATE = """Posição na obra: {spine_context}
