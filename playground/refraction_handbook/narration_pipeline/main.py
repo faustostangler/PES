@@ -44,8 +44,10 @@ PES_ROOT = REFRACTION_DIR.parent.parent
 MANIFEST_PATH = PIPELINE_DIR / "manifest.json"
 PREPARE_SCRIPT = PIPELINE_DIR / "prepare_manifest.py"
 ASSEMBLE_SCRIPT = PIPELINE_DIR / "assemble_and_audit.py"
+QUOTA_CACHE_SCRIPT = PIPELINE_DIR / "quota_and_cache.py"
 SSOT_DIR = PIPELINE_DIR / "ssot"
 BLUEPRINTS_DIR = PIPELINE_DIR / "blueprints"
+STAGE_CACHE_DIR = PIPELINE_DIR / ".cache"
 LOGS_DIR = PIPELINE_DIR / "logs"
 OUT_UNITS_DIR = REFRACTION_DIR / "refraction_v1_narration" / "units"
 SKILLS_DIR = PES_ROOT / ".agents" / "skills"
@@ -64,7 +66,14 @@ def _resolve_agy_bin() -> str:
 
 
 AGY_BIN = _resolve_agy_bin()
-DEFAULT_MODEL = "gemini-4-neon-high"
+DEFAULT_MODEL = "gemini-helium-medium"
+DEFAULT_STAGE_MODELS: dict[str, str] = {
+    "bp": "gemini-4-neon-medium",
+    "s1": "gemini-4-neon-high",
+    "s2": "gemini-4-neon-high",
+    "s3": "gemini-4-neon-medium",
+    "fix": "gemini-helium-medium",
+}
 DEFAULT_STAGES = ("bp", "s1", "s2", "s3", "audit")
 _ACTIVE_PROCS: set[asyncio.subprocess.Process] = set()
 
@@ -101,6 +110,7 @@ def _load_sibling_module(script_path: Path, name: str) -> Any:
     if spec is None or spec.loader is None:
         raise ImportError(f"Could not load {script_path}")
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -114,11 +124,24 @@ class RunConfig:
     stages: frozenset[str]
     concurrency: int
     model: str
+    model_bp: str
+    model_s1: str
+    model_s2: str
+    model_s3: str
+    model_fix: str
     timeout: str
     heartbeat_sec: int
     refresh_ssot: bool
+    force_refresh_ssot: bool
     force: bool
     dry_run: bool
+    quota_policy: str
+    fallback_models: tuple[str, ...] | None
+    max_retries: int
+    backoff_base_sec: float
+    backoff_max_sec: float
+    quota_min_pct: float
+    cache_mode: str
 
 
 @dataclass(frozen=True)
@@ -129,6 +152,7 @@ class AgyResult:
     duration_seconds: float
     total_tokens: int
     error: str = ""
+    model_used: str = ""
 
 
 def log(msg: str) -> None:
@@ -258,16 +282,17 @@ def recover_file(expected_path: str, conv_id: str | None, stem: str, before_mtim
     return None
 
 
-async def run_agy_turn(
+async def _exec_agy_once(
     prompt: str,
     cfg: RunConfig,
     *,
     conversation_id: str | None = None,
     label: str = "task",
+    model: str,
 ) -> AgyResult:
-    """Invoke a headless autonomous turn via `agy --print=... --output-format json` with periodic heartbeat."""
+    """Invoke a single headless autonomous turn via `agy --print=... --output-format json`."""
     if not Path(AGY_BIN).exists():
-        return AgyResult(False, conversation_id, "", 0.0, 0, f"agy binary not found at {AGY_BIN}")
+        return AgyResult(False, conversation_id, "", 0.0, 0, f"agy binary not found at {AGY_BIN}", model_used=model)
 
     effective_prompt = prompt
     if len(prompt.encode("utf-8")) > 90_000:
@@ -287,7 +312,7 @@ async def run_agy_turn(
         "--dangerously-skip-permissions",
         "--disable-slash-commands",
         "--model",
-        cfg.model,
+        model,
         "--print-timeout",
         cfg.timeout,
         "--add-dir",
@@ -315,7 +340,7 @@ async def run_agy_turn(
             return
         while True:
             await asyncio.sleep(cfg.heartbeat_sec)
-            log(f"[ALIVE] {label} ({int(time.monotonic() - t0)}s em execução...)")
+            log(f"[ALIVE] {label} [{model}] ({int(time.monotonic() - t0)}s em execução...)")
 
     hb_task = asyncio.create_task(_heartbeat())
     try:
@@ -344,6 +369,7 @@ async def run_agy_turn(
             duration_seconds=elapsed,
             total_tokens=0,
             error=(stderr or stdout)[:400] or f"agy exited {proc.returncode}",
+            model_used=model,
         )
 
     parsed: JsonDict | None = None
@@ -362,7 +388,7 @@ async def run_agy_turn(
             parsed = None
 
     if not isinstance(parsed, dict):
-        return AgyResult(True, conversation_id, stdout, elapsed, 0)
+        return AgyResult(True, conversation_id, stdout, elapsed, 0, model_used=model)
 
     conv_id = str(parsed.get("conversation_id") or conversation_id or "") or None
     status = str(parsed.get("status", "SUCCESS")).upper()
@@ -372,7 +398,120 @@ async def run_agy_turn(
     resp = str(parsed.get("response") or "")
     ok = status in ("SUCCESS", "OK", "")
     err = "" if ok else f"agy status={status}: {resp[:300]}"
-    return AgyResult(ok=ok, conversation_id=conv_id, response=resp, duration_seconds=dur, total_tokens=tokens, error=err)
+    return AgyResult(
+        ok=ok,
+        conversation_id=conv_id,
+        response=resp,
+        duration_seconds=dur,
+        total_tokens=tokens,
+        error=err,
+        model_used=model,
+    )
+
+
+async def run_agy_turn(
+    prompt: str,
+    cfg: RunConfig,
+    qm: Any,
+    qc_mod: Any,
+    *,
+    conversation_id: str | None = None,
+    label: str = "task",
+    model: str | None = None,
+) -> AgyResult:
+    """Resilient `agy` turn with model fallback, wait-until-reset, and exponential backoff."""
+    primary = model or cfg.model
+    candidates: list[str] = qm.candidate_models(primary)
+    policy = cfg.quota_policy
+    allow_wait = policy in ("fallback-then-wait", "wait-only")
+    allow_fallback = policy in ("fallback-then-wait", "fallback-then-backoff")
+
+    tried_models_on_transient: set[str] = set()
+    transient_attempt = 0
+    quota_backoff_attempt = 0
+    last_res = AgyResult(False, conversation_id, "", 0.0, 0, "no attempts executed", model_used=primary)
+
+    while True:
+        await qm.wait_global_cooldown()
+
+        chosen = qm.pick_available_model(candidates)
+        if chosen is None:
+            if allow_wait:
+                chosen = await qm.wait_for_earliest_reset(candidates, label)
+                tried_models_on_transient.clear()
+                transient_attempt = 0
+            elif quota_backoff_attempt < cfg.max_retries:
+                backoff = qm.compute_backoff(quota_backoff_attempt, last_res.error)
+                quota_backoff_attempt += 1
+                log(
+                    f"[QUOTA-BACKOFF] {label}: all buckets exhausted; attempt {quota_backoff_attempt}/{cfg.max_retries} "
+                    f"sleeping {backoff:.0f}s..."
+                )
+                await qm.trigger_global_cooldown(backoff, f"{label} quota backoff")
+                await asyncio.sleep(backoff)
+                chosen = candidates[min(quota_backoff_attempt - 1, len(candidates) - 1)]
+            else:
+                return AgyResult(
+                    False,
+                    conversation_id,
+                    last_res.response,
+                    last_res.duration_seconds,
+                    last_res.total_tokens,
+                    f"All quota buckets exhausted after {quota_backoff_attempt} backoff retries: {last_res.error}",
+                    model_used=last_res.model_used or primary,
+                )
+
+        if chosen != primary:
+            log(f"[MODEL] {label}: using fallback '{chosen}' (primary='{primary}')")
+
+        res = await _exec_agy_once(prompt, cfg, conversation_id=conversation_id, label=label, model=chosen)
+        if res.ok:
+            return res
+
+        last_res = res
+        err_kind = qc_mod.classify_agy_error(res.error)
+
+        if err_kind == "quota":
+            await qm.mark_bucket_exhausted(chosen, res.error)
+            if allow_fallback:
+                nxt = qm.pick_available_model(candidates)
+                if nxt is not None and nxt != chosen:
+                    log(f"[FALLBACK] {label}: quota hit on '{chosen}' -> switching to '{nxt}'")
+                    continue
+            if allow_wait:
+                continue
+            if quota_backoff_attempt < cfg.max_retries:
+                backoff = qm.compute_backoff(quota_backoff_attempt, res.error)
+                quota_backoff_attempt += 1
+                log(f"[QUOTA-BACKOFF] {label}: retry {quota_backoff_attempt}/{cfg.max_retries} in {backoff:.0f}s ({res.error[:120]})")
+                await qm.trigger_global_cooldown(backoff, f"{label} quota")
+                await asyncio.sleep(backoff)
+                continue
+            return res
+
+        if err_kind == "transient":
+            if transient_attempt < cfg.max_retries:
+                backoff = qm.compute_backoff(transient_attempt, res.error)
+                transient_attempt += 1
+                log(
+                    f"[RETRY] {label} [{chosen}]: transient error (attempt {transient_attempt}/{cfg.max_retries}), "
+                    f"backoff {backoff:.0f}s: {res.error[:140]}"
+                )
+                await qm.trigger_global_cooldown(min(backoff, 30.0), f"{label} transient")
+                await asyncio.sleep(backoff)
+                continue
+            tried_models_on_transient.add(chosen)
+            if allow_fallback:
+                remaining = [m for m in candidates if m not in tried_models_on_transient]
+                nxt = qm.pick_available_model(remaining)
+                if nxt is not None:
+                    log(f"[FALLBACK] {label}: '{chosen}' failed {cfg.max_retries} transient retries -> switching to '{nxt}'")
+                    transient_attempt = 0
+                    continue
+            return res
+
+        # Fatal (non-quota, non-transient) error
+        return res
 
 
 # =============================================================================
@@ -385,11 +524,16 @@ async def run_unit_blueprint(
     act: JsonDict,
     u: JsonDict,
     cfg: RunConfig,
+    qm: Any,
+    qc_mod: Any,
+    cache: Any,
 ) -> JsonDict:
     out_path = str(unit_bp_path(u))
-    if not cfg.force and os.path.exists(out_path) and os.path.getsize(out_path) > 1500:
-        log(f"[SKIP]  P1 BP  {u['id']} ({os.path.getsize(out_path):,} B)")
-        return {"status": "skipped", "bytes": os.path.getsize(out_path), "tokens": 0}
+    in_hash = qc_mod.compute_input_hash("bp", [u["src_path"]])
+    hit = cache.check_hit(u["id"], "bp", input_hash=in_hash, output_path=out_path, min_bytes=1500, force=cfg.force)
+    if hit is not None:
+        log(f"[CACHE] P1 BP  {u['id']} ({hit.get('output_bytes', 0):,} B, 0 tok)")
+        return {"status": "cached", "bytes": hit.get("output_bytes", 0), "tokens": 0, "model_used": hit.get("model_used", "")}
 
     pos_hint: list[str] = []
     if u["is_first_in_chapter"]:
@@ -432,17 +576,29 @@ Após salvar `{out_path}`, responda em 1 linha confirmando o caminho e tamanho."
 
     before_mt = os.path.getmtime(out_path) if os.path.exists(out_path) else 0.0
     log(f"[START] P1 BP  {u['id']} ({Path(str(u['cache_path'])).name}, {u['words']:,}w)")
-    res = await run_agy_turn(prompt, cfg, label=f"P1_BP_{u['id']}")
+    res = await run_agy_turn(prompt, cfg, qm, qc_mod, label=f"P1_BP_{u['id']}", model=cfg.model_bp)
     if not res.ok:
         log(f"[ERR]   P1 BP  {u['id']}: {res.error}")
-        return {"status": "failed", "error": res.error, "tokens": res.total_tokens}
+        return {"status": "failed", "error": res.error, "tokens": res.total_tokens, "model_used": res.model_used}
     found = recover_file(out_path, res.conversation_id, f"{u['id']}_bp", before_mt)
     sz = os.path.getsize(found) if found else 0
     if sz < 1200:
         log(f"[ERR]   P1 BP  {u['id']}: blueprint too small ({sz} B)")
-        return {"status": "failed", "error": f"Blueprint too small ({sz} B)", "tokens": res.total_tokens}
-    log(f"[DONE]  P1 BP  {u['id']}: {sz:,} B ({res.duration_seconds:.0f}s, {res.total_tokens:,} tok)")
-    return {"status": "ok", "bytes": sz, "tokens": res.total_tokens}
+        return {"status": "failed", "error": f"Blueprint too small ({sz} B)", "tokens": res.total_tokens, "model_used": res.model_used}
+    bp_words = len(Path(found).read_text(encoding="utf-8").split()) if found else 0
+    cache.write_entry(
+        u["id"],
+        "bp",
+        input_hash=in_hash,
+        output_path=out_path,
+        model_used=res.model_used,
+        conversation_id=res.conversation_id,
+        tokens=res.total_tokens,
+        words=bp_words,
+        quality_ok=True,
+    )
+    log(f"[DONE]  P1 BP  {u['id']}: {sz:,} B [{res.model_used}] ({res.duration_seconds:.0f}s, {res.total_tokens:,} tok)")
+    return {"status": "ok", "bytes": sz, "tokens": res.total_tokens, "model_used": res.model_used}
 
 
 # =============================================================================
@@ -455,17 +611,21 @@ async def run_s1(
     act: JsonDict,
     u: JsonDict,
     cfg: RunConfig,
+    qm: Any,
+    qc_mod: Any,
+    cache: Any,
 ) -> JsonDict:
     out_path = str(u["s1_path"])
     src_w = int(u["words"])
     min_words = max(1600, int(src_w * 1.05))
-    if not cfg.force and os.path.exists(out_path):
-        w = len(Path(out_path).read_text(encoding="utf-8").split())
-        if w >= min_words:
-            log(f"[SKIP]  P2 S1  {u['id']} ({w:,}w)")
-            return {"status": "skipped", "words": w, "tokens": 0}
-
     bp_path = unit_bp_path(u)
+    in_files: list[Any] = [u["src_path"]] + ([bp_path] if bp_path.exists() else [])
+    in_hash = qc_mod.compute_input_hash("s1", in_files)
+    hit = cache.check_hit(u["id"], "s1", input_hash=in_hash, output_path=out_path, min_words=min_words, force=cfg.force)
+    if hit is not None:
+        log(f"[CACHE] P2 S1  {u['id']} ({hit.get('words', 0):,}w, 0 tok)")
+        return {"status": "cached", "words": hit.get("words", 0), "tokens": 0, "model_used": hit.get("model_used", "")}
+
     bp_line = f"2. Micro-blueprint desta unidade: `{bp_path}`\n" if bp_path.exists() else ""
     nums, acrs = extract_checklist(str(u["src_path"]))
     target_lo = int(src_w * 1.20)
@@ -498,16 +658,16 @@ Após salvar `{out_path}`, responda em 1 linha confirmando caminho e contagem de
 
     before_mt = os.path.getmtime(out_path) if os.path.exists(out_path) else 0.0
     log(f"[START] P2 S1  {u['id']} ({src_w:,}w -> {target_lo:,}-{target_hi:,}w)")
-    res = await run_agy_turn(prompt, cfg, label=f"P2_S1_{u['id']}")
+    res = await run_agy_turn(prompt, cfg, qm, qc_mod, label=f"P2_S1_{u['id']}", model=cfg.model_s1)
     total_tokens = res.total_tokens
     if not res.ok:
         log(f"[ERR]   P2 S1  {u['id']}: {res.error}")
-        return {"status": "failed", "words": 0, "error": res.error, "tokens": total_tokens}
+        return {"status": "failed", "words": 0, "error": res.error, "tokens": total_tokens, "model_used": res.model_used}
 
     found = recover_file(out_path, res.conversation_id, str(u["id"]), before_mt)
     if not found:
         log(f"[ERR]   P2 S1  {u['id']}: output file missing")
-        return {"status": "failed", "words": 0, "error": "Output file missing", "tokens": total_tokens}
+        return {"status": "failed", "words": 0, "error": "Output file missing", "tokens": total_tokens, "model_used": res.model_used}
 
     txt = Path(found).read_text(encoding="utf-8")
     w = len(txt.split())
@@ -521,15 +681,27 @@ Após salvar `{out_path}`, responda em 1 linha confirmando caminho e contagem de
             f"Releia `{u['src_path']}`, restaure e expanda diretamente em `{out_path}` até pelo menos {target_lo} palavras sem em-dashes."
         )
         before_mt = os.path.getmtime(out_path) if os.path.exists(out_path) else 0.0
-        res2 = await run_agy_turn(fix_p, cfg, conversation_id=res.conversation_id, label=f"P2_S1_{u['id']}_fix")
+        res2 = await run_agy_turn(fix_p, cfg, qm, qc_mod, conversation_id=res.conversation_id, label=f"P2_S1_{u['id']}_fix", model=cfg.model_fix)
         total_tokens += res2.total_tokens
         recover_file(out_path, res2.conversation_id, str(u["id"]), before_mt)
         txt = Path(out_path).read_text(encoding="utf-8")
         w = len(txt.split())
         miss_n, miss_a = check_coverage(txt, nums, acrs)
 
-    log(f"[DONE]  P2 S1  {u['id']}: {w:,}w | miss_n={len(miss_n)} miss_a={len(miss_a)} ({total_tokens:,} tok)")
-    return {"status": "ok", "src_words": src_w, "words": w, "miss_n": len(miss_n), "miss_a": miss_a, "tokens": total_tokens}
+    cache.write_entry(
+        u["id"],
+        "s1",
+        input_hash=in_hash,
+        output_path=out_path,
+        model_used=res.model_used,
+        conversation_id=res.conversation_id,
+        tokens=total_tokens,
+        words=w,
+        quality_ok=(w >= min_words),
+        metrics={"miss_n": len(miss_n), "miss_a": miss_a},
+    )
+    log(f"[DONE]  P2 S1  {u['id']}: {w:,}w [{res.model_used}] | miss_n={len(miss_n)} miss_a={len(miss_a)} ({total_tokens:,} tok)")
+    return {"status": "ok", "src_words": src_w, "words": w, "miss_n": len(miss_n), "miss_a": miss_a, "tokens": total_tokens, "model_used": res.model_used}
 
 
 # =============================================================================
@@ -542,19 +714,23 @@ async def run_s2(
     act: JsonDict,
     u: JsonDict,
     cfg: RunConfig,
+    qm: Any,
+    qc_mod: Any,
+    cache: Any,
 ) -> JsonDict:
     in_path, out_path = str(u["s1_path"]), str(u["s2_path"])
     if not os.path.exists(in_path):
         return {"status": "failed", "error": "Missing S1", "words": 0, "tokens": 0}
     s1_w = len(Path(in_path).read_text(encoding="utf-8").split())
     min_words = max(1600, int(s1_w * 0.88))
-    if not cfg.force and os.path.exists(out_path):
-        w = len(Path(out_path).read_text(encoding="utf-8").split())
-        if w >= min_words:
-            log(f"[SKIP]  P3 S2  {u['id']} ({w:,}w)")
-            return {"status": "skipped", "words": w, "tokens": 0}
-
     bp_path = unit_bp_path(u)
+    in_files: list[Any] = [in_path] + ([bp_path] if bp_path.exists() else [])
+    in_hash = qc_mod.compute_input_hash("s2", in_files)
+    hit = cache.check_hit(u["id"], "s2", input_hash=in_hash, output_path=out_path, min_words=min_words, force=cfg.force)
+    if hit is not None:
+        log(f"[CACHE] P3 S2  {u['id']} ({hit.get('words', 0):,}w, 0 tok)")
+        return {"status": "cached", "words": hit.get("words", 0), "tokens": 0, "model_used": hit.get("model_used", "")}
+
     bp_line = f"2. Micro-blueprint desta unidade: `{bp_path}`\n" if bp_path.exists() else ""
     nums, acrs = extract_checklist(str(u["src_path"]))
     target_lo = int(s1_w * 0.95)
@@ -605,16 +781,16 @@ Após salvar `{out_path}`, responda em 1 linha confirmando caminho e contagem de
 
     before_mt = os.path.getmtime(out_path) if os.path.exists(out_path) else 0.0
     log(f"[START] P3 S2  {u['id']} ({s1_w:,}w -> {target_lo:,}-{target_hi:,}w)")
-    res = await run_agy_turn(prompt, cfg, label=f"P3_S2_{u['id']}")
+    res = await run_agy_turn(prompt, cfg, qm, qc_mod, label=f"P3_S2_{u['id']}", model=cfg.model_s2)
     total_tokens = res.total_tokens
     if not res.ok:
         log(f"[ERR]   P3 S2  {u['id']}: {res.error}")
-        return {"status": "failed", "words": 0, "error": res.error, "tokens": total_tokens}
+        return {"status": "failed", "words": 0, "error": res.error, "tokens": total_tokens, "model_used": res.model_used}
 
     found = recover_file(out_path, res.conversation_id, str(u["id"]), before_mt)
     if not found:
         log(f"[ERR]   P3 S2  {u['id']}: output file missing")
-        return {"status": "failed", "words": 0, "error": "Output file missing", "tokens": total_tokens}
+        return {"status": "failed", "words": 0, "error": "Output file missing", "tokens": total_tokens, "model_used": res.model_used}
 
     txt = Path(found).read_text(encoding="utf-8")
     w = len(txt.split())
@@ -626,15 +802,27 @@ Após salvar `{out_path}`, responda em 1 linha confirmando caminho e contagem de
             f"{', '.join(miss_a) if miss_a else 'nenhuma'}. Restaure tudo de `{in_path}` diretamente em `{out_path}` até {target_lo}+ palavras."
         )
         before_mt = os.path.getmtime(out_path) if os.path.exists(out_path) else 0.0
-        res2 = await run_agy_turn(fix_p, cfg, conversation_id=res.conversation_id, label=f"P3_S2_{u['id']}_fix")
+        res2 = await run_agy_turn(fix_p, cfg, qm, qc_mod, conversation_id=res.conversation_id, label=f"P3_S2_{u['id']}_fix", model=cfg.model_fix)
         total_tokens += res2.total_tokens
         recover_file(out_path, res2.conversation_id, str(u["id"]), before_mt)
         txt = Path(out_path).read_text(encoding="utf-8")
         w = len(txt.split())
         miss_n, miss_a = check_coverage(txt, nums, acrs)
 
-    log(f"[DONE]  P3 S2  {u['id']}: {w:,}w | miss_n={len(miss_n)} miss_a={len(miss_a)} ({total_tokens:,} tok)")
-    return {"status": "ok", "s1_words": s1_w, "words": w, "miss_n": len(miss_n), "miss_a": miss_a, "tokens": total_tokens}
+    cache.write_entry(
+        u["id"],
+        "s2",
+        input_hash=in_hash,
+        output_path=out_path,
+        model_used=res.model_used,
+        conversation_id=res.conversation_id,
+        tokens=total_tokens,
+        words=w,
+        quality_ok=(w >= min_words),
+        metrics={"miss_n": len(miss_n), "miss_a": miss_a},
+    )
+    log(f"[DONE]  P3 S2  {u['id']}: {w:,}w [{res.model_used}] | miss_n={len(miss_n)} miss_a={len(miss_a)} ({total_tokens:,} tok)")
+    return {"status": "ok", "s1_words": s1_w, "words": w, "miss_n": len(miss_n), "miss_a": miss_a, "tokens": total_tokens, "model_used": res.model_used}
 
 
 # =============================================================================
@@ -647,19 +835,23 @@ async def run_s3(
     act: JsonDict,
     u: JsonDict,
     cfg: RunConfig,
+    qm: Any,
+    qc_mod: Any,
+    cache: Any,
 ) -> JsonDict:
     in_path, out_path = str(u["s2_path"]), str(u["s3_path"])
     if not os.path.exists(in_path):
         return {"status": "failed", "error": "Missing S2", "words": 0, "tokens": 0}
     s2_w = len(Path(in_path).read_text(encoding="utf-8").split())
     min_words = max(1600, int(s2_w * 0.95))
-    if not cfg.force and os.path.exists(out_path):
-        w = len(Path(out_path).read_text(encoding="utf-8").split())
-        if w >= min_words:
-            log(f"[SKIP]  P4 S3  {u['id']} ({w:,}w)")
-            return {"status": "skipped", "words": w, "tokens": 0}
-
     bp_path = unit_bp_path(u)
+    in_files: list[Any] = [in_path] + ([bp_path] if bp_path.exists() else [])
+    in_hash = qc_mod.compute_input_hash("s3", in_files)
+    hit = cache.check_hit(u["id"], "s3", input_hash=in_hash, output_path=out_path, min_words=min_words, force=cfg.force)
+    if hit is not None:
+        log(f"[CACHE] P4 S3  {u['id']} ({hit.get('words', 0):,}w, 0 tok)")
+        return {"status": "cached", "words": hit.get("words", 0), "tokens": 0, "model_used": hit.get("model_used", "")}
+
     bp_line = f"2. Micro-blueprint desta unidade (slides, âncoras, costuras): `{bp_path}`\n" if bp_path.exists() else ""
     nums, acrs = extract_checklist(str(u["src_path"]))
     target_lo = int(s2_w * 1.05)
@@ -709,16 +901,16 @@ Após salvar `{out_path}`, responda em 1 linha confirmando caminho e contagem de
 
     before_mt = os.path.getmtime(out_path) if os.path.exists(out_path) else 0.0
     log(f"[START] P4 S3  {u['id']} ({s2_w:,}w -> {target_lo:,}-{target_hi:,}w)")
-    res = await run_agy_turn(prompt, cfg, label=f"P4_S3_{u['id']}")
+    res = await run_agy_turn(prompt, cfg, qm, qc_mod, label=f"P4_S3_{u['id']}", model=cfg.model_s3)
     total_tokens = res.total_tokens
     if not res.ok:
         log(f"[ERR]   P4 S3  {u['id']}: {res.error}")
-        return {"status": "failed", "words": 0, "error": res.error, "tokens": total_tokens}
+        return {"status": "failed", "words": 0, "error": res.error, "tokens": total_tokens, "model_used": res.model_used}
 
     found = recover_file(out_path, res.conversation_id, str(u["id"]), before_mt)
     if not found:
         log(f"[ERR]   P4 S3  {u['id']}: output file missing")
-        return {"status": "failed", "words": 0, "error": "Output file missing", "tokens": total_tokens}
+        return {"status": "failed", "words": 0, "error": "Output file missing", "tokens": total_tokens, "model_used": res.model_used}
 
     txt = Path(found).read_text(encoding="utf-8")
     w = len(txt.split())
@@ -733,7 +925,7 @@ Após salvar `{out_path}`, responda em 1 linha confirmando caminho e contagem de
             f"Corrija cirurgicamente em `{out_path}` com `edit_file` (e complete se faltaram palavras/siglas de `{in_path}`)."
         )
         before_mt = os.path.getmtime(out_path) if os.path.exists(out_path) else 0.0
-        res2 = await run_agy_turn(fix_p, cfg, conversation_id=res.conversation_id, label=f"P4_S3_{u['id']}_fix")
+        res2 = await run_agy_turn(fix_p, cfg, qm, qc_mod, conversation_id=res.conversation_id, label=f"P4_S3_{u['id']}_fix", model=cfg.model_fix)
         total_tokens += res2.total_tokens
         recover_file(out_path, res2.conversation_id, str(u["id"]), before_mt)
         txt = Path(out_path).read_text(encoding="utf-8")
@@ -741,8 +933,20 @@ Após salvar `{out_path}`, responda em 1 linha confirmando caminho e contagem de
         errs = check_tts_hygiene(txt)
         miss_n, miss_a = check_coverage(txt, nums, acrs)
 
-    log(f"[DONE]  P4 S3  {u['id']}: {w:,}w | errs={len(errs)} miss_n={len(miss_n)} miss_a={len(miss_a)} ({total_tokens:,} tok)")
-    return {"status": "ok", "s2_words": s2_w, "words": w, "errs": len(errs), "miss_a": miss_a, "tokens": total_tokens}
+    cache.write_entry(
+        u["id"],
+        "s3",
+        input_hash=in_hash,
+        output_path=out_path,
+        model_used=res.model_used,
+        conversation_id=res.conversation_id,
+        tokens=total_tokens,
+        words=w,
+        quality_ok=(w >= min_words),
+        metrics={"errs": len(errs), "miss_n": len(miss_n), "miss_a": miss_a},
+    )
+    log(f"[DONE]  P4 S3  {u['id']}: {w:,}w [{res.model_used}] | errs={len(errs)} miss_n={len(miss_n)} miss_a={len(miss_a)} ({total_tokens:,} tok)")
+    return {"status": "ok", "s2_words": s2_w, "words": w, "errs": len(errs), "miss_a": miss_a, "tokens": total_tokens, "model_used": res.model_used}
 
 
 # =============================================================================
@@ -759,6 +963,9 @@ async def run_one_cache_json(
     auditor: Any,
     cfg: RunConfig,
     sem: asyncio.Semaphore,
+    qm: Any,
+    qc_mod: Any,
+    cache: Any,
 ) -> JsonDict:
     cache_name = Path(str(u["cache_path"])).name
     async with sem:
@@ -776,50 +983,101 @@ async def run_one_cache_json(
         }
 
         if "bp" in cfg.stages:
-            r_bp = await run_unit_blueprint(global_spine, ssot_map, ch, act, u, cfg)
+            r_bp = await run_unit_blueprint(global_spine, ssot_map, ch, act, u, cfg, qm, qc_mod, cache)
             report["bp"] = r_bp
+            await qm.report_stage_progress(
+                f"BP {u['id']}",
+                tokens=int(r_bp.get("tokens", 0)),
+                from_cache=(r_bp["status"] == "cached"),
+                model=str(r_bp.get("model_used") or cfg.model_bp),
+            )
             if r_bp["status"] == "failed":
                 return report
 
         if "s1" in cfg.stages:
-            r_s1 = await run_s1(global_spine, ssot_map, ch, act, u, cfg)
+            r_s1 = await run_s1(global_spine, ssot_map, ch, act, u, cfg, qm, qc_mod, cache)
             report["s1"] = r_s1
+            await qm.report_stage_progress(
+                f"S1 {u['id']}",
+                tokens=int(r_s1.get("tokens", 0)),
+                from_cache=(r_s1["status"] == "cached"),
+                model=str(r_s1.get("model_used") or cfg.model_s1),
+            )
             if r_s1["status"] == "failed":
                 return report
 
         if "s2" in cfg.stages:
-            r_s2 = await run_s2(global_spine, ssot_map, ch, act, u, cfg)
+            r_s2 = await run_s2(global_spine, ssot_map, ch, act, u, cfg, qm, qc_mod, cache)
             report["s2"] = r_s2
+            await qm.report_stage_progress(
+                f"S2 {u['id']}",
+                tokens=int(r_s2.get("tokens", 0)),
+                from_cache=(r_s2["status"] == "cached"),
+                model=str(r_s2.get("model_used") or cfg.model_s2),
+            )
             if r_s2["status"] == "failed":
                 return report
 
         if "s3" in cfg.stages:
-            r_s3 = await run_s3(global_spine, ssot_map, ch, act, u, cfg)
+            r_s3 = await run_s3(global_spine, ssot_map, ch, act, u, cfg, qm, qc_mod, cache)
             report["s3"] = r_s3
+            await qm.report_stage_progress(
+                f"S3 {u['id']}",
+                tokens=int(r_s3.get("tokens", 0)),
+                from_cache=(r_s3["status"] == "cached"),
+                model=str(r_s3.get("model_used") or cfg.model_s3),
+            )
             if r_s3["status"] == "failed":
                 return report
 
         if "audit" in cfg.stages and os.path.exists(str(u["s3_path"])):
             OUT_UNITS_DIR.mkdir(parents=True, exist_ok=True)
             LOGS_DIR.mkdir(parents=True, exist_ok=True)
-            s3_txt = Path(str(u["s3_path"])).read_text(encoding="utf-8").strip() + "\n"
             final_unit_path = OUT_UNITS_DIR / f"{u['id']}-teleprompter.md"
-            final_unit_path.write_text(s3_txt, encoding="utf-8")
-
-            audit_res: JsonDict = auditor.audit_text(
-                s3_txt,
-                Path(str(u["src_path"])).read_text(encoding="utf-8"),
-                u["id"],
-            )
             audit_path = LOGS_DIR / f"audit_{u['id']}.json"
-            audit_path.write_text(json.dumps(audit_res, ensure_ascii=False, indent=2), encoding="utf-8")
-            report["output_path"] = str(final_unit_path)
-            report["audit"] = {k: v for k, v in audit_res.items() if k != "issues"}
-            log(
-                f"[READY] {final_unit_path.name} ({audit_res['words']:,}w | "
-                f"headings={audit_res['headings']} | issues={audit_res['total_issues']} | "
-                f"miss_acronyms={len(audit_res['missing_acronyms'])})"
+            audit_in_hash = qc_mod.compute_input_hash("audit", [u["s3_path"], u["src_path"]])
+            audit_hit = cache.check_hit(
+                u["id"],
+                "audit",
+                input_hash=audit_in_hash,
+                output_path=final_unit_path,
+                min_bytes=100,
+                force=cfg.force,
             )
+            if audit_hit is not None and audit_path.exists():
+                audit_res = json.loads(audit_path.read_text(encoding="utf-8"))
+                report["output_path"] = str(final_unit_path)
+                report["audit"] = {k: v for k, v in audit_res.items() if k != "issues"}
+                log(f"[CACHE] AUDIT  {final_unit_path.name} ({audit_res.get('words', 0):,}w | issues={audit_res.get('total_issues', 0)})")
+            else:
+                s3_txt = Path(str(u["s3_path"])).read_text(encoding="utf-8").strip() + "\n"
+                final_unit_path.write_text(s3_txt, encoding="utf-8")
+
+                audit_res = auditor.audit_text(
+                    s3_txt,
+                    Path(str(u["src_path"])).read_text(encoding="utf-8"),
+                    u["id"],
+                )
+                audit_path.write_text(json.dumps(audit_res, ensure_ascii=False, indent=2), encoding="utf-8")
+                cache.write_entry(
+                    u["id"],
+                    "audit",
+                    input_hash=audit_in_hash,
+                    output_path=final_unit_path,
+                    words=int(audit_res.get("words", 0)),
+                    quality_ok=True,
+                    metrics={
+                        "total_issues": audit_res.get("total_issues", 0),
+                        "missing_acronyms": audit_res.get("missing_acronyms", []),
+                    },
+                )
+                report["output_path"] = str(final_unit_path)
+                report["audit"] = {k: v for k, v in audit_res.items() if k != "issues"}
+                log(
+                    f"[READY] {final_unit_path.name} ({audit_res['words']:,}w | "
+                    f"headings={audit_res['headings']} | issues={audit_res['total_issues']} | "
+                    f"miss_acronyms={len(audit_res['missing_acronyms'])})"
+                )
 
         return report
 
@@ -827,11 +1085,12 @@ async def run_one_cache_json(
 async def run_pipeline(cfg: RunConfig) -> JsonDict:
     prep = _load_sibling_module(PREPARE_SCRIPT, "prepare_manifest")
     auditor = _load_sibling_module(ASSEMBLE_SCRIPT, "assemble_and_audit")
+    qc_mod = _load_sibling_module(QUOTA_CACHE_SCRIPT, "quota_and_cache")
 
     if not MANIFEST_PATH.exists():
         prep.build_manifest(refresh_ssot=cfg.refresh_ssot)
     elif cfg.refresh_ssot and not cfg.dry_run:
-        prep.sync_ssot(refresh=True, force=True)
+        prep.sync_ssot(refresh=True, force=cfg.force_refresh_ssot)
 
     manifest: JsonDict = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     global_spine: str = str(manifest["global_spine"])
@@ -856,24 +1115,48 @@ async def run_pipeline(cfg: RunConfig) -> JsonDict:
     if not queue:
         raise ValueError("No `.cache/*.json` units matched the provided filters.")
 
+    cache = qc_mod.StageCache(STAGE_CACHE_DIR, mode=cfg.cache_mode)
+    policy_cfg = qc_mod.QuotaPolicyConfig(
+        policy=cfg.quota_policy,
+        fallback_models=cfg.fallback_models,
+        max_retries=cfg.max_retries,
+        backoff_base_sec=cfg.backoff_base_sec,
+        backoff_max_sec=cfg.backoff_max_sec,
+        quota_min_pct=cfg.quota_min_pct,
+    )
+    qm = qc_mod.QuotaManager(agy_bin=AGY_BIN, policy_cfg=policy_cfg, log_fn=log)
+
     log(
-        f"[INIT] Mode=per-cache-JSON | Backend=agy ({AGY_BIN}) | Model={cfg.model} | "
+        f"[INIT] Mode=per-cache-JSON | Backend=agy ({AGY_BIN}) | "
+        f"Models(bp={cfg.model_bp}, s1={cfg.model_s1}, s2={cfg.model_s2}, s3={cfg.model_s3}, fix={cfg.model_fix}) | "
+        f"QuotaPolicy={cfg.quota_policy} (max_retries={cfg.max_retries}, backoff={cfg.backoff_base_sec:g}..{cfg.backoff_max_sec:g}s) | "
+        f"Cache={cfg.cache_mode} ({STAGE_CACHE_DIR.name}/) | "
         f"Queue={len(queue)}/{manifest['total_units']} JSONs | Stages={sorted(cfg.stages)} | "
         f"Concurrency={cfg.concurrency} | Heartbeat={cfg.heartbeat_sec}s | RefreshSSOT={cfg.refresh_ssot} | DryRun={cfg.dry_run}"
     )
 
     if cfg.dry_run:
         for i, (ch, act, u) in enumerate(queue, start=1):
-            bp_ok = unit_bp_path(u).exists()
-            s1_ok = Path(str(u["s1_path"])).exists()
-            s2_ok = Path(str(u["s2_path"])).exists()
-            s3_ok = Path(str(u["s3_path"])).exists()
-            flags = f"BP={'OK' if bp_ok else '..'} S1={'OK' if s1_ok else '..'} S2={'OK' if s2_ok else '..'} S3={'OK' if s3_ok else '..'}"
+            def _st(st_name: str, path: Path) -> str:
+                if cache.read_entry(u["id"], st_name) is not None and path.exists():
+                    return "C "
+                return "OK" if path.exists() else ".."
+
+            flags = (
+                f"BP={_st('bp', unit_bp_path(u))} "
+                f"S1={_st('s1', Path(str(u['s1_path'])))} "
+                f"S2={_st('s2', Path(str(u['s2_path'])))} "
+                f"S3={_st('s3', Path(str(u['s3_path'])))}"
+            )
             print(
                 f"  {i:3d}. {Path(str(u['cache_path'])).name:18s} -> {u['id']:26s} | "
                 f"Ato {act['act_roman']:3s} Cap {ch['ch_num']} | {u['words']:4,d}w | {flags}"
             )
         return {"dry_run": True, "queue": len(queue)}
+
+    qm.precheck_usage()
+    llm_stages_count = len([s for s in ("bp", "s1", "s2", "s3") if s in cfg.stages])
+    qm.set_total_stages(len(queue) * llm_stages_count)
 
     BLUEPRINTS_DIR.mkdir(parents=True, exist_ok=True)
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
@@ -883,7 +1166,7 @@ async def run_pipeline(cfg: RunConfig) -> JsonDict:
     results = list(
         await asyncio.gather(
             *(
-                run_one_cache_json(i, len(queue), global_spine, ssot_map, ch, act, u, auditor, cfg, sem)
+                run_one_cache_json(i, len(queue), global_spine, ssot_map, ch, act, u, auditor, cfg, sem, qm, qc_mod, cache)
                 for i, (ch, act, u) in enumerate(queue, start=1)
             )
         )
@@ -892,6 +1175,15 @@ async def run_pipeline(cfg: RunConfig) -> JsonDict:
     summary: JsonDict = {
         "mode": "per-cache-json",
         "model": cfg.model,
+        "quota_policy": cfg.quota_policy,
+        "cache_mode": cfg.cache_mode,
+        "stage_models": {
+            "bp": cfg.model_bp,
+            "s1": cfg.model_s1,
+            "s2": cfg.model_s2,
+            "s3": cfg.model_s3,
+            "fix": cfg.model_fix,
+        },
         "stages": sorted(cfg.stages),
         "processed": len(results),
         "results": results,
@@ -929,11 +1221,41 @@ def parse_args() -> RunConfig:
         help="Comma-separated pipelines per JSON: bp,s1,s2,s3,audit (default: all 5)",
     )
     parser.add_argument("--concurrency", type=int, default=2, help="Concurrent `.cache` JSON files running in parallel (default: 2)")
-    parser.add_argument("--model", type=str, default=DEFAULT_MODEL, help=f"Antigravity model ID (default: {DEFAULT_MODEL})")
+    parser.add_argument("--model", type=str, default=DEFAULT_MODEL, help=f"Fallback Antigravity model ID (default: {DEFAULT_MODEL})")
+    parser.add_argument("--model-bp", type=str, default=DEFAULT_STAGE_MODELS["bp"], help=f"Model for BP stage (default: {DEFAULT_STAGE_MODELS['bp']})")
+    parser.add_argument("--model-s1", type=str, default=DEFAULT_STAGE_MODELS["s1"], help=f"Model for S1 stage (default: {DEFAULT_STAGE_MODELS['s1']})")
+    parser.add_argument("--model-s2", type=str, default=DEFAULT_STAGE_MODELS["s2"], help=f"Model for S2 stage (default: {DEFAULT_STAGE_MODELS['s2']})")
+    parser.add_argument("--model-s3", type=str, default=DEFAULT_STAGE_MODELS["s3"], help=f"Model for S3 stage (default: {DEFAULT_STAGE_MODELS['s3']})")
+    parser.add_argument("--model-fix", type=str, default=DEFAULT_STAGE_MODELS["fix"], help=f"Model for auto-repair turns (default: {DEFAULT_STAGE_MODELS['fix']})")
+    parser.add_argument(
+        "--quota-policy",
+        type=str,
+        choices=("fallback-then-wait", "wait-only", "backoff-only", "fallback-then-backoff"),
+        default="fallback-then-wait",
+        help="Quota exhaustion strategy: fallback-then-wait (default), wait-only, backoff-only, or fallback-then-backoff",
+    )
+    parser.add_argument(
+        "--fallback-models",
+        type=str,
+        default="",
+        help="Comma-separated fallback models overriding defaults (use 'none' to disable fallback)",
+    )
+    parser.add_argument("--max-retries", type=int, default=4, help="Max transient/backoff retries per model (default: 4)")
+    parser.add_argument("--backoff-base", type=float, default=15.0, help="Initial exponential backoff seconds (default: 15.0)")
+    parser.add_argument("--backoff-max", type=float, default=180.0, help="Max exponential backoff seconds (default: 180.0)")
+    parser.add_argument("--quota-min-pct", type=float, default=2.0, help="Remaining %% threshold in `agy usage` to treat bucket as exhausted (default: 2.0)")
+    parser.add_argument(
+        "--cache-mode",
+        type=str,
+        choices=("strict", "relaxed", "off"),
+        default="strict",
+        help="Stage `.cache/` mode: strict (content-hashed inputs, default), relaxed (trust existing valid outputs), off",
+    )
     parser.add_argument("--timeout", type=str, default="25m", help="Per-turn `agy --print-timeout` (default: 25m)")
     parser.add_argument("--heartbeat", type=int, default=45, help="Seconds between [ALIVE] progress logs (0 disables; default: 45)")
     parser.add_argument("--no-refresh-ssot", action="store_true", help="Skip refreshing the 4 SSOT docs live from Google Docs")
-    parser.add_argument("--force", action="store_true", help="Re-run stages even when outputs already exist")
+    parser.add_argument("--force-refresh-ssot", action="store_true", help="Force live SSOT pull even if cached `ssot/` is < 6h old")
+    parser.add_argument("--force", action="store_true", help="Re-run stages even when `.cache/` or outputs already exist")
     parser.add_argument("--dry-run", action="store_true", help="List `.cache` JSON queue and stage status without calling agy")
     ns = parser.parse_args()
 
@@ -943,6 +1265,14 @@ def parse_args() -> RunConfig:
     if invalid:
         raise SystemExit(f"Invalid stage(s): {sorted(invalid)}. Valid: {list(DEFAULT_STAGES)}")
 
+    fb_raw = ns.fallback_models.strip()
+    if fb_raw.lower() == "none":
+        fallback_models: tuple[str, ...] | None = ()
+    elif fb_raw:
+        fallback_models = tuple(m.strip() for m in fb_raw.split(",") if m.strip())
+    else:
+        fallback_models = None
+
     return RunConfig(
         chapters=ns.chapters.strip(),
         cache_filter=cache_filter,
@@ -951,11 +1281,24 @@ def parse_args() -> RunConfig:
         stages=stages,
         concurrency=max(1, ns.concurrency),
         model=ns.model.strip(),
+        model_bp=ns.model_bp.strip(),
+        model_s1=ns.model_s1.strip(),
+        model_s2=ns.model_s2.strip(),
+        model_s3=ns.model_s3.strip(),
+        model_fix=ns.model_fix.strip(),
         timeout=ns.timeout.strip(),
         heartbeat_sec=max(0, ns.heartbeat),
         refresh_ssot=not ns.no_refresh_ssot,
+        force_refresh_ssot=ns.force_refresh_ssot,
         force=ns.force,
         dry_run=ns.dry_run,
+        quota_policy=ns.quota_policy,
+        fallback_models=fallback_models,
+        max_retries=max(0, ns.max_retries),
+        backoff_base_sec=max(1.0, ns.backoff_base),
+        backoff_max_sec=max(5.0, ns.backoff_max),
+        quota_min_pct=max(0.0, ns.quota_min_pct),
+        cache_mode=ns.cache_mode,
     )
 
 

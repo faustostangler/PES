@@ -25,8 +25,8 @@ Every article must be delivered in Markdown following this exact structure:
 ```
 #### [smart-chip]Hard Structural Boundaries
 
-- **Length**: **2,000 to 3,000 editorial words** (\~55–75 paragraphs).
-- **Paragraph Breath & Aphoristic Closer**: **1 to 3 sentences per paragraph** (target **30–50 words**). Break any paragraph exceeding 4 lines. Close key pivot/turn paragraphs (roughly 1 every 3–4 paragraphs) sometimes with a **Hammer Sentence / Aphoristic Closer** (3–8 words, synthetic or dry-ironic, condensing the paragraph's mechanism without binary contrasts or em-dashes).
+- **Length**: **2,000 to 5,500 editorial words** (\~55–75 paragraphs).
+- **Paragraph Breath & Aphoristic Closer**: **1 to 3 sentences per paragraph** (target **30–55words**). Break any paragraph exceeding 4 lines. Close key pivot/turn paragraphs (roughly 1 every 3–4 paragraphs) sometimes with a **Hammer Sentence / Aphoristic Closer** (3–8 words, synthetic or dry-ironic, condensing the paragraph's mechanism without binary contrasts or em-dashes).
 - **100% White-Label**: Never attach a channel name, creator name, course pitch, or video artifact (`"neste vídeo"`, `"na tela"`, `"QR code"`, `"comenta aqui"`, `"deixa o like"`).
 
 ---
@@ -37,9 +37,9 @@ Every generated article must hit these empirical targets:
 
 | **Metric** | **Target** | **Operational Rule** |
 | --- | --- | --- |
-| **Total Word Count** | 2,000 – 3,000 words | Full 5-act investigative depth; never rush the ending. |
-| **Sentence Length** | \~18 – 22 words average | Alternate explanatory sentences (22–28w) with **Hammer Sentences / Aphoristic Closers (3–8w)** (synthetic or dry-ironic, 1 every 3–4 paragraphs). |
-| **Paragraph Length** | 1 – 3 sentences (\~35–45w) | High vertical scroll velocity; zero walls of text. |
+| **Total Word Count** | 2,000 – 5,500 words | Full 5-act investigative depth; never rush the ending. |
+| **Sentence Length** | \~16 – 22 words average | Alternate explanatory sentences (22–28w) with **Hammer Sentences / Aphoristic Closers (3–8w)** (synthetic or dry-ironic, 1 every 3–4 paragraphs). |
+| **Paragraph Length** | 1 – 3 sentences (\~30–55w) | High vertical scroll velocity; zero walls of text. |
 | **Empirical Density** | 15 – 20 numeric tokens / 1k words | At least 1 concrete `%`, `R$`, year, law number, or sample count every 2 paragraphs. |
 | **Human-Scale Conversion** | Mandatory on macro/abstract stats | Immediately translate `%` or billions into domestic units (grams per 500g bag, R$ per R$ 100 spent, 1 job per 215 residents). |
 | **Pivot Questions** | 5 – 7 across the article | Placed as `## H2` headings or pre-`## H2` cliffhangers. |
@@ -61,21 +61,27 @@ Classify the user's topic or dossier into **1 of the 5 Sub-Archetypes** and read
 1. **Sub-Arquétipo 4 — Diagnóstico Urbano, Fiscal ou Geopolítico**: Postcard myth or fiscal shock vs. internal budget/demographic anatomy, elite-vs-citizen asymmetry, exodus routes, and systemic diagnosis.
 1. **Sub-Arquétipo 5 — Disrupção Setorial e Fim de uma Era**: Old cultural ritual vs. sudden economic/behavioral breakdown, real company bottlenecks, stopgap fixes, margin trap, and new equilibrium.
 
-**Boundary Note**: For deep science, physics, chemistry, biology, mathematics, or engineering historical thrillers, use the dedicated **veritassium-telling** skill instead.
+**Boundary Note**: For deep science, physics, chemistry, biology, mathematics, or engineering historical thrillers, use the dedicated **veritassium-telling** skill instead, in [https://docs.google.com/document/d/1M5dC\_9We\_AuGrUpKZIwzMZsDx8qSESMdW9ruMgSBN8I/edit?tab=t.0](https://docs.google.com/document/d/1M5dC_9We_AuGrUpKZIwzMZsDx8qSESMdW9ruMgSBN8I/edit?tab=t.0) 
 
-#### Stage 2 — Mandatory Anti-Hallucination Research (`search_web`)
+#### Stage 2 — Mandatory Anti-Hallucination Primary Research (`search_web`)
 
-Execute in **Dual Mode**:
+Execute in Dual Mode before outlining or writing: \* Topic Only Mode: Run a structured `search\_web` battery to collect all applicable empirical and technical pillars below. \* Dossier / Transcript Mode: Extract all verified facts from the provided material, then run targeted `search\_web` queries to fill any missing pillar or update outdated figures.
 
-- **Topic-Only Mode**: Run a structured `search_web` battery *before* outlining to collect all 5 empirical pillars:
-    1. **Exact Statutory/Technical Norms**: Law number, resolution, or standard with year and numeric threshold (e.g., `IN MAPA nº 1/2012`, `Lei nº 10.273/2001`).
-    1. **Official Enforcement & Cases**: Named operations, recalls, court rulings, or corporate filings with dates and seized/lost volumes.
-    1. **Quantitative Studies**: Academic papers, university tests, or sector surveys with exact `%` and sample sizes (`n`).
-    1. **Named Authorities**: Direct quotes or documented positions with **Full Name + Role + Institution + Year**.
-    1. **International / Physical Benchmark**: Concrete comparison across 2–3 countries or boundary conditions.
-- **Dossier / Transcript Mode**: Extract all verified facts from the provided material, then run targeted `search_web` queries to fill any missing pillar above or update outdated numbers.
+Collect these 6 unified empirical pillars:
 
-**Zero Fabrication Rule**: Never invent a statistic, law number, brand recall, or quote. Never use anonymous weasel phrases (`"especialistas dizem"`, `"estudos mostram"` without naming who, where, and when).
+**1. Exact Chronology, Context, and Statutory/Technical Norms:** Years, months, cities, laboratories, budgets, key secondary actors, law numbers, resolutions, or technical standards with year and numeric thresholds (e.g., IN MAPA nº 1/2012, Lei nº 10.273/2001).
+
+**2. Official Enforcement, Cases, and Stakes:** Named operations, recalls, court rulings, corporate filings with dates and seized/lost volumes, institutional rejections, demotions, or existential risks.
+
+**3. Named Authorities and Primary Quotes:** Direct documented quotes or positions from protagonists, witnesses, or domain authorities with Full Name + Role + Institution + Year.
+
+**4. Quantitative Studies and Hard Magnitudes:** Academic papers, university tests, or sector surveys with exact percentages and sample sizes (n), combined with physical or technical parameters (temperatures, forces, pH thresholds, defect densities, error tolerances, and risk probabilities).
+
+**5. Escalating Technical Barriers:** 3 exact physical, chemical, biological, or mathematical mechanisms specifying why conventional materials, equations, or processes failed.
+
+**6. International Benchmark and Modern Global Impact:** Concrete comparisons across 2 to 3 countries or boundary conditions, regulatory or scientific outcomes (e.g., Nobel prizes, norm changes), market scale, and current frontier applications.
+
+Zero Fabrication Rule: Never invent a statistic, law number, brand recall, quote, date, laboratory result, or numerical tolerance. Never use anonymous attributions ("especialistas dizem", "estudos mostram" without naming who, where, and when).
 
 #### Stage 3 — Spine & SEO Engineering
 
@@ -90,10 +96,10 @@ Read **Manual de Voz, Micro-Ritmo e Fechamento Aforístico** (neste documento) a
 
 Before writing a single paragraph, activate and load **`universal-antipattern-style-guide`** ([https://docs.google.com/document/d/1jGIsvA8Vt4ddFNmyPxPxJNDDM33MjCD5mzIwnu3tN18/edit?tab=t.0](https://docs.google.com/document/d/1jGIsvA8Vt4ddFNmyPxPxJNDDM33MjCD5mzIwnu3tN18/edit?tab=t.0)) to fetch the live SSOT anti-pattern rules from Google Docs. Enforce every rule throughout the draft alongside all laws from **Manual de Voz, Micro-Ritmo e Fechamento Aforístico** (neste documento):
 
-- **Sliding Transitions (`Costura Deslizante`)**: Every `## H2` must end on a contradiction, loophole, or forward tension that pulls directly into the next `## H2`—never in static summary rest.
+- **Sliding Transitions (`Costura Deslizante`)**: Every `## H2` must end on a contradiction, loophole, or forward tension that pulls directly into the next `## H2`: never in static summary rest.
 - **Living Connectors**: Drive momentum with `"Só que"`, `"Pior que isso,"`, `"Pensa bem:"`, `"Na prática,"`, `"Ou seja,"`, `"Para ser sincero,"`, `"Em contrapartida,"` and others. 
 - **4 Human Trust Devices**:
-    1. *Relatable Pocket Confession* (1–2x): Pragmatic ordinary-consumer admission (`"Para ser sincero, eu mesmo..."`), never faking professional credentials.
+    1. *Relatable Pocket Confession* (1–2x): Pragmatic ordinary-consumer admission (`"Para ser sincero, eu mesmo..."` and others), never faking professional credentials.
     1. *Ventriloquist Dry Irony* (1-sentence deadpan): Mimic the system's absurd logic in quotes without shrill moralizing, usually as hammer sentences. 
     1. *Named Institutional Proof Stacking + Multi-Country Contrast (2–4 regimes)*.
     1. *Economic/Technical Steelman + Bittersweet Realistic Close*: Explain *why* rational actors or physical constraints produce the anomaly before closing on a lucid, non-preachy trade-off.
@@ -468,7 +474,7 @@ Reject and rewrite any draft containing **any** item below:
 1. **Unnormalized Spoken Contractions**: `tá`, `tô`, `tava`, `pra`, `pro`, `pras`, `pros`, `né`, `beeem`, `tipo` (filler), `meio que`.
 1. **LLM & Schoolroom Clichés**: `"Neste artigo, vamos explorar"`, `"Ao longo da história"`, `"Nos dias atuais"`, `"Em suma"`, `"Em conclusão"`, `"Vale ressaltar"`, `"É fundamental destacar"`, `"Cabe salientar"`, `"Diante do exposto"`, `"No cenário atual"`, `"Não se trata apenas de X, mas sim de Y"`.
 1. **Anonymous Weasel Sourcing**: `"Especialistas afirmam"`, `"Estudos mostram"`, `"Pesquisas recentes indicam"` without naming the person, institution, or year.
-1. **Zero Em-Dashes (`—`)**: Strictly forbidden (per `universal-antipattern-style-guide`). Use commas, parentheses, colons (`:`), or short full-stop sentences.
+1. **Universal Antipattern Style Guide**: Zero em-dashes (`—`) and 100% compliance with all live rules from `universal-antipattern-style-guide`.
 
 ---
 

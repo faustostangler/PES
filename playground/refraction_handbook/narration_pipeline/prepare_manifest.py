@@ -166,7 +166,7 @@ def act_for_chapter(ch_idx: int) -> dict[str, Any]:
 
 
 def _refresh_ssot_via_agy(resolved: list[tuple[str, str, str, list[str]]]) -> set[str]:
-    """Pull all 4 live Google Docs SSOTs in one fast `agy` turn when `gdocs` isn't on terminal PATH."""
+    """Pull all 4 live Google Docs SSOTs in one fast `agy` turn with fallback + exponential backoff."""
     agy_bin = _resolve_agy_bin()
     if not agy_bin:
         print("[SSOT-WARN] Neither `gdocs` nor `agy` found on PATH; cannot pull live SSOTs.")
@@ -191,31 +191,38 @@ def _refresh_ssot_via_agy(resolved: list[tuple[str, str, str, list[str]]]) -> se
         "Execute exatamente o comando bash abaixo uma única vez usando `run_command` e responda apenas OK ou o erro:\n"
         f"```bash\n{chained}\n```"
     )
-    print(f"[SSOT-AGY] Pulling {len(resolved)} live Google Docs SSOTs via `{Path(agy_bin).name}` ({AGY_SSOT_MODEL})...")
-    r = subprocess.run(
-        [
-            agy_bin,
-            "--output-format",
-            "json",
-            "--model",
-            AGY_SSOT_MODEL,
-            "--mode",
-            "auto",
-            "--dangerously-skip-permissions",
-            "--disable-slash-commands",
-            "--print-timeout",
-            "180s",
-            "--add-dir",
-            str(SSOT_DIR),
-            f"--print={prompt}",
-        ],
-        cwd=str(PES_ROOT),
-        capture_output=True,
-        text=True,
-    )
-    if r.returncode != 0:
+    models_to_try = [AGY_SSOT_MODEL, "gemini-helium-medium"]
+    for attempt, model in enumerate(models_to_try):
+        print(f"[SSOT-AGY] Pulling {len(resolved)} live Google Docs SSOTs via `{Path(agy_bin).name}` ({model})...")
+        r = subprocess.run(
+            [
+                agy_bin,
+                "--output-format",
+                "json",
+                "--model",
+                model,
+                "--mode",
+                "auto",
+                "--dangerously-skip-permissions",
+                "--disable-slash-commands",
+                "--print-timeout",
+                "180s",
+                "--add-dir",
+                str(SSOT_DIR),
+                f"--print={prompt}",
+            ],
+            cwd=str(PES_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        if r.returncode == 0:
+            break
         err = (r.stderr or r.stdout).strip()[:200]
-        print(f"[SSOT-WARN] agy live SSOT refresh failed (rc={r.returncode}): {err}")
+        print(f"[SSOT-WARN] agy live SSOT refresh failed on {model} (rc={r.returncode}): {err}")
+        if attempt + 1 < len(models_to_try):
+            wait_s = min(60, 10 * (2**attempt))
+            print(f"[SSOT-RETRY] Falling back to {models_to_try[attempt + 1]} in {wait_s}s...")
+            time.sleep(wait_s)
 
     refreshed: set[str] = set()
     for fname, skill_dir, doc_id, _ in resolved:

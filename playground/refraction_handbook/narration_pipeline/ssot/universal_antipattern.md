@@ -30,13 +30,15 @@ Utilize causalidade recursiva.
 
 ## Anti-padrões
 
-Prefira sempre vocabulário com denotação, e não conotação, e quanto mais técnico o contexto, mais você escolhe monossemia em relação à polissemia. A polissemia e a denotação são antipadrões. Um termo nascido em um universo concreto, corporal ou especializado não deve passar a nomear uma operação abstrata, cognitiva, social ou existencial. 
+A polissemia e a denotação são antipadrões. 
+
+Prefira sempre vocabulário com denotação, e não conotação, e quanto mais técnico o contexto, mais você escolhe monossemia em relação à polissemia. A polissemia e a denotação são antipadrões. Conteúdos técnicos devem ser descritos com monossemia, ou denotação. Um termo nascido em um universo concreto, corporal ou especializado não deve passar a nomear uma operação abstrata, cognitiva, social ou existencial. 
 
 Aqui estão todos os anti-padrões que devem ser evitados e não podem ser usados:
 
 ### Anti-padrões de vocabulário
 
-Evite o uso destes o lema e seus derivados (no sentido indicado), suas famílias lexicais, e os verbos e suas formas nominais/cognatos. 
+Evite o uso destes o lema e seus derivados (no sentido indicado), suas famílias lexicais, e os verbos e suas formas nominais/cognatos. A polissemia e a denotação são antipadrões.
 
 Forjar (moldar, criar)
 
@@ -67,6 +69,8 @@ Autópsia (investigação, caso)
 Brilhar (destacar-se)
 
 Zero (nenhum)
+
+Marcar (sentido de mostrar)
 
 ### Anti-padrões de estilo e escolha lexical
 

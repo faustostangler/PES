@@ -25,7 +25,7 @@ Every article MUST weave a **central human/historical saga** with **multi-layer 
 ```
 #### [smart-chip]Hard CMS & Portability Boundaries
 
-- **Length**: **3,500 to 5,500 editorial words** (\~80–125 crisp paragraphs).
+- **Length**: **2,000 to 5,500 editorial words** (\~80–125 crisp paragraphs).
 - **Paragraph Breath**: **1 to 3 sentences per paragraph** (**30–55 words** average). Break any paragraph exceeding 4 lines.
 - **ZERO LaTeX & ZERO Mermaid**: Strictly forbidden to output `$`, `$$`, `\frac`, `\sqrt`, `\Delta`, KaTeX blocks, or ````mermaid` diagrams. Translate 100% of equations, derivatives, chemical bonds, and structural loads into **verbal prose, spatial/mechanical analogies, and plain Unicode/numbers (`400 °C`, `pH 7,4`, `CO2`)**. Never use bare `$` for currency—always write **`US$`** or **`R$`** (or spell out *"dólares"*).
 - **100% White-Label**: Zero channel names, host names, video artifacts (`"neste vídeo"`, `"na tela"`, `"QR code"`, `"descrição"`), or sponsor pitches.
@@ -36,9 +36,9 @@ Every article MUST weave a **central human/historical saga** with **multi-layer 
 
 | **Metric** | **Target** | **Operational Rule** |
 | --- | --- | --- |
-| **Total Word Count** | 3,500 – 5,500 words | Full Dual-Helix depth across 3+ technical walls; never rush derivations. |
-| **Sentence Length** | 16 – 20 words average | Pair explanatory clauses with **20%–25% Hammer Sentences (`<= 8 words`)**. |
-| **Paragraph Length** | 1 – 3 sentences (\~35–50w) | High vertical readability; zero academic walls of text. |
+| **Total Word Count** | 2,000 – 5,500 words | Full Dual-Helix depth across 3+ technical walls; never rush derivations. |
+| **Sentence Length** | 16 – 22 words average | Pair explanatory clauses with **20%–25% Hammer Sentences (`<= 8 words`)**. |
+| **Paragraph Length** | 1 – 3 sentences (\~30–55w) | High vertical readability; zero academic walls of text. |
 | **Dual-Helix Switches** | >= 6 strand switches | Alternate Strand A (Human Thriller) and Strand B (First Principles). |
 | **Empirical & Year Anchors** | >= 12 nums/1k words; >= 10 years | Exact dates, labs, budgets, probabilities, and physical magnitudes. |
 
@@ -58,17 +58,27 @@ Route the topic to **1 of the 4 Documentary Thriller Sub-Archetypes** and read *
 1. **Sub-Arquétipo 3 — A Quebra de Paradigma Teórico (Paradoxo Ancorado em Saga Humana)**: Counterintuitive thought experiment; titans stumped; outsider reframing foundational axiom/symmetry; layered verbal derivation; cosmic unification.
 1. **Sub-Arquétipo 4 — Da Invenção Milagrosa ao Encobrimento e Dano Sistêmico**: Accidental miracle molecule/tech; atomic reason for indestructibility; forensic trail uncovering global bioaccumulation/harm; planetary saturation + lucid risk hierarchy.
 
-#### Stage 2 — Mandatory Primary Research (`search_web`)
+**Boundary Note**: For sharp, curious rabbit hole topics, deep dive in actual law, pulling lab studies and comparing data, prices, techniques in real life, spill the beans using the dedicated elementar-telling skill instead, at [https://docs.google.com/document/d/1RVybDkeEr0Y\_QOS5WctaA9xfjuikZS0S0aduPZlZBlo/edit?tab=t.0\#heading=h.9fuzt7f4acg](https://docs.google.com/document/d/1RVybDkeEr0Y_QOS5WctaA9xfjuikZS0S0aduPZlZBlo/edit?tab=t.0#heading=h.9fuzt7f4acg) 
 
-Execute in **Dual Mode** (Topic-Only or Dossier + Gap-Fill) before writing:
+#### Stage 2 — Mandatory Anti-Hallucination Primary Research (`search_web`)
 
-1. **Exact Historical Timeline**: Years, months, cities, laboratories, budgets, and key secondary actors.
-1. **Primary Quotes & Stakes**: Documented quotes from protagonists/witnesses, rejections, demotions, or existential risks.
-1. **3 Escalating Technical Barriers**: Exact physical, chemical, biological, or mathematical mechanisms (and why conventional materials/equations failed).
-1. **Hard Magnitudes & Probabilities**: Temperatures, forces, pH thresholds, defect densities, error tolerances, and risk odds.
-1. **Modern Global Impact**: Nobel/regulatory outcomes, market scale, and current frontier applications.
+Execute in Dual Mode before outlining or writing: \* Topic Only Mode: Run a structured `search\_web` battery to collect all applicable empirical and technical pillars below. \* Dossier / Transcript Mode: Extract all verified facts from the provided material, then run targeted `search\_web` queries to fill any missing pillar or update outdated figures.
 
-**Zero Fabrication Rule**: Never invent quotes, dates, lab results, or numerical tolerances.
+Collect these 6 unified empirical pillars:
+
+**1. Exact Chronology, Context, and Statutory/Technical Norms:** Years, months, cities, laboratories, budgets, key secondary actors, law numbers, resolutions, or technical standards with year and numeric thresholds (e.g., IN MAPA nº 1/2012, Lei nº 10.273/2001).
+
+**2. Official Enforcement, Cases, and Stakes:** Named operations, recalls, court rulings, corporate filings with dates and seized/lost volumes, institutional rejections, demotions, or existential risks.
+
+**3. Named Authorities and Primary Quotes:** Direct documented quotes or positions from protagonists, witnesses, or domain authorities with Full Name + Role + Institution + Year.
+
+**4. Quantitative Studies and Hard Magnitudes:** Academic papers, university tests, or sector surveys with exact percentages and sample sizes (n), combined with physical or technical parameters (temperatures, forces, pH thresholds, defect densities, error tolerances, and risk probabilities).
+
+**5. Escalating Technical Barriers:** 3 exact physical, chemical, biological, or mathematical mechanisms specifying why conventional materials, equations, or processes failed.
+
+**6. International Benchmark and Modern Global Impact:** Concrete comparisons across 2 to 3 countries or boundary conditions, regulatory or scientific outcomes (e.g., Nobel prizes, norm changes), market scale, and current frontier applications.
+
+Zero Fabrication Rule: Never invent a statistic, law number, brand recall, quote, date, laboratory result, or numerical tolerance. Never use anonymous attributions ("especialistas dizem", "estudos mostram" without naming who, where, and when).
 
 #### Stage 3 — Dual-Helix & SEO Spine Engineering
 
@@ -83,7 +93,7 @@ Read **Manual da Dupla Hélice, Escada Analógica e Voz** (neste documento) and 
 Before writing a single paragraph, activate and load **`universal-antipattern-style-guide`** ([https://docs.google.com/document/d/1jGIsvA8Vt4ddFNmyPxPxJNDDM33MjCD5mzIwnu3tN18/edit?tab=t.0](https://docs.google.com/document/d/1jGIsvA8Vt4ddFNmyPxPxJNDDM33MjCD5mzIwnu3tN18/edit?tab=t.0)) to fetch the live SSOT anti-pattern rules from Google Docs. Enforce every rule throughout the draft alongside all micro-rhythm and pedagogical laws from **Manual da Dupla Hélice, Escada Analógica e Voz** (neste documento):
 
 - **Braided Cliffhanger Rule**: Pause Strand A at peak tension, zoom into Strand B via the **4-Step Analogical Ladder** (*Familiar Object → Mechanical Perturbation → Earned Technical Term → Planetary/Human Re-Scaling*), and return to Strand A only once the mechanism is crystal clear.
-- **Anti-Translationese**: Write native Brazilian Portuguese cadence—never literal English calques (`"eventualmente"`, `"assumindo que"`, `"realizou que"`).
+- **Anti-Translationese**: Write native Brazilian Portuguese cadence—never literal English calques (`"eventualmente"`, `"assumindo que"`, `"realizou que"` and others).
 - **Cinematic Ending Coda**: Close with 1 of the 4 documentary codas (Human Irony + Planetary Footprint, Cosmic Legacy, Residual Mystery + Professional Ethics, or Lucid Risk Hierarchy).
 
 #### Stage 5 — Forensic CMS & Anti-Pattern Gate
