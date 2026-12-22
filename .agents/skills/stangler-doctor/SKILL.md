@@ -200,7 +200,7 @@ For explicit rapid prototyping, one-off scripts, throwaway experiments, or `sand
 - `references/adr_lifecycle_guide.md`
 - `references/legacy_strangling_patterns.md` (if wrapping legacy/non-conformant code)
 - `references/zero_downtime_migrations.md` (if evolving DB schemas/data)
-- `references/37-DevOps, DDD, TDD, ADRs, Code.md` (if needed for full spec)
+- `corpus/docs/02 Software Architecture & Backend Development 07.md` (if needed for original method spec)
 
 > [!IMPORTANT]
 > **Legacy Discovery Trigger**: When touching legacy/undocumented/non-conformant systems, run reverse-engineering discovery with [sandeco/reversa](https://github.com/sandeco/reversa) BEFORE drafting ADR.
@@ -226,7 +226,7 @@ Present:
 
    - **7c. Failure Modes & Compensation (Saga Pattern)**: Explicit compensation events (e.g. `DeliveryFailedEvent` → `CancelOrderCommand`), coordination style (**Choreography** for 2-context flows vs **Orchestration** for 3+ complex flows), maximum compensation delay (SLA).
 
-Consult `references/domain_index.md` for domain depth.
+Consult `corpus/domain_index.md` or run `corpus/search_refs.py` for domain depth.
 **Output**: Frozen `docs/adr/ADR-NNN-short-title.md`. **Gate**: Lead Architect `"APPROVED"`.
 
 ### Phase 2 — SPECS (Test Specification)
@@ -513,35 +513,29 @@ Track **Data Quality**, **Business Lifecycle**, **Integration/Ingestion Efficien
 
 ---
 
-## 9. Reference Corpus — Domain Lookup
+## 9. Reference Corpus — Hybrid Domain Lookup (18 Chapters)
 
-Co-located in `references/`:
+Co-located in `corpus/` (mirrored 1:1 with NotebookLM `Software, Platform & AI Architecture Full Dev`, 138 Markdown files, 18 technical domains):
 
 | File | Use When |
 |------|----------|
-| `references/technology_stack_reference.md` | SOTA-KISS stack selection matrix & frontend/backend decision guide |
-| `references/adr_template.md` | **Phase 1** — ADR drafting (mandatory) |
-| `references/adr_lifecycle_guide.md` | ADR states, governance, impasse resolution |
-| `references/legacy_strangling_patterns.md` | Wrapping legacy/non-conformant code with ACLs |
-| `references/zero_downtime_migrations.md` | DB schema changes & parallel-run backfills |
-| `references/project_layout.md` | Project directory validation |
-| `references/mutmut_guide.md` | Phase 4 mutation testing |
-| `references/domain_index.md` | Lookup across 13 technical domains |
-| `references/sets.md` | Source metadata/summaries/keywords by Bounded Context |
-| `references/keywords.md` | Flat index of unique technical concepts |
-| `references/sources.md` | Inverse keyword-to-article index (`[Title] (from filename.md#Lstart-Lend)`) |
-| `references/37-DevOps, DDD, TDD, ADRs, Code.md` | Full Doctor Stangler Method spec, 5 Pillars, defensive engineering |
+| `corpus/search_refs.py` | **Primary lookup** — Hybrid search (`SQLite FTS5` BM25 + `sqlite-vec` 768-dim Cosine + RRF `k=60`, auto-degrades to FTS5 offline) |
+| `corpus/domain_index.md` | Map of all **18 technical domains** (`01`..`18`) to pick `--chapter XX` filters |
+| `corpus/technology_stack_reference.md` | SOTA-KISS stack selection matrix & frontend/backend decision guide |
+| `corpus/build_index.py` | Incremental, resumable indexer (FTS5 + `gemini-embedding-001` 768d) when adding/updating docs |
 
-### Token-Economic Corpus Search Protocol (Grep-Only Rule)
-Prevent loading `sources.md` (~5.5MB) or `sets.md` (~2.6MB) whole:
-1. **Never** load `sources.md` or `sets.md` without line bounds.
-2. Run **`grep_search`** on `sources.md` for target keyword/concept.
-3. Extract `[Title] (from <filename>.md#L<start>-L<end>)`.
-4. Read only matched line range via file-read tool (`StartLine`/`EndLine`).
-5. Query `sets.md` via `grep_search` only if article summary/related keywords needed.
+### Token-Economic Corpus Search Protocol (Hybrid CLI Rule)
+Never load raw files from `corpus/docs/` whole (~178 MB total):
+1. Run `search_refs.py` via `uv`:
+   ```bash
+   uv run python .agents/skills/stangler-doctor/corpus/search_refs.py "<query>" [--chapter XX] [--top 5] [--mode hybrid|fts|vec]
+   ```
+2. Extract `docs/<filename>.md#L<start>-L<end>` from the compact ranked output (~300 tokens).
+3. Read **only** the matched line range via file-read tool (`StartLine`/`EndLine`).
+4. Use `--mode fts` for instant (<20ms) exact acronym/symbol lookups (`WAL`, `eBPF`, `BFO`) and `--mode hybrid` (default) for conceptual/cross-lingual queries.
 
-### Domain Index (37 files, ~13MB)
-Read `references/domain_index.md` to pick exact file for: Phase 1 ADR decisions, infra/container strategy, ML/DL/LLM systems, observability/security/cloud, tool comparisons, or deep technical decisions. Load only needed file — never whole corpus.
+### Domain Index (18 Chapters, 138 files, ~178 MB)
+Consult `corpus/domain_index.md` to scope `--chapter XX` for Phase 1 ADR decisions, infra/container strategy, ML/DL/LLM systems, observability/security/cloud, ontologies/knowledge graphs (`ch18`), or FinOps/GRC (`ch17`). Load only matched line ranges — never whole files.
 
 ---
 
