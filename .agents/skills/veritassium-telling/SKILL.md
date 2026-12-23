@@ -1,6 +1,6 @@
 ---
 name: veritassium-telling
-description: Write long-form documentary science-thriller SEO blog articles (3,500-5,500 words) in Brazilian Portuguese using the Braided Dual-Helix method (Human/Historical Thriller and First-Principles Physics, Chemistry, Biology, Math, or Engineering). Trigger whenever the user asks for deep science storytelling, "impossible invention" sagas, hidden engineering near-disasters, theoretical paradigm shifts anchored in human drama, or miraculous-molecule-to-systemic-harm investigations. Loads live SSOT instructions from Google Docs (veritassium-telling + universal-antipattern-style-guide).
+description: Write long-form documentary science-thriller SEO articles (1,390-5,600 words) in Brazilian Portuguese using the Braided Dual-Helix method (Human/Historical Thriller and First-Principles Physics, Chemistry, Biology, Math, or Engineering). Trigger whenever the user asks for deep science storytelling, "impossible invention" sagas, hidden engineering near-disasters, theoretical paradigm shifts anchored in human drama, or miraculous-molecule-to-systemic-harm investigations. Loads live SSOT instructions from Google Docs (veritassium-telling + universal-antipattern-style-guide).
 ---
 
 # Veritassium Telling (SSOT — Google Docs)

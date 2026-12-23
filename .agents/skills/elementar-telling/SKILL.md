@@ -1,7 +1,7 @@
 ---
 name: elementar-telling
 description: >-
-  Write long-form, high-retention investigative SEO blog articles (2,000-3,000 words) in Brazilian Portuguese using a conversational, data-dense, relatable journalist voice (Conversacional Escrito Polido). Trigger whenever the user asks for investigative blog articles, consumer/regulatory exposés ("a farsa/fraude de X"), structural comparative essays ("por que o Brasil não faz como X"), corporate rise-and-fall autopsies, urban/fiscal/geopolitical diagnostics, or market disruption analyses. Loads live SSOT instructions from Google Docs (elementar-telling + universal-antipattern-style-guide).
+  Write long-form, high-retention investigative SEO articles (1,390-5,600 words) in Brazilian Portuguese using a conversational, data-dense, relatable journalist voice (Conversacional Escrito Polido). Trigger whenever the user asks for investigative articles, consumer/regulatory exposés ("a farsa/fraude de X"), structural comparative essays ("por que o Brasil não faz como X"), corporate rise-and-fall autopsies, urban/fiscal/geopolitical diagnostics, or market disruption analyses. Loads live SSOT instructions from Google Docs (elementar-telling + universal-antipattern-style-guide).
 ---
 
 # Elementar Telling (SSOT — Google Docs)
